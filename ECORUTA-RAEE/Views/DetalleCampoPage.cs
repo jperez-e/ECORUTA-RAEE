@@ -9,7 +9,7 @@ namespace ECORUTA_RAEE.Views;
 internal sealed class DetalleCampoPage : ContentPage
 {
     private readonly DetalleCampoViewModel _vm;
-    private readonly VerticalStackLayout _contenido = new() { Padding = 16, Spacing = 10 };
+    private readonly VerticalStackLayout _contenido = new() { Padding = MargenPantalla, Spacing = EspacioGrupo };
     private readonly ScrollView _scroll;
     private readonly Label _aviso = Texto("Cargando jornada…");
     private bool _ocupada;
@@ -20,7 +20,7 @@ internal sealed class DetalleCampoPage : ContentPage
         BindingContext = _vm;
         Title = solicitudId.HasValue ? "Detalle de parada" : "Detalle de jornada";
         Style = Estilo("CanvasVisual");
-        _contenido.Add(Boton("Volver", () => Navigation.PopModalAsync()));
+        _contenido.Add(new EncabezadoSecundario(Title, () => Navigation.PopModalAsync()));
         _contenido.Add(_aviso);
         Content = _scroll = new ScrollView { Content = _contenido };
     }
@@ -86,7 +86,7 @@ internal sealed class DetalleCampoPage : ContentPage
     private void Mostrar(ConsultaCampo consulta)
     {
         _contenido.Clear();
-        _contenido.Add(Boton("Volver", () => Navigation.PopModalAsync()));
+        _contenido.Add(new EncabezadoSecundario(Title, () => Navigation.PopModalAsync()));
         _aviso.IsVisible = false;
         _contenido.Add(_aviso);
         if (_vm.SolicitudId is int id)

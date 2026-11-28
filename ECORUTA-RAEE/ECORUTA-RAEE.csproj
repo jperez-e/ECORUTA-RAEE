@@ -68,7 +68,8 @@
 		<MauiImage Include="Resources\AppIcon\appiconfg.svg" BaseSize="64,64" />
 		
 		<!-- Custom Fonts -->
-		<MauiFont Include="Resources\Fonts\*" />
+		<MauiFont Include="Resources\Fonts\manrope-*.ttf" />
+		<MauiAsset Include="Resources\Fonts\Manrope-OFL.txt" LogicalName="Licencias/Manrope-OFL.txt" />
 
 		<!-- Raw Assets (also remove the "Resources\Raw" prefix) -->
 		<MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />

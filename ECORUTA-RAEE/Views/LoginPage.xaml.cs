@@ -11,8 +11,8 @@ public partial class LoginPage : ContentPage
     {
         InitializeComponent();
         BindingContext = _vm;
-        CamposCuenta.Configurar(CorreoEntry, BordeCorreo, ErrorCorreo);
-        CamposCuenta.Configurar(ClaveEntry, BordeClave, ErrorClave);
+        CamposCuenta.PrepararError(ErrorCorreo);
+        CamposCuenta.PrepararError(ErrorClave);
         CamposCuenta.PrepararError(Mensaje);
         _vm.PropertyChanged += (_, _) => ActualizarPantalla();
         ActualizarPantalla();

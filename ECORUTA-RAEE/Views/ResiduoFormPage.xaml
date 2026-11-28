@@ -4,13 +4,14 @@
     x:Class="ECORUTA_RAEE.Views.ResiduoFormPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:views="clr-namespace:ECORUTA_RAEE.Views"
     Title="{Binding TituloFormulario}"
     BackgroundColor="{AppThemeBinding Light={StaticResource PageBackground}, Dark={StaticResource NightCanvas}}">
 
     <ScrollView>
 
         <VerticalStackLayout
-            Padding="22,24,22,35"
+            Padding="{StaticResource ScreenInsets}"
             Spacing="18">
 
             <!-- ENCABEZADO -->
@@ -34,7 +35,7 @@
 
             <!-- FORMULARIO -->
             <Border
-                Padding="18"
+                Padding="{StaticResource CardPadding}"
                 BackgroundColor="{AppThemeBinding Light={StaticResource CardBackground}, Dark={StaticResource NightSurface}}"
                 Stroke="{AppThemeBinding Light={StaticResource BorderColor}, Dark={StaticResource NightBorder}}"
                 StrokeThickness="1"
@@ -51,20 +52,22 @@
                             FontAttributes="Bold"
                             TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource NightInk}}"/>
 
-                        <Picker
+                        <views:MarcoCampo Error="{Binding ErrorSolicitud}">
+                            <Picker
                             Title="Selecciona una solicitud"
                             ItemsSource="{Binding SolicitudesDisponibles}"
                             ItemDisplayBinding="{Binding CodigoSolicitud}"
                             SelectedItem="{Binding SolicitudSeleccionada, Mode=TwoWay}"
-                            BackgroundColor="#F4F8F4"
+                            BackgroundColor="{AppThemeBinding Light={StaticResource EntryBackground}, Dark={StaticResource NightRaised}}"
                             TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource NightInk}}"
                             HeightRequest="50"/>
+                        </views:MarcoCampo>
 
                         <Label
                             Text="{Binding ErrorSolicitud}"
                             IsVisible="{Binding TieneErrorSolicitud}"
                             FontSize="12"
-                            TextColor="#B42323"/>
+                            TextColor="{AppThemeBinding Light={StaticResource ErrorColor}, Dark={StaticResource NightError}}"/>
 
                     </VerticalStackLayout>
 
@@ -77,19 +80,21 @@
                             FontAttributes="Bold"
                             TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource NightInk}}"/>
 
-                        <Picker
+                        <views:MarcoCampo Error="{Binding ErrorCategoria}">
+                            <Picker
                             Title="Selecciona una categoría"
                             ItemsSource="{Binding Categorias}"
                             SelectedItem="{Binding Categoria, Mode=TwoWay}"
-                            BackgroundColor="#F4F8F4"
+                            BackgroundColor="{AppThemeBinding Light={StaticResource EntryBackground}, Dark={StaticResource NightRaised}}"
                             TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource NightInk}}"
                             HeightRequest="50"/>
+                        </views:MarcoCampo>
 
                         <Label
                             Text="{Binding ErrorCategoria}"
                             IsVisible="{Binding TieneErrorCategoria}"
                             FontSize="12"
-                            TextColor="#B42323"/>
+                            TextColor="{AppThemeBinding Light={StaticResource ErrorColor}, Dark={StaticResource NightError}}"/>
 
                     </VerticalStackLayout>
 
@@ -102,29 +107,25 @@
                             FontAttributes="Bold"
                             TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource NightInk}}"/>
 
-                        <Border
-                            Padding="12,5"
-                            BackgroundColor="#F4F8F4"
-                            StrokeThickness="0"
-                            StrokeShape="RoundRectangle 12">
+                        <views:MarcoCampo Error="{Binding ErrorDescripcion}">
 
                             <Editor
                                 Text="{Binding Descripcion, Mode=TwoWay}"
                                 Placeholder="Ej.: Monitor Samsung de 24 pulgadas"
-                                PlaceholderColor="#89958D"
+                                PlaceholderColor="{AppThemeBinding Light={StaticResource TextMuted}, Dark={StaticResource NightMuted}}"
                                 TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource NightInk}}"
                                 BackgroundColor="Transparent"
                                 AutoSize="TextChanges"
                                 MinimumHeightRequest="85"
                                 MaxLength="150"/>
 
-                        </Border>
+                        </views:MarcoCampo>
 
                         <Label
                             Text="{Binding ErrorDescripcion}"
                             IsVisible="{Binding TieneErrorDescripcion}"
                             FontSize="12"
-                            TextColor="#B42323"/>
+                            TextColor="{AppThemeBinding Light={StaticResource ErrorColor}, Dark={StaticResource NightError}}"/>
 
                     </VerticalStackLayout>
 
@@ -137,11 +138,7 @@
                             FontAttributes="Bold"
                             TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource NightInk}}"/>
 
-                        <Border
-                            Padding="12,0"
-                            BackgroundColor="#F4F8F4"
-                            StrokeThickness="0"
-                            StrokeShape="RoundRectangle 12">
+                        <views:MarcoCampo Error="{Binding ErrorCantidad}">
 
                             <Entry
                                 Text="{Binding CantidadTexto, Mode=TwoWay}"
@@ -151,13 +148,13 @@
                                 BackgroundColor="Transparent"
                                 HeightRequest="50"/>
 
-                        </Border>
+                        </views:MarcoCampo>
 
                         <Label
                             Text="{Binding ErrorCantidad}"
                             IsVisible="{Binding TieneErrorCantidad}"
                             FontSize="12"
-                            TextColor="#B42323"/>
+                            TextColor="{AppThemeBinding Light={StaticResource ErrorColor}, Dark={StaticResource NightError}}"/>
 
                     </VerticalStackLayout>
 
@@ -170,11 +167,7 @@
                             FontAttributes="Bold"
                             TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource NightInk}}"/>
 
-                        <Border
-                            Padding="12,0"
-                            BackgroundColor="#F4F8F4"
-                            StrokeThickness="0"
-                            StrokeShape="RoundRectangle 12">
+                        <views:MarcoCampo Error="{Binding ErrorPeso}">
 
                             <Entry
                                 Text="{Binding PesoTexto, Mode=TwoWay}"
@@ -184,18 +177,18 @@
                                 BackgroundColor="Transparent"
                                 HeightRequest="50"/>
 
-                        </Border>
+                        </views:MarcoCampo>
 
                         <Label
                             Text="Indica el peso total de los equipos de esta categoría."
                             FontSize="11"
-                            TextColor="#89958D"/>
+                            TextColor="{AppThemeBinding Light={StaticResource TextMuted}, Dark={StaticResource NightMuted}}"/>
 
                         <Label
                             Text="{Binding ErrorPeso}"
                             IsVisible="{Binding TieneErrorPeso}"
                             FontSize="12"
-                            TextColor="#B42323"/>
+                            TextColor="{AppThemeBinding Light={StaticResource ErrorColor}, Dark={StaticResource NightError}}"/>
 
                     </VerticalStackLayout>
 
@@ -207,7 +200,7 @@
             <Button
                 Text="{Binding TextoBotonGuardar}"
                 Command="{Binding GuardarCommand}"
-                BackgroundColor="#218653"
+                BackgroundColor="{StaticResource PrimaryGreen}"
                 TextColor="White"
                 FontSize="15"
                 FontAttributes="Bold"
@@ -218,8 +211,8 @@
                 Text="Eliminar residuo"
                 Command="{Binding EliminarCommand}"
                 IsVisible="{Binding MostrarBotonEliminar}"
-                BackgroundColor="#FCE4E4"
-                TextColor="#B42323"
+                BackgroundColor="{AppThemeBinding Light={StaticResource ErrorBackground}, Dark={StaticResource NightErrorSurface}}"
+                TextColor="{AppThemeBinding Light={StaticResource ErrorColor}, Dark={StaticResource NightError}}"
                 FontSize="14"
                 FontAttributes="Bold"
                 CornerRadius="12"
@@ -228,7 +221,7 @@
             <Button
                 Text="Cancelar"
                 Command="{Binding CancelarCommand}"
-                BackgroundColor="#E4EAE5"
+                BackgroundColor="{AppThemeBinding Light={StaticResource DisabledBackground}, Dark={StaticResource NightRaised}}"
                 TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource NightInk}}"
                 FontSize="14"
                 FontAttributes="Bold"

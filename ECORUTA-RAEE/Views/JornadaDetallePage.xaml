@@ -2,10 +2,11 @@
 <ContentPage Style="{StaticResource CanvasVisual}"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:views="clr-namespace:ECORUTA_RAEE.Views"
     x:Class="ECORUTA_RAEE.Views.JornadaDetallePage"
     Title="Jornada">
     <ScrollView>
-        <VerticalStackLayout Padding="20" Spacing="16">
+        <VerticalStackLayout Padding="{StaticResource ScreenInsets}" Spacing="{StaticResource SpaceGroup}">
             <ActivityIndicator IsVisible="{Binding Ocupado}" IsRunning="{Binding Ocupado}"
                                Color="{StaticResource PrimaryGreen}" SemanticProperties.Description="Procesando jornada" />
             <Border IsVisible="{Binding HayMensaje}" Style="{StaticResource PanelVisual}" BackgroundColor="{AppThemeBinding Light={StaticResource ErrorBackground}, Dark={StaticResource NightErrorSurface}}">
@@ -15,7 +16,7 @@
                 <Label Text="{Binding Confirmacion}" TextColor="{AppThemeBinding Light={StaticResource PrimaryGreen}, Dark={StaticResource NightGreen}}" />
             </Border>
 
-            <Border IsVisible="{Binding EsVistaPrevia}" Style="{StaticResource TarjetaVisual}" Padding="14">
+            <Border IsVisible="{Binding EsVistaPrevia}" Style="{StaticResource TarjetaVisual}" Padding="{StaticResource CardPadding}">
                 <VerticalStackLayout Spacing="8">
                     <Label Text="Vista previa" Style="{StaticResource TextoVisual}" />
                     <Label Text="{Binding Disponibilidad.Zona}" Style="{StaticResource PageTitle}" />
@@ -57,7 +58,7 @@
                 <Label TextColor="{AppThemeBinding Light={StaticResource WarningText}, Dark={StaticResource NightAmber}}"
                        Text="{Binding CoordenadasIncompletas, StringFormat='Jornada con {0} ubicaciones incompletas. Consulta los puntos antes de la recogida en campo.'}" />
             </Border>
-            <Border IsVisible="{Binding PuedePlanificar}" Style="{StaticResource TarjetaVisual}" Padding="14">
+            <Border IsVisible="{Binding PuedePlanificar}" Style="{StaticResource TarjetaVisual}" Padding="{StaticResource CardPadding}">
                 <VerticalStackLayout Spacing="8">
                     <Label Text="Planificación del recorrido" Style="{StaticResource TituloVisual}" />
                     <Label Text="{Binding EstadoRuta}" Style="{StaticResource TextoVisual}" />
@@ -124,7 +125,7 @@
                 </BindableLayout.ItemTemplate>
             </VerticalStackLayout>
 
-            <Border IsVisible="{Binding EsVistaPrevia}" Style="{StaticResource TarjetaVisual}" Padding="14">
+            <Border IsVisible="{Binding EsVistaPrevia}" Style="{StaticResource TarjetaVisual}" Padding="{StaticResource CardPadding}">
                 <Border.Triggers>
                     <DataTrigger TargetType="Border" Binding="{Binding Disponibilidad.AlcanzaUmbral}" Value="False">
                         <Setter Property="IsVisible" Value="False" />
@@ -133,9 +134,11 @@
                 <VerticalStackLayout IsVisible="{Binding Disponibilidad.AlcanzaUmbral}" Spacing="8">
                     <Label Text="Fecha de recogida" Style="{StaticResource TituloVisual}" />
                     <Label Text="Elige hoy o una fecha posterior." Style="{StaticResource TextoVisual}" />
-                    <DatePicker Date="{Binding FechaProgramada, Mode=TwoWay}" Format="dd/MM/yyyy"
+                    <views:MarcoCampo>
+                        <DatePicker Date="{Binding FechaProgramada, Mode=TwoWay}" Format="dd/MM/yyyy"
                                 MinimumHeightRequest="48" BackgroundColor="{StaticResource EntryBackground}"
                                 SemanticProperties.Description="Fecha de recogida" TextColor="{AppThemeBinding Light={StaticResource ForestGreen}, Dark={StaticResource NightInk}}" />
+                    </views:MarcoCampo>
                     <Button Text="Generar jornada" Command="{Binding CrearJornadaCommand}"
                             IsEnabled="{Binding PuedeInteractuar}" Style="{StaticResource PrincipalVisual}" />
                 </VerticalStackLayout>

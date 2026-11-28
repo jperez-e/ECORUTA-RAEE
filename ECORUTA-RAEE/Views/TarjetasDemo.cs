@@ -2,15 +2,18 @@ namespace ECORUTA_RAEE.Views;
 
 internal static class TarjetasDemo
 {
-    internal static Style Estilo(string clave) => (Style)Application.Current!.Resources[clave];
-    internal static Color ColorRecurso(string clave) => (Color)Application.Current!.Resources[clave];
+    internal static T Recurso<T>(string clave) => (T)Application.Current!.Resources[clave];
+    internal static Style Estilo(string clave) => Recurso<Style>(clave);
+    internal static Color ColorRecurso(string clave) => Recurso<Color>(clave);
+    internal static Thickness MargenPantalla => Recurso<Thickness>("ScreenInsets");
+    internal static double EspacioGrupo => Recurso<double>("SpaceGroup");
 
     internal static Label Texto(string texto, string estilo = "TextoVisual") =>
         new() { Text = texto, Style = Estilo(estilo), LineBreakMode = LineBreakMode.WordWrap };
 
     internal static Border Tarjeta(params View[] contenido)
     {
-        var pila = new VerticalStackLayout { Spacing = 6 };
+        var pila = new VerticalStackLayout { Spacing = 8 };
         foreach (var vista in contenido)
             pila.Add(vista);
         return new Border { Style = Estilo("TarjetaVisual"), Content = pila };
@@ -33,22 +36,22 @@ internal static class TarjetasDemo
 
     internal static Border Encabezado(string titulo, string detalle, string icono)
     {
-        var texto = Texto(titulo, "OnGreen");
-        texto.FontSize = 25;
+        var texto = Texto(titulo, "HeroTitle");
+        SemanticProperties.SetHeadingLevel(texto, SemanticHeadingLevel.Level1);
         return new Border
         {
-            Style = Estilo("GreenHero"),
-            Content = ConIcono(icono, new VerticalStackLayout { Spacing = 5, Children = { texto, Texto(detalle, "OnGreen") } })
+            Style = Estilo("CabeceraVisual"),
+            Content = ConIcono(icono, new VerticalStackLayout { Spacing = 5, Children = { texto, Texto(detalle, "HeroSupporting") } })
         };
     }
 
     internal static Border Cabecera(string titulo, string detalle, View? accion = null)
     {
-        var texto = Texto(titulo, "OnGreen");
-        texto.FontSize = 25;
+        var texto = Texto(titulo, "HeroTitle");
+        SemanticProperties.SetHeadingLevel(texto, SemanticHeadingLevel.Level1);
         var contexto = Texto("Datos de esta instalación", "OnGreen");
         contexto.FontSize = 12;
-        var contenido = new VerticalStackLayout { Spacing = 8, Children = { contexto, texto, Texto(detalle, "OnGreen") } };
+        var contenido = new VerticalStackLayout { Spacing = 8, Children = { contexto, texto, Texto(detalle, "HeroSupporting") } };
         if (accion is not null)
             contenido.Add(accion);
         return new Border { Style = Estilo("CabeceraVisual"), Content = contenido };

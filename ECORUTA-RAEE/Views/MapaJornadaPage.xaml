@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage Style="{StaticResource CanvasVisual}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:views="clr-namespace:ECORUTA_RAEE.Views"
              x:Class="ECORUTA_RAEE.Views.MapaJornadaPage"
              Title="Mapa de la jornada">
-    <Grid Padding="12,8,12,10" RowDefinitions="Auto,3*,2*,Auto" RowSpacing="7">
+    <Grid Padding="{StaticResource ScreenInsets}" RowDefinitions="Auto,3*,2*,Auto" RowSpacing="7">
         <VerticalStackLayout Spacing="3">
-            <Label Text="{Binding Titulo}" Style="{StaticResource TituloVisual}" />
+            <views:EncabezadoSecundario Titulo="{Binding Titulo}" Volver="Volver_Clicked" />
             <Label Text="{Binding Estado}" Style="{StaticResource TextoVisual}" />
             <Label Text="{Binding Metodo}" Style="{StaticResource TextoVisual}" />
             <Label x:Name="Aviso" IsVisible="False" TextColor="{AppThemeBinding Light={StaticResource WarningText}, Dark={StaticResource NightAmber}}" />
@@ -31,10 +32,7 @@
                 </DataTemplate>
             </CollectionView.ItemTemplate>
         </CollectionView>
-        <Grid Grid.Row="3" ColumnDefinitions="*,*" ColumnSpacing="8">
-            <Button Text="Volver al detalle" Clicked="Volver_Clicked" Style="{StaticResource AccionVisual}" />
-            <Button x:Name="Todas" Grid.Column="1" Text="Ver todas las paradas" Clicked="Todas_Clicked"
-                    IsEnabled="False" Style="{StaticResource PrincipalVisual}" />
-        </Grid>
+        <Button x:Name="Todas" Grid.Row="3" Text="Ver todas las paradas" Clicked="Todas_Clicked"
+                IsEnabled="False" Style="{StaticResource PrincipalVisual}" />
     </Grid>
 </ContentPage>

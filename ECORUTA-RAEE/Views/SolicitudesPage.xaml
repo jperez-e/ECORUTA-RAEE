@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:views="clr-namespace:ECORUTA_RAEE.Views"
              xmlns:models="clr-namespace:ECORUTA_RAEE.Models"
              xmlns:vm="clr-namespace:ECORUTA_RAEE.ViewModels"
              x:Class="ECORUTA_RAEE.Views.SolicitudesPage" x:DataType="vm:SolicitudesViewModel"
@@ -9,18 +10,22 @@
         <VerticalStackLayout Spacing="8">
             <Border Style="{StaticResource CabeceraVisual}">
                 <VerticalStackLayout Spacing="4">
-                    <Label Text="Gestión de solicitudes" Style="{StaticResource OnGreen}" FontSize="23" />
-                    <Label Text="Consulta, organiza y administra los registros." Style="{StaticResource OnGreen}" FontSize="13" />
+                    <Label Text="Gestión de solicitudes" Style="{StaticResource HeroTitle}" SemanticProperties.HeadingLevel="Level1" />
+                    <Label Text="Consulta, organiza y administra los registros." Style="{StaticResource HeroSupporting}" />
                 </VerticalStackLayout>
             </Border>
-            <SearchBar Placeholder="Buscar código, zona o dirección" Text="{Binding TextoBusqueda, Mode=TwoWay}"
+            <views:MarcoCampo>
+                <SearchBar Placeholder="Buscar código, zona o dirección" Text="{Binding TextoBusqueda, Mode=TwoWay}"
                        MinimumHeightRequest="48" SemanticProperties.Description="Buscar solicitudes"
                        BackgroundColor="{AppThemeBinding Light={StaticResource CardBackground}, Dark={StaticResource NightSurface}}"
                        TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource NightInk}}"
                        PlaceholderColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource NightMuted}}" />
-            <Picker Title="Filtrar solicitudes" ItemsSource="{Binding Filtros}" SelectedIndex="{Binding FiltroSeleccionado, Mode=TwoWay}"
+            </views:MarcoCampo>
+            <views:MarcoCampo>
+                <Picker Title="Filtrar solicitudes" ItemsSource="{Binding Filtros}" SelectedIndex="{Binding FiltroSeleccionado, Mode=TwoWay}"
                     TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource NightInk}}"
                     MinimumHeightRequest="48" SemanticProperties.Description="Filtro de disponibilidad" />
+            </views:MarcoCampo>
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                 <Label Text="{Binding ResumenBusqueda}" Style="{StaticResource TextoVisual}" VerticalOptions="Center" />
                 <Button Grid.Column="1" Text="Nueva solicitud" Command="{Binding NuevaSolicitudCommand}" Style="{StaticResource PrincipalVisual}" />
@@ -40,7 +45,7 @@
                         <VerticalStackLayout Spacing="6">
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
                                 <Label Text="{Binding CodigoSolicitud}" Style="{StaticResource TituloVisual}" VerticalOptions="Center" />
-                                <Button Grid.Column="1" Text="Más" Clicked="Opciones_Clicked" Style="{StaticResource AccionVisual}"
+                                <Button Grid.Column="1" Text="Más" Clicked="Opciones_Clicked" Style="{StaticResource CompactAction}"
                                         SemanticProperties.Description="{Binding CodigoSolicitud, StringFormat='Más acciones para {0}'}" />
                             </Grid>
                             <Label Text="{Binding EstadoGestion}" FontAttributes="Bold" Style="{StaticResource TextoVisual}">

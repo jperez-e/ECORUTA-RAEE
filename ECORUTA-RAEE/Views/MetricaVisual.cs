@@ -24,13 +24,20 @@ public sealed class MetricaVisual : ContentView
     public string Etiqueta { get => (string)GetValue(EtiquetaProperty); set => SetValue(EtiquetaProperty, value); }
     public string Icono { get => (string)GetValue(IconoProperty); set => SetValue(IconoProperty, value); }
     public string Tono { get => (string)GetValue(TonoProperty); set => SetValue(TonoProperty, value); }
+    internal bool EnCabecera
+    {
+        set { _enCabecera = value; AplicarTono(Tono); }
+    }
+
+    private bool _enCabecera;
 
     public MetricaVisual()
     {
-        _valor.FontSize = 24;
+        _valor.Style = TarjetasDemo.Estilo("MetricValue");
+        _valor.FontSize = 25;
         _titulo.FontSize = 13;
         _tarjeta = TarjetasDemo.Tarjeta(_icono, _valor, _titulo);
-        _tarjeta.Padding = 10;
+        _tarjeta.Padding = new Thickness(12, 10);
         _tarjeta.StrokeThickness = 0;
         Content = _tarjeta;
         AplicarTono("verde");
@@ -38,15 +45,23 @@ public sealed class MetricaVisual : ContentView
 
     private void AplicarTono(string tono)
     {
+        if (_enCabecera)
+        {
+            _valor.TextColor = Colors.White;
+            _titulo.TextColor = TarjetasDemo.ColorRecurso("FlyoutSubtitle");
+            _tarjeta.SetAppThemeColor(BackgroundColorProperty,
+                TarjetasDemo.ColorRecurso("HeroMetric"), TarjetasDemo.ColorRecurso("NightHeroMetric"));
+            return;
+        }
         TarjetasDemo.AplicarTono(_valor, tono);
         var (claro, oscuro) = tono switch
         {
-            "azul" => ("#E8EEF9", "#202D46"),
-            "ambar" => ("#F8EFE3", "#3F3021"),
-            "violeta" => ("#F0EAF9", "#332947"),
-            "gris" => ("#EEF0F3", "#29323A"),
-            _ => ("#E7F1EB", "#20382C")
+            "azul" => ("MetricBlue", "MetricBlueNight"),
+            "ambar" => ("MetricAmber", "MetricAmberNight"),
+            "violeta" => ("MetricViolet", "MetricVioletNight"),
+            "gris" => ("MetricSlate", "MetricSlateNight"),
+            _ => ("MetricGreen", "MetricGreenNight")
         };
-        _tarjeta.SetAppThemeColor(BackgroundColorProperty, Color.FromArgb(claro), Color.FromArgb(oscuro));
+        _tarjeta.SetAppThemeColor(BackgroundColorProperty, TarjetasDemo.ColorRecurso(claro), TarjetasDemo.ColorRecurso(oscuro));
     }
 }

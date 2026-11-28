@@ -4,6 +4,7 @@
     x:Class="ECORUTA_RAEE.Views.ResiduosPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:views="clr-namespace:ECORUTA_RAEE.Views"
     Title="Residuos electrónicos"
     BackgroundColor="{AppThemeBinding Light={StaticResource PageBackground}, Dark={StaticResource NightCanvas}}">
 
@@ -12,7 +13,7 @@
         <!-- ENCABEZADO COMPACTO -->
         <VerticalStackLayout
             Grid.Row="0"
-            Padding="18,16,18,12"
+            Padding="{StaticResource ScreenInsets}"
             Spacing="11">
 
             <Label
@@ -43,7 +44,7 @@
                     Grid.Column="1"
                     WidthRequest="44"
                     HeightRequest="44"
-                    BackgroundColor="#DFF2E3"
+                    BackgroundColor="{AppThemeBinding Light={StaticResource SuccessBackground}, Dark={StaticResource NightRaised}}"
                     StrokeThickness="0"
                     StrokeShape="RoundRectangle 13">
 
@@ -56,7 +57,7 @@
             <!-- CONTADOR -->
             <Border
                 Padding="14,11"
-                BackgroundColor="#17452F"
+                BackgroundColor="{AppThemeBinding Light={StaticResource ForestGreen}, Dark={StaticResource NightHero}}"
                 StrokeThickness="0"
                 StrokeShape="RoundRectangle 15">
 
@@ -70,7 +71,7 @@
                             Text="RESIDUOS REGISTRADOS"
                             FontSize="10"
                             FontAttributes="Bold"
-                            TextColor="#D4E9D9"/>
+                            TextColor="{StaticResource FlyoutSubtitle}"/>
 
                         <Label
                             Text="Equipos de tus solicitudes"
@@ -103,7 +104,7 @@
             <Button
                 Text="+  Nuevo residuo"
                 Command="{Binding NuevoResiduoCommand}"
-                BackgroundColor="#218653"
+                BackgroundColor="{StaticResource PrimaryGreen}"
                 TextColor="White"
                 FontSize="14"
                 FontAttributes="Bold"
@@ -111,7 +112,8 @@
                 HeightRequest="46"/>
 
             <!-- BUSCADOR -->
-            <SearchBar
+            <views:MarcoCampo>
+                <SearchBar
                 Placeholder="Buscar equipo, categoría o solicitud"
                 SemanticProperties.Description="Buscar registros de equipos"
                 Text="{Binding TextoBusqueda, Mode=TwoWay}"
@@ -120,6 +122,7 @@
                 PlaceholderColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource NightMuted}}"
                 FontSize="13"
                 HeightRequest="46"/>
+            </views:MarcoCampo>
 
             <Grid ColumnDefinitions="*,Auto">
 
@@ -153,7 +156,7 @@
             <CollectionView.EmptyView>
 
                 <VerticalStackLayout
-                    Padding="24"
+                    Padding="{StaticResource CardPadding}"
                     Spacing="10"
                     VerticalOptions="Center"
                     HorizontalOptions="Center">
@@ -211,7 +214,7 @@
                                     Grid.Column="0"
                                     WidthRequest="48"
                                     HeightRequest="48"
-                                    BackgroundColor="#E4F2E6"
+                                    BackgroundColor="{AppThemeBinding Light={StaticResource SuccessBackground}, Dark={StaticResource NightRaised}}"
                                     StrokeThickness="0"
                                     StrokeShape="RoundRectangle 13"
                                     VerticalOptions="Start">
@@ -261,7 +264,7 @@
                                 <Border
                                     Grid.Column="0"
                                     Padding="11,9"
-                                    BackgroundColor="#F4F8F4"
+                                    BackgroundColor="{AppThemeBinding Light={StaticResource EntryBackground}, Dark={StaticResource NightRaised}}"
                                     StrokeThickness="0"
                                     StrokeShape="RoundRectangle 11">
 
@@ -271,7 +274,7 @@
                                             Text="CANTIDAD"
                                             FontSize="9"
                                             FontAttributes="Bold"
-                                            TextColor="#89958D"/>
+                                            TextColor="{AppThemeBinding Light={StaticResource TextMuted}, Dark={StaticResource NightMuted}}"/>
 
                                         <HorizontalStackLayout Spacing="4">
 
@@ -297,7 +300,7 @@
                                 <Border
                                     Grid.Column="1"
                                     Padding="11,9"
-                                    BackgroundColor="#F4F8F4"
+                                    BackgroundColor="{AppThemeBinding Light={StaticResource EntryBackground}, Dark={StaticResource NightRaised}}"
                                     StrokeThickness="0"
                                     StrokeShape="RoundRectangle 11">
 
@@ -307,7 +310,7 @@
                                             Text="PESO ESTIMADO"
                                             FontSize="9"
                                             FontAttributes="Bold"
-                                            TextColor="#89958D"/>
+                                            TextColor="{AppThemeBinding Light={StaticResource TextMuted}, Dark={StaticResource NightMuted}}"/>
 
                                         <Label
                                             Text="{Binding PesoEstimado, StringFormat='{0:F2} kg'}"
@@ -331,7 +334,7 @@
                                     Text="Editar equipo"
                                     Command="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=BindingContext.EditarCommand}"
                                     CommandParameter="{Binding .}"
-                                    BackgroundColor="#E4F2E6"
+                                    BackgroundColor="{AppThemeBinding Light={StaticResource SuccessBackground}, Dark={StaticResource NightRaised}}"
                                     TextColor="{AppThemeBinding Light={StaticResource PrimaryGreen}, Dark={StaticResource NightGreen}}"
                                     FontSize="12"
                                     FontAttributes="Bold"
@@ -344,8 +347,8 @@
                                     Text="Eliminar"
                                     Command="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=BindingContext.EliminarCommand}"
                                     CommandParameter="{Binding .}"
-                                    BackgroundColor="#FCE4E4"
-                                    TextColor="#B42323"
+                                    BackgroundColor="{AppThemeBinding Light={StaticResource ErrorBackground}, Dark={StaticResource NightErrorSurface}}"
+                                    TextColor="{AppThemeBinding Light={StaticResource ErrorColor}, Dark={StaticResource NightError}}"
                                     FontSize="12"
                                     FontAttributes="Bold"
                                     CornerRadius="10"

@@ -19,7 +19,7 @@
     <Shell.FlyoutHeader>
 
         <Grid
-            Padding="20,35,20,25"
+            Padding="16,24,16,20"
             BackgroundColor="{StaticResource ForestGreen}"
             RowDefinitions="Auto,Auto,Auto"
             RowSpacing="8">
@@ -110,7 +110,7 @@
         <DataTemplate>
 
             <Grid
-                Padding="20,14"
+                Padding="16,12"
                 ColumnDefinitions="Auto,*"
                 ColumnSpacing="14">
 
@@ -118,6 +118,7 @@
                     Grid.Column="0"
                     Text="{Binding Title}"
                     FontSize="16"
+                    FontFamily="ManropeMedium"
                     TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource NightInk}}"/>
 
             </Grid>
@@ -132,12 +133,7 @@
         <VerticalStackLayout Padding="20,15" Spacing="8">
             <Button
                 Text="Cerrar sesión"
-                BackgroundColor="#F4F7F4"
-                TextColor="#C62828"
-                BorderColor="#E1E9E2"
-                BorderWidth="1"
-                CornerRadius="12"
-                HeightRequest="48"
+                Style="{StaticResource DangerButton}"
                 Clicked="CerrarSesion_Clicked"/>
 
         </VerticalStackLayout>

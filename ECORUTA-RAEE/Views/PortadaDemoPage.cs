@@ -9,7 +9,7 @@ internal sealed class PortadaDemoPage : ContentPage
 {
     private readonly RolUsuario _perfil;
     private readonly PortadaDemoViewModel _vm;
-    private readonly VerticalStackLayout _contenido = new() { Padding = 16, Spacing = 10 };
+    private readonly VerticalStackLayout _contenido = new() { Padding = MargenPantalla, Spacing = EspacioGrupo };
     private bool _cargando;
 
     internal PortadaDemoPage(RolUsuario perfil)
@@ -38,6 +38,8 @@ internal sealed class PortadaDemoPage : ContentPage
             var nuevaSolicitud = _perfil == RolUsuario.Ciudadano
                 ? Boton("Nueva solicitud", () => Shell.Current.GoToAsync(nameof(SolicitudFormPage)), true)
                 : null;
+            if (nuevaSolicitud is not null)
+                nuevaSolicitud.Style = Estilo("HeroAction");
             var cabecera = Cabecera(titulo, detalle, nuevaSolicitud);
             bool primeraCarga = _contenido.Children.Count == 0;
             var estado = Texto("Cargando…");
@@ -56,17 +58,17 @@ internal sealed class PortadaDemoPage : ContentPage
             if (_perfil == RolUsuario.Recolector)
             {
                 var resumenCampo = CrearCuadricula();
-                resumenCampo.Add(new MetricaVisual { Etiqueta = "Jornadas disponibles", Icono = "calendario",
+                resumenCampo.Add(new MetricaVisual { EnCabecera = true, Etiqueta = "Jornadas disponibles", Icono = "calendario",
                     Valor = _vm.PortadaCampo.Count });
-                resumenCampo.Add(new MetricaVisual { Etiqueta = "Paradas programadas", Icono = "punto",
+                resumenCampo.Add(new MetricaVisual { EnCabecera = true, Etiqueta = "Paradas programadas", Icono = "punto",
                     Valor = _vm.PortadaCampo.Sum(j => j.Paradas) }, 1, 0);
                 cabecera = Cabecera(titulo, detalle, resumenCampo);
             }
             if (_perfil == RolUsuario.Gestor && _vm.Panel is { } panel)
             {
                 var resumenGestor = CrearCuadricula();
-                resumenGestor.Add(new MetricaVisual { Etiqueta = "Solicitudes registradas", Icono = "panel", Valor = panel.Indicadores.Solicitudes });
-                resumenGestor.Add(new MetricaVisual { Etiqueta = "Peso registrado", Icono = "peso",
+                resumenGestor.Add(new MetricaVisual { EnCabecera = true, Etiqueta = "Solicitudes registradas", Icono = "panel", Valor = panel.Indicadores.Solicitudes });
+                resumenGestor.Add(new MetricaVisual { EnCabecera = true, Etiqueta = "Peso registrado", Icono = "peso",
                     Valor = $"{panel.Indicadores.PesoVigente:0.##} kg" }, 1, 0);
                 cabecera = Cabecera(titulo, detalle, resumenGestor);
             }

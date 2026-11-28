@@ -13,7 +13,7 @@ internal sealed class RecolectoresPage : ContentPage
     {
         Title = "Recolectores";
         Style = Estilo("CanvasVisual");
-        Content = new ScrollView { Content = new VerticalStackLayout { Padding = 16, Spacing = 10,
+        Content = new ScrollView { Content = new VerticalStackLayout { Padding = MargenPantalla, Spacing = EspacioGrupo,
             Children = { Encabezado("Recolectores", "Administra las cuentas de trabajo de campo.", "camion"),
                 Boton("Nuevo recolector", () => Navigation.PushModalAsync(new CuentaFormPage(ModoCuenta.CrearRecolector)), true),
                 _lista } } };

@@ -46,8 +46,12 @@ internal sealed class CompletarUbicacionPage : ContentPage
         Title = "Completar ubicación";
         Style = Estilo("CanvasVisual");
         var estado = Texto(_ubicacion is null ? "Ubicación por completar" : $"Ubicación seleccionada · {_ubicacion.Zona}. Guarda para aplicar el cambio.");
-        var contenido = new VerticalStackLayout { Padding = 16, Spacing = 12 };
-        contenido.Add(Encabezado(Title, "Datos de esta instalación", "punto"));
+        var contenido = new VerticalStackLayout { Padding = MargenPantalla, Spacing = EspacioGrupo };
+        contenido.Add(new EncabezadoSecundario(Title, async () =>
+        {
+            if (!_guardando)
+                await Navigation.PopModalAsync();
+        }));
         contenido.Add(Tarjeta(Texto(solicitud.CodigoSolicitud, "TituloVisual"),
             Texto(solicitud.Zona), Texto(solicitud.DireccionReferencia)));
         contenido.Add(estado);
@@ -63,11 +67,6 @@ internal sealed class CompletarUbicacionPage : ContentPage
                 }, bloquearZona: asignada, requierePunto: true));
         })));
         contenido.Add(Boton("Guardar ubicación", GuardarAsync, principal: true));
-        contenido.Add(Boton("Volver", async () =>
-        {
-            if (!_guardando)
-                await Navigation.PopModalAsync();
-        }));
         Content = new ScrollView { Content = contenido };
 
         async Task GuardarAsync()

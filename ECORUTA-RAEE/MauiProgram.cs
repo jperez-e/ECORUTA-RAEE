@@ -13,34 +13,11 @@ namespace ECORUTA_RAEE
                 .UseMauiApp<App>()
                 .ConfigureFonts(fonts =>
                 {
-                    fonts.AddFont(
-                        "OpenSans-Regular.ttf",
-                        "OpenSansRegular");
-
-                    fonts.AddFont(
-                        "OpenSans-Semibold.ttf",
-                        "OpenSansSemibold");
+                    fonts.AddFont("manrope-regular.ttf", "ManropeRegular");
+                    fonts.AddFont("manrope-medium.ttf", "ManropeMedium");
+                    fonts.AddFont("manrope-semibold.ttf", "ManropeSemiBold");
+                    fonts.AddFont("manrope-bold.ttf", "ManropeBold");
                 });
-
-#if ANDROID
-            // Quitar la línea inferior nativa de Android
-            // únicamente a los campos del Login.
-
-            Microsoft.Maui.Handlers.EntryHandler.Mapper
-                .AppendToMapping(
-                    "SinSubrayadoLogin",
-                    (handler, view) =>
-                    {
-                        if (view is Entry entry &&
-                            (entry.AutomationId == "LoginUsuario" ||
-                             entry.AutomationId == "LoginContrasena"))
-                        {
-                            handler.PlatformView.BackgroundTintList =
-                                Android.Content.Res.ColorStateList.ValueOf(
-                                    Android.Graphics.Color.Transparent);
-                        }
-                    });
-#endif
 
 #if DEBUG
             builder.Logging.AddDebug();

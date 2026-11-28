@@ -30,12 +30,12 @@
                     <VerticalStackLayout Spacing="8">
                         <Label Text="Datos de esta instalación" Style="{StaticResource OnGreen}" FontSize="12" />
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                            <Label Text="Impacto ambiental" Style="{StaticResource OnGreen}" FontSize="25" VerticalOptions="Center" />
+                            <Label Text="Impacto ambiental" Style="{StaticResource HeroTitle}" SemanticProperties.HeadingLevel="Level1" VerticalOptions="Center" />
                             <Button Grid.Column="1" Text="Actualizar" Style="{StaticResource AccionVisual}"
                                     HeightRequest="48" Command="{Binding ActualizarCommand}"
                                     SemanticProperties.Description="Actualizar estadísticas" />
                         </Grid>
-                        <Label Text="Conoce los residuos registrados y la disponibilidad de recogida." Style="{StaticResource OnGreen}" FontSize="13" />
+                        <Label Text="Conoce los residuos registrados y la disponibilidad de recogida." Style="{StaticResource HeroSupporting}" />
                         <Border Style="{StaticResource GreenHero}" Padding="12">
                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
                                 <Image Source="ui_peso.png" WidthRequest="40" HeightRequest="40" VerticalOptions="Start" />

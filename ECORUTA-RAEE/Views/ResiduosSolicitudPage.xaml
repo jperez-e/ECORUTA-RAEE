@@ -12,7 +12,7 @@
         <!-- ENCABEZADO -->
         <VerticalStackLayout
             Grid.Row="0"
-            Padding="22,24,22,16"
+            Padding="{StaticResource ScreenInsets}"
             Spacing="14">
 
             <Label
@@ -30,8 +30,8 @@
 
             <!-- INFORMACIÓN DE LA SOLICITUD -->
             <Border
-                Padding="18"
-                BackgroundColor="#17452F"
+                Padding="{StaticResource CardPadding}"
+                BackgroundColor="{AppThemeBinding Light={StaticResource ForestGreen}, Dark={StaticResource NightHero}}"
                 StrokeThickness="0"
                 StrokeShape="RoundRectangle 20">
 
@@ -41,7 +41,7 @@
                         Text="SOLICITUD"
                         FontSize="11"
                         FontAttributes="Bold"
-                        TextColor="#D4E9D9"/>
+                        TextColor="{StaticResource FlyoutSubtitle}"/>
 
                     <Label
                         Text="{Binding CodigoSolicitud}"
@@ -52,7 +52,7 @@
                     <Label
                         Text="{Binding Zona, StringFormat='Zona: {0}'}"
                         FontSize="13"
-                        TextColor="#D4E9D9"/>
+                        TextColor="{StaticResource FlyoutSubtitle}"/>
 
                 </VerticalStackLayout>
 
@@ -148,7 +148,7 @@
             <Button
     Text="+   Agregar equipo"
     Command="{Binding AgregarEquipoCommand}"
-    BackgroundColor="#218653"
+    BackgroundColor="{StaticResource PrimaryGreen}"
     TextColor="White"
     FontSize="15"
     FontAttributes="Bold"
@@ -175,7 +175,7 @@
             <CollectionView.EmptyView>
 
                 <VerticalStackLayout
-                    Padding="25"
+                    Padding="{StaticResource CardPadding}"
                     Spacing="12"
                     VerticalOptions="Center">
 

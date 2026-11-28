@@ -19,6 +19,7 @@ internal sealed class CuentaFormPage : ContentPage
             _ => "Restablecer contraseña"
         };
         Style = Estilo("CanvasVisual");
+        NavigationPage.SetHasNavigationBar(this, false);
         bool esPublica = modo is ModoCuenta.Inicial or ModoCuenta.Ciudadano;
         _vm = new CuentaFormViewModel(modo, cuenta?.Id, async () =>
         {
@@ -36,7 +37,7 @@ internal sealed class CuentaFormPage : ContentPage
             }
         });
         BindingContext = _vm;
-        var pila = new VerticalStackLayout { Padding = 16, Spacing = 10 };
+        var pila = new VerticalStackLayout { Padding = MargenPantalla, Spacing = EspacioGrupo };
         var campos = new VerticalStackLayout { Spacing = 9 };
         if (modo == ModoCuenta.Inicial)
             campos.Add(Texto("Configura esta cuenta solo si administras el dispositivo. La instalación es local y no verifica tu identidad."));
@@ -59,13 +60,13 @@ internal sealed class CuentaFormPage : ContentPage
 
         var guardar = new Button { Text = "Guardar cuenta", Style = Estilo("PrincipalVisual"), Command = _vm.GuardarCommand };
         campos.Add(guardar);
-        campos.Add(Boton("Volver", async () =>
+        var encabezado = new EncabezadoSecundario(Title, async () =>
         {
             if (_vm.Ocupado)
                 return;
             if (esPublica) await Navigation.PopAsync();
             else await Navigation.PopModalAsync();
-        }));
+        });
         var aviso = Texto("");
         CamposCuenta.PrepararError(aviso);
         aviso.SetBinding(Label.TextProperty, nameof(_vm.Aviso));
@@ -77,7 +78,7 @@ internal sealed class CuentaFormPage : ContentPage
             if (e.PropertyName == nameof(_vm.Ocupado))
                 campos.IsEnabled = !_vm.Ocupado;
         };
-        pila.Add(Encabezado(Title, "Datos de esta instalación", "persona"));
+        pila.Add(encabezado);
         pila.Add(carga);
         pila.Add(aviso);
         pila.Add(Tarjeta(campos));
@@ -85,15 +86,15 @@ internal sealed class CuentaFormPage : ContentPage
 
         void Agregar(string etiqueta, string propiedad, string errorPropiedad, Keyboard teclado, int limite, bool secreta = false)
         {
-            campos.Add(Texto(etiqueta));
+            campos.Add(Texto(etiqueta, "FieldLabel"));
             var campo = new Entry { Keyboard = teclado, MaxLength = limite, IsPassword = secreta };
             SemanticProperties.SetDescription(campo, etiqueta);
             campo.SetBinding(Entry.TextProperty, propiedad, BindingMode.TwoWay);
-            var borde = new Border { Content = campo, Padding = new Thickness(10, 0),
-                StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 12 } };
+            var borde = new MarcoCampo { Content = campo };
+            borde.SetBinding(MarcoCampo.ErrorProperty, errorPropiedad);
             var error = new Label();
             error.SetBinding(Label.TextProperty, errorPropiedad);
-            CamposCuenta.Configurar(campo, borde, error);
+            CamposCuenta.PrepararError(error);
             campos.Add(borde);
             campos.Add(error);
         }

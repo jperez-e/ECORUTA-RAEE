@@ -9,7 +9,7 @@ internal sealed class ConsultaCiudadanaPage : ContentPage
 {
     private readonly int? _id;
     private readonly bool _confirmacion;
-    private readonly VerticalStackLayout _contenido = new() { Padding = 16, Spacing = 10 };
+    private readonly VerticalStackLayout _contenido = new() { Padding = MargenPantalla, Spacing = EspacioGrupo };
     private readonly Label _aviso = Texto("Cargando solicitudes…");
     private bool _cargando;
     private readonly bool _esGestion;
@@ -53,7 +53,7 @@ internal sealed class ConsultaCiudadanaPage : ContentPage
     private void Mostrar(IReadOnlyList<SolicitudCiudadana> filas)
     {
         _contenido.Clear();
-        _contenido.Add(Boton(_confirmacion ? "Volver al inicio" : "Volver", () => Navigation.PopModalAsync()));
+        _contenido.Add(new EncabezadoSecundario(Title, () => Navigation.PopModalAsync()));
         if (_id is null)
         {
             _contenido.Add(Cabecera("Mis solicitudes", "Consulta el estado de tus solicitudes."));
@@ -78,6 +78,7 @@ internal sealed class ConsultaCiudadanaPage : ContentPage
             if (_confirmacion)
             {
                 _contenido.Add(Boton("Ver solicitud", () => Navigation.PushModalAsync(new ConsultaCiudadanaPage(fila)), true));
+                _contenido.Add(Boton("Volver al inicio", () => Navigation.PopModalAsync()));
                 return;
             }
             _contenido.Add(Tarjeta(Texto("Contacto", "TituloVisual"),
