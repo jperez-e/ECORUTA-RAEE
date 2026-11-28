@@ -25,17 +25,19 @@ public partial class SolicitudFormViewModel : ObservableObject
 
     public ObservableCollection<string> Zonas { get; } = new(ElegibilidadRecogida.Zonas);
     public bool PermitirCoordenadasAvanzadas { get; init; } = true;
+    public bool EsGestor => Autenticacion.Instancia.Actual?.Rol == RolUsuario.Gestor;
+    public bool EsCiudadano => Autenticacion.Instancia.Actual?.Rol == RolUsuario.Ciudadano;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(EsOtraZona), nameof(PuedeConfirmarZona))]
+    [NotifyPropertyChangedFor(nameof(PuedeCambiarZona), nameof(PuedeQuitarUbicacion))]
+    private bool zonaAsignada;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EsOtraZona), nameof(ZonaResumen))]
     private string? zonaSeleccionada;
 
     [ObservableProperty]
     private string sectorOtraZona = string.Empty;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(EstadoZona))]
-    private bool zonaConfirmada;
 
     [ObservableProperty]
     private string direccionReferencia = string.Empty;
@@ -44,11 +46,11 @@ public partial class SolicitudFormViewModel : ObservableObject
     private string pesoTexto = string.Empty;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(TieneUbicacion), nameof(EstadoUbicacion))]
+    [NotifyPropertyChangedFor(nameof(TieneUbicacion), nameof(EstadoUbicacion), nameof(PuedeQuitarUbicacion))]
     private string latitudTexto = string.Empty;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(TieneUbicacion), nameof(EstadoUbicacion))]
+    [NotifyPropertyChangedFor(nameof(TieneUbicacion), nameof(EstadoUbicacion), nameof(PuedeQuitarUbicacion))]
     private string longitudTexto = string.Empty;
 
     [ObservableProperty]
@@ -81,12 +83,6 @@ public partial class SolicitudFormViewModel : ObservableObject
     private string errorPeso = string.Empty;
 
     [ObservableProperty]
-    private bool guardadoExitoso;
-
-    [ObservableProperty]
-    private string mensajeExito = string.Empty;
-
-    [ObservableProperty]
     private bool esEdicion;
 
     // Indica que el peso procede de los residuos asociados.
@@ -104,10 +100,10 @@ public partial class SolicitudFormViewModel : ObservableObject
 
     public IReadOnlyList<string> PrefijosContacto { get; } = [DatosContacto.Internacional, DatosContacto.Dominicano];
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ResumenContacto))]
+    [ObservableProperty]
     private string nombreContacto = string.Empty;
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ResumenContacto))]
+    [ObservableProperty]
     private string telefonoContacto = string.Empty;
 
     [ObservableProperty]
@@ -116,20 +112,9 @@ public partial class SolicitudFormViewModel : ObservableObject
     [ObservableProperty] private string errorNombreContacto = string.Empty;
     [ObservableProperty] private string errorTelefonoContacto = string.Empty;
 
-    public string ResumenContacto => string.Join(" · ", new[]
-    {
-        DatosContacto.NormalizarNombre(NombreContacto) ?? "Sin nombre registrado",
-        DatosContacto.TryNormalizarTelefono(TelefonoContacto, PrefijoContacto == DatosContacto.Dominicano, out var tel)
-            ? tel ?? "Sin teléfono registrado" : "Revisa el teléfono"
-    });
-
     partial void OnNombreContactoChanged(string value) => ErrorNombreContacto = string.Empty;
     partial void OnTelefonoContactoChanged(string value) => ErrorTelefonoContacto = string.Empty;
-    partial void OnPrefijoContactoChanged(string value)
-    {
-        ErrorTelefonoContacto = string.Empty;
-        OnPropertyChanged(nameof(ResumenContacto));
-    }
+    partial void OnPrefijoContactoChanged(string value) => ErrorTelefonoContacto = string.Empty;
 
     public bool TieneErrorZona => !string.IsNullOrEmpty(ErrorZona);
     public bool TieneErrorDireccion => !string.IsNullOrEmpty(ErrorDireccion);
@@ -139,14 +124,10 @@ public partial class SolicitudFormViewModel : ObservableObject
     public bool TieneErrorLongitud => ErrorLongitud.Length > 0;
     public bool TieneUbicacion => ObtenerPuntoRecogida() is not null;
     public bool EsOtraZona => ZonaSeleccionada?.Trim().Equals("Otra zona", StringComparison.OrdinalIgnoreCase) == true;
-    public bool PuedeConfirmarZona => !string.IsNullOrWhiteSpace(ZonaSeleccionada);
-    public string EstadoZona => ZonaConfirmada
-        ? $"Confirmaste la zona {ZonaSeleccionada}. Sin verificación geográfica."
-        : "Confirma que la zona corresponde al punto o a la dirección.";
-    public string TextoBotonMapa => TieneUbicacion ? "Revisar o cambiar el punto" : "Elegir en el mapa";
-    public string EstadoUbicacion => TieneUbicacion
-        ? "Ubicación seleccionada. Se guardará con la solicitud."
-        : "Ubicación por completar. Puedes registrar la solicitud con su referencia. No se incluirá en una jornada automática hasta completar la ubicación.";
+    public bool PuedeCambiarZona => !ZonaAsignada;
+    public bool PuedeQuitarUbicacion => TieneUbicacion && !(ZonaAsignada && solicitudOriginal is { UbicacionPendiente: false });
+    public string TextoBotonMapa => TieneUbicacion ? "Ver o cambiar ubicación" : "Agregar ubicación (opcional)";
+    public string EstadoUbicacion => TieneUbicacion ? "Ubicación agregada" : "Ubicación por completar";
 
     internal PuntoRecogida? ObtenerPuntoRecogida() =>
         TryLeerCoordenada(LatitudTexto, Coordenadas.LimiteLatitud, out double latitud) &&
@@ -168,12 +149,13 @@ public partial class SolicitudFormViewModel : ObservableObject
 
         ZonaSeleccionada = seleccion.Zona;
         SectorOtraZona = seleccion.Sector ?? string.Empty;
-        ZonaConfirmada = true;
     }
 
     [RelayCommand]
     private void QuitarUbicacion()
     {
+        if (!PuedeQuitarUbicacion)
+            return;
         LatitudTexto = string.Empty;
         LongitudTexto = string.Empty;
     }
@@ -184,7 +166,6 @@ public partial class SolicitudFormViewModel : ObservableObject
     private void ActualizarConfirmacionUbicacion()
     {
         LimpiarErroresCoordenadas();
-        ZonaConfirmada = false;
         OnPropertyChanged(nameof(TextoBotonMapa));
     }
 
@@ -193,15 +174,7 @@ public partial class SolicitudFormViewModel : ObservableObject
         if (!EsOtraZona)
             return;
 
-        ZonaConfirmada = false;
         ErrorZona = string.Empty;
-    }
-
-    partial void OnZonaConfirmadaChanged(bool value)
-    {
-        OnPropertyChanged(nameof(ZonaResumen));
-        if (value)
-            ErrorZona = string.Empty;
     }
 
     partial void OnEsEdicionChanged(bool value)
@@ -232,22 +205,18 @@ public partial class SolicitudFormViewModel : ObservableObject
 
     partial void OnZonaSeleccionadaChanged(string? value)
     {
-        ZonaConfirmada = false;
         ErrorZona = string.Empty;
-        GuardadoExitoso = false;
     }
 
     partial void OnDireccionReferenciaChanged(string value)
     {
         ErrorDireccion = string.Empty;
-        GuardadoExitoso = false;
     }
 
     partial void OnPesoTextoChanged(string value)
     {
         ErrorPeso = string.Empty;
         OnPropertyChanged(nameof(PesoResumen));
-        GuardadoExitoso = false;
     }
 
     // Preparar el formulario para una nueva solicitud.
@@ -268,7 +237,7 @@ public partial class SolicitudFormViewModel : ObservableObject
         PrefijoContacto = DatosContacto.Internacional;
         ZonaSeleccionada = null;
         SectorOtraZona = string.Empty;
-        ZonaConfirmada = false;
+        ZonaAsignada = false;
         DireccionReferencia = string.Empty;
         PesoTexto = string.Empty;
         LatitudTexto = string.Empty;
@@ -303,7 +272,7 @@ public partial class SolicitudFormViewModel : ObservableObject
         TelefonoContacto = dominicano ? solicitud.TelefonoContacto![2..] : solicitud.TelefonoContacto ?? string.Empty;
         ZonaSeleccionada = solicitud.Zona;
         SectorOtraZona = solicitud.SectorOtraZona ?? string.Empty;
-        ZonaConfirmada = false;
+        ZonaAsignada = await SolicitudService.Instancia.TieneAsignacionActivaAsync(id);
         DireccionReferencia = solicitud.DireccionReferencia;
 
         PesoTexto = solicitud.PesoTotalEstimado.ToString(CultureInfo.InvariantCulture);
@@ -343,7 +312,7 @@ public partial class SolicitudFormViewModel : ObservableObject
         int? numeroPersonalizado = null;
         bool conservaCodigo = EsEdicion && string.Equals(
             CodigoTexto?.Trim(), codigoSolicitud, StringComparison.OrdinalIgnoreCase);
-        if (PersonalizarCodigo && !conservaCodigo)
+        if (EsGestor && PersonalizarCodigo && !conservaCodigo)
         {
             if (SolicitudService.TryLeerNumeroCodigo(CodigoTexto, out int numero))
             {
@@ -360,7 +329,7 @@ public partial class SolicitudFormViewModel : ObservableObject
 
         // Validar zona.
         string? sector = EsOtraZona ? SectorOtraZona.Trim() : null;
-        if (!PuedeConfirmarZona)
+        if (ZonaSeleccionada is null || !Zonas.Contains(ZonaSeleccionada))
         {
             ErrorZona = "Selecciona la zona de recogida.";
             valido = false;
@@ -368,11 +337,6 @@ public partial class SolicitudFormViewModel : ObservableObject
         else if (EsOtraZona && (string.IsNullOrWhiteSpace(sector) || sector.Length > 100))
         {
             ErrorZona = "Escribe el sector o comunidad (hasta 100 caracteres).";
-            valido = false;
-        }
-        else if (!ZonaConfirmada)
-        {
-            ErrorZona = "Confirma la zona de recogida antes de guardar.";
             valido = false;
         }
 
@@ -463,13 +427,18 @@ public partial class SolicitudFormViewModel : ObservableObject
             }
         }
 
-        var nombre = DatosContacto.NormalizarNombre(NombreContacto);
-        if (!DatosContacto.NombreValido(nombre))
-            ErrorNombreContacto = "Escribe un nombre de hasta 100 caracteres.";
-        if (!DatosContacto.TryNormalizarTelefono(TelefonoContacto, PrefijoContacto == DatosContacto.Dominicano, out var telefono))
-            ErrorTelefonoContacto = PrefijoContacto == DatosContacto.Dominicano
-                ? "Introduce los 10 dígitos, comenzando por 809, 829 o 849."
-                : "Introduce el número completo con + y su código de país.";
+        string? nombre = null;
+        string? telefono = null;
+        if (EsGestor)
+        {
+            nombre = DatosContacto.NormalizarNombre(NombreContacto);
+            if (!DatosContacto.NombreValido(nombre) && nombre != solicitudOriginal?.NombreContacto)
+                ErrorNombreContacto = "Escribe un nombre de hasta 100 caracteres.";
+            if (!DatosContacto.TryNormalizarTelefono(TelefonoContacto, PrefijoContacto == DatosContacto.Dominicano, out telefono))
+                ErrorTelefonoContacto = PrefijoContacto == DatosContacto.Dominicano
+                    ? "Introduce los 10 dígitos, comenzando por 809, 829 o 849."
+                    : "Introduce el número completo con + y su código de país.";
+        }
         if (!valido || ErrorNombreContacto.Length > 0 || ErrorTelefonoContacto.Length > 0)
             return;
 
@@ -532,8 +501,7 @@ public partial class SolicitudFormViewModel : ObservableObject
         codigoSolicitud = solicitud.CodigoSolicitud;
         altaConfirmada = !EsEdicion;
         string accion = EsEdicion ? "actualizó" : "guardó";
-        MensajeExito = $"La solicitud {codigoSolicitud} se {accion} correctamente.";
-        GuardadoExitoso = !EsEdicion;
+        string mensajeExito = $"La solicitud {codigoSolicitud} se {accion} correctamente.";
 
         if (!EsEdicion && VolverAPortada && MostrarConfirmacionCiudadana is { } confirmar)
         {
@@ -545,7 +513,7 @@ public partial class SolicitudFormViewModel : ObservableObject
 
         await Shell.Current.DisplayAlertAsync(
             EsEdicion ? "Actualización exitosa" : "Registro exitoso",
-            MensajeExito,
+            mensajeExito,
             "Aceptar");
 
         SalidaConfirmada = true;
@@ -652,7 +620,5 @@ public partial class SolicitudFormViewModel : ObservableObject
         ErrorCodigo = string.Empty;
         LimpiarErroresCoordenadas();
 
-        GuardadoExitoso = false;
-        MensajeExito = string.Empty;
     }
 }

@@ -11,6 +11,7 @@ public partial class EquipoBorradorViewModel : ObservableObject
     private readonly int _id;
     internal int IdPersistido => _id;
     private readonly Action<EquipoBorradorViewModel> _quitar;
+    private (string Categoria, string Descripcion, string Cantidad, string Peso)? _antesDeEditar;
 
     internal EquipoBorradorViewModel(ResiduoElectronico? equipo, Action<EquipoBorradorViewModel> quitar)
     {
@@ -41,7 +42,7 @@ public partial class EquipoBorradorViewModel : ObservableObject
     private string pesoTexto;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(TextoEditor))]
+    [NotifyPropertyChangedFor(nameof(EditorCerrado))]
     private bool mostrandoEditor;
 
     [ObservableProperty] private string errorCategoria = string.Empty;
@@ -60,7 +61,7 @@ public partial class EquipoBorradorViewModel : ObservableObject
     }
     public string PesoPromedio => Unidades > 1 && Peso > 0
         ? $"Peso promedio por unidad: {Peso / Unidades:0.##} kg" : string.Empty;
-    public string TextoEditor => MostrandoEditor ? "Cerrar editor" : "Editar";
+    public bool EditorCerrado => !MostrandoEditor;
     internal int Unidades
     {
         get
@@ -84,7 +85,36 @@ public partial class EquipoBorradorViewModel : ObservableObject
     partial void OnPesoTextoChanged(string value) => ErrorPeso = string.Empty;
 
     [RelayCommand]
-    private void AlternarEditor() => MostrandoEditor = !MostrandoEditor;
+    private void Editar()
+    {
+        if (MostrandoEditor)
+            return;
+        _antesDeEditar = (Categoria, Descripcion, CantidadTexto, PesoTexto);
+        MostrandoEditor = true;
+    }
+
+    [RelayCommand]
+    private void Aplicar()
+    {
+        if (Validar() is null)
+            return;
+        _antesDeEditar = null;
+        MostrandoEditor = false;
+    }
+
+    [RelayCommand]
+    private void CancelarEdicion()
+    {
+        if (_antesDeEditar is { } anterior)
+        {
+            (Categoria, Descripcion, CantidadTexto, PesoTexto) = anterior;
+            _antesDeEditar = null;
+            ErrorCategoria = ErrorDescripcion = ErrorCantidad = ErrorPeso = string.Empty;
+            MostrandoEditor = false;
+        }
+        else
+            _quitar(this);
+    }
 
     [RelayCommand]
     private void Quitar() => _quitar(this);
@@ -98,7 +128,7 @@ public partial class EquipoBorradorViewModel : ObservableObject
         ErrorPeso = DatosEquipo.ErrorPeso(Peso);
         if (ErrorCategoria.Length + ErrorDescripcion.Length + ErrorCantidad.Length + ErrorPeso.Length > 0)
         {
-            MostrandoEditor = true;
+            Editar();
             return null;
         }
 

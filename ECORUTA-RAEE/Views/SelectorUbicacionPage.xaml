@@ -72,9 +72,9 @@
                            Style="{StaticResource TextoVisual}" FontSize="12" />
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                         <Button x:Name="ConsultarZona" Text="Usar punto" Clicked="ConsultarZona_Clicked"
-                                Style="{StaticResource PrincipalVisual}" IsEnabled="False" />
-                        <Button Grid.Column="1" Text="Elegir zona manualmente" Clicked="ModoManual_Clicked"
-                                Style="{StaticResource AccionVisual}" />
+                                Style="{StaticResource PrincipalVisual}" IsEnabled="False" LineBreakMode="WordWrap" />
+                        <Button Grid.Column="1" x:Name="ModoManual" Text="Elegir zona manualmente" Clicked="ModoManual_Clicked"
+                                Style="{StaticResource AccionVisual}" LineBreakMode="WordWrap" />
                     </Grid>
                     <ActivityIndicator x:Name="BuscandoZona" IsVisible="False" IsRunning="False"
                                        Color="{StaticResource PrimaryGreen}" SemanticProperties.Description="Buscando zona sugerida" />

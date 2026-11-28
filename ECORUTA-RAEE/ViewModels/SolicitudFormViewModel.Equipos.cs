@@ -15,11 +15,10 @@ public partial class SolicitudFormViewModel
     public SolicitudFormViewModel() => Equipos = new(_equipos);
 
     public ReadOnlyObservableCollection<EquipoBorradorViewModel> Equipos { get; }
-    public int RegistrosEquipos => _equipos.Count;
     public long UnidadesEquipos => _equipos.Sum(e => (long)e.Unidades);
     public bool SinEquipos => _equipos.Count == 0;
     public double PesoResumen => PesoEditable ? PesoManualParaResumen() : _equipos.Sum(e => e.Peso);
-    public string ZonaResumen => ZonaConfirmada ? ZonaSeleccionada ?? string.Empty : "Pendiente de confirmar";
+    public string ZonaResumen => ZonaSeleccionada ?? "Zona por seleccionar";
 
     [ObservableProperty] private string errorEquipos = string.Empty;
 
@@ -74,7 +73,6 @@ public partial class SolicitudFormViewModel
     private void ActualizarResumenEquipos()
     {
         ErrorEquipos = string.Empty;
-        OnPropertyChanged(nameof(RegistrosEquipos));
         OnPropertyChanged(nameof(UnidadesEquipos));
         OnPropertyChanged(nameof(SinEquipos));
         OnPropertyChanged(nameof(PesoEditable));

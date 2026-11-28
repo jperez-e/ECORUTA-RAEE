@@ -25,19 +25,25 @@ public partial class SelectorUbicacionPage : ContentPage
     private int _revision;
     private bool _actualizandoZona;
     private readonly bool _requierePunto;
+    private readonly bool _conservarZonaFormulario;
+    private string? _zonaSugeridaEnConflicto;
 
     internal SelectorUbicacionPage(PuntoRecogida? inicial, string? zona, string? sector,
-        Action<SeleccionUbicacion> alConfirmar, bool bloquearZona = false, bool requierePunto = false)
+        Action<SeleccionUbicacion> alConfirmar, bool bloquearZona = false, bool requierePunto = false,
+        bool conservarZonaFormulario = false)
     {
         InitializeComponent();
         _inicial = inicial;
         _puntoPreparado = inicial;
         _alConfirmar = alConfirmar;
         _requierePunto = requierePunto;
+        _conservarZonaFormulario = conservarZonaFormulario;
         Zona.ItemsSource = bloquearZona && zona is not null ? new[] { zona } : ElegibilidadRecogida.Zonas.ToArray();
         Zona.SelectedItem = zona;
         Sector.Text = sector;
         Sector.IsEnabled = Zona.IsEnabled = !bloquearZona;
+        if (_conservarZonaFormulario)
+            ModoManual.Text = "Usar sin sugerencia";
     }
 
     protected override async void OnAppearing()
@@ -51,7 +57,9 @@ public partial class SelectorUbicacionPage : ContentPage
         if (!internet)
         {
             SinMapa.IsVisible = true;
-            MostrarZona("No hay conexión", "Elige la zona manualmente. Puedes conservar un punto previo o usar el GPS.");
+            MostrarZona("No hay conexión", _conservarZonaFormulario
+                ? "Puedes mantener la zona del formulario y usar el GPS o conservar el punto anterior."
+                : "Elige la zona manualmente. Puedes conservar un punto previo o usar el GPS.");
             Estado.Text = "Puedes completar el punto después.";
             return;
         }
@@ -228,7 +236,10 @@ public partial class SelectorUbicacionPage : ContentPage
             return;
         _revision++;
         _puntoPreparado = punto;
-        if (Zona.IsEnabled)
+        _zonaSugeridaEnConflicto = null;
+        if (_conservarZonaFormulario)
+            _consultaRealizada = false;
+        if (Zona.IsEnabled && !_conservarZonaFormulario)
             Zona.SelectedItem = null;
     }
 
@@ -254,7 +265,7 @@ public partial class SelectorUbicacionPage : ContentPage
         try
         {
             var punto = await LeerPuntoAsync();
-            if (consultar && punto is null)
+            if ((consultar || _requierePunto) && punto is null)
             {
                 Estado.Text = "Elige primero un punto válido en el mapa.";
                 return;
@@ -263,11 +274,20 @@ public partial class SelectorUbicacionPage : ContentPage
 
             if (!Zona.IsEnabled)
             {
+                if (await ConfirmarConZonaDelFormularioAsync(punto))
+                    return;
                 MostrarZona("Zona de la jornada", "Para cambiarla, el gestor debe cancelar primero la jornada activa.");
                 return;
             }
             if (!consultar || Connectivity.Current.NetworkAccess != NetworkAccess.Internet || punto == _inicial || (_consultaRealizada && punto == _ultimoConsultado))
             {
+                if (_zonaSugeridaEnConflicto is { } sugerida)
+                {
+                    MostrarDiscrepancia(sugerida);
+                    return;
+                }
+                if (await ConfirmarConZonaDelFormularioAsync(punto))
+                    return;
                 MostrarZona("Confirma tu zona", "Selecciona la zona que corresponde al punto o a la referencia.");
                 return;
             }
@@ -283,7 +303,7 @@ public partial class SelectorUbicacionPage : ContentPage
             if (vigente != punto)
             {
                 PrepararPunto(vigente);
-                MostrarZona("El punto cambió", "Usa el punto actualizado para sugerir una zona o elígela manualmente.");
+                MostrarPuntoCambiado();
                 return;
             }
             _ultimoConsultado = punto;
@@ -297,12 +317,26 @@ public partial class SelectorUbicacionPage : ContentPage
 
             if (resultado.Zona is { } zona)
             {
+                if (_conservarZonaFormulario && Zona.SelectedItem is string elegida)
+                {
+                    if (!string.Equals(zona, elegida, StringComparison.OrdinalIgnoreCase))
+                    {
+                        _zonaSugeridaEnConflicto = zona;
+                        MostrarDiscrepancia(zona);
+                        return;
+                    }
+                    if (await ConfirmarConZonaDelFormularioAsync(punto))
+                        return;
+                }
                 _actualizandoZona = true;
                 try { Zona.SelectedItem = zona; }
                 finally { _actualizandoZona = false; }
                 MostrarZona($"Zona sugerida: {zona}", "Confirma que corresponde al punto. Puedes corregir la sugerencia.");
                 return;
             }
+
+            if (await ConfirmarConZonaDelFormularioAsync(punto))
+                return;
 
             MostrarZona("Necesitamos confirmar tu zona", resultado.Estado switch
             {
@@ -324,6 +358,30 @@ public partial class SelectorUbicacionPage : ContentPage
         }
     }
 
+    private async Task<bool> ConfirmarConZonaDelFormularioAsync(PuntoRecogida? punto)
+    {
+        if (!_conservarZonaFormulario || punto is null ||
+            SeleccionUbicacion.Crear(punto, Zona.SelectedItem as string, Sector.Text) is not { } seleccion)
+            return false;
+        await CerrarAsync(seleccion);
+        return true;
+    }
+
+    private void MostrarDiscrepancia(string sugerida) =>
+        MostrarZona($"Posible discrepancia · Sugerencia: {sugerida}",
+            "Revisa la zona de recogida y confirma la correcta. La sugerencia es aproximada.");
+
+    private void MostrarPuntoCambiado()
+    {
+        if (_conservarZonaFormulario)
+        {
+            PanelZona.IsVisible = false;
+            Estado.Text = "El punto cambió. Pulsa Usar punto para continuar con el marcador actualizado.";
+        }
+        else
+            MostrarZona("El punto cambió", "Usa el punto actualizado para sugerir una zona o elígela manualmente.");
+    }
+
     private async void Confirmar_Clicked(object? sender, EventArgs e)
     {
         if (_ocupada || _cerrando)
@@ -336,7 +394,7 @@ public partial class SelectorUbicacionPage : ContentPage
             if (punto != _puntoPreparado)
             {
                 PrepararPunto(punto);
-                MostrarZona("El punto cambió", "Confirma la zona del punto actualizado.");
+                MostrarPuntoCambiado();
                 return;
             }
             if ((!_requierePunto || punto is not null) &&

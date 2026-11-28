@@ -38,22 +38,25 @@ public class SolicitudService
     }
 
     private static SolicitudRecoleccion Insertar(
-        SQLiteConnection connection, SolicitudRecoleccion solicitud, int? numeroPersonalizado, int? propietario = null)
+        SQLiteConnection connection, SolicitudRecoleccion solicitud, int? numeroPersonalizado, IdentidadUsuario? ciudadano = null)
     {
-        ValidarUbicacion(solicitud);
         var nueva = new SolicitudRecoleccion
         {
             FechaRegistro = DateTime.Now,
-            UsuarioId = propietario,
+            UsuarioId = ciudadano?.Id,
             Zona = solicitud.Zona,
             SectorOtraZona = solicitud.SectorOtraZona,
-            NombreContacto = solicitud.NombreContacto, TelefonoContacto = solicitud.TelefonoContacto,
+            NombreContacto = ciudadano is null ? solicitud.NombreContacto : ciudadano.Nombre,
+            TelefonoContacto = ciudadano is null ? solicitud.TelefonoContacto : ciudadano.Telefono,
             DireccionReferencia = solicitud.DireccionReferencia,
             Latitud = solicitud.Latitud,
             Longitud = solicitud.Longitud,
-            Estado = propietario.HasValue ? ElegibilidadRecogida.Pendiente : solicitud.Estado,
+            Estado = ciudadano is not null ? ElegibilidadRecogida.Pendiente : solicitud.Estado,
             PesoTotalEstimado = solicitud.PesoTotalEstimado
         };
+        ValidarUbicacion(nueva);
+        if (ciudadano is null)
+            ValidarContactoAdministrativo(nueva);
 
         long numero = numeroPersonalizado is int personalizado
             ? personalizado
@@ -72,6 +75,9 @@ public class SolicitudService
         solicitud.UsuarioId = nueva.UsuarioId;
         solicitud.CodigoSolicitud = nueva.CodigoSolicitud;
         solicitud.FechaRegistro = nueva.FechaRegistro;
+        solicitud.Estado = nueva.Estado;
+        solicitud.NombreContacto = nueva.NombreContacto;
+        solicitud.TelefonoContacto = nueva.TelefonoContacto;
     }
 
     public async Task<bool> ActualizarAsync(
@@ -93,7 +99,9 @@ public class SolicitudService
         bool actualizarPesoManual, string? codigo, int? numeroPersonalizado)
     {
         ValidarUbicacion(solicitud);
-        if (solicitud.UbicacionPendiente && connection.Find<SolicitudRecoleccion>(solicitud.Id) is { UbicacionPendiente: false } &&
+        var vigente = connection.Find<SolicitudRecoleccion>(solicitud.Id);
+        ValidarContactoAdministrativo(solicitud, vigente);
+        if (solicitud.UbicacionPendiente && vigente is { UbicacionPendiente: false } &&
             connection.ExecuteScalar<int>("SELECT EXISTS(SELECT 1 FROM JornadaSolicitudes WHERE SolicitudId = ? AND Activa = 1)",
                 solicitud.Id) == 1)
             throw new UbicacionAsignadaException();
@@ -115,14 +123,18 @@ public class SolicitudService
         return actualizadas == 1;
     }
 
-    private static void ValidarUbicacion(SolicitudRecoleccion solicitud)
+    private static void ValidarContactoAdministrativo(SolicitudRecoleccion solicitud, SolicitudRecoleccion? vigente = null)
     {
         solicitud.NombreContacto = DatosContacto.NormalizarNombre(solicitud.NombreContacto);
-        if (!DatosContacto.NombreValido(solicitud.NombreContacto) ||
+        if ((!DatosContacto.NombreValido(solicitud.NombreContacto) &&
+             solicitud.NombreContacto != vigente?.NombreContacto) ||
             !DatosContacto.TryNormalizarTelefono(solicitud.TelefonoContacto, false, out var telefono))
             throw new ArgumentException("El contacto contiene datos inválidos.", nameof(solicitud));
         solicitud.TelefonoContacto = telefono;
+    }
 
+    private static void ValidarUbicacion(SolicitudRecoleccion solicitud)
+    {
         if ((solicitud.Latitud.HasValue || solicitud.Longitud.HasValue) && solicitud.UbicacionPendiente)
             throw new ArgumentException("La ubicación debe contener ambas coordenadas válidas.", nameof(solicitud));
     }
@@ -269,6 +281,8 @@ public class SolicitudService
         var actor = Autenticacion.Instancia.Exigir(RolUsuario.Ciudadano, RolUsuario.Gestor);
         var ids = borrador.Where(e => e.Id != 0).Select(e => e.Id).ToHashSet();
         bool nueva = solicitud.Id == 0;
+        if (actor.Rol == RolUsuario.Ciudadano && numeroPersonalizado.HasValue)
+            throw new UnauthorizedAccessException("Solo Gestión puede personalizar el código.");
         if (actor.Rol == RolUsuario.Ciudadano && !nueva)
             throw new UnauthorizedAccessException("El ciudadano solo puede completar la ubicaci?n de una solicitud existente.");
         if ((original?.Id ?? 0) != solicitud.Id ||
@@ -302,7 +316,8 @@ public class SolicitudService
             bool pesoManual = actuales.Count == 0 && borrador.Count == 0;
             ValidarSolicitudCompleta(solicitud, pesoManual, actual?.PesoTotalEstimado);
             if (nueva)
-                insertada = Insertar(connection, solicitud, numeroPersonalizado, Propietario(actor));
+                insertada = Insertar(connection, solicitud, numeroPersonalizado,
+                    actor.Rol == RolUsuario.Ciudadano ? actor : null);
             else
                 Actualizar(connection, solicitud, pesoManual, codigo, numeroPersonalizado);
 

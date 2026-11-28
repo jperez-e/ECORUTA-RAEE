@@ -32,7 +32,6 @@ async Task<SolicitudFormViewModel> AbrirBorradorAsync()
     var vm = new SolicitudFormViewModel { FormularioDisponible = true };
     if (!await vm.CargarParaEditarAsync(creada.Id))
         throw new InvalidOperationException("No se pudo cargar la solicitud de prueba.");
-    vm.ZonaConfirmada = true;
     return vm;
 }
 
@@ -90,7 +89,6 @@ var alta = new SolicitudFormViewModel
     DireccionReferencia = "Parque de prueba", VolverAPortada = true
 };
 alta.AplicarPuntoRecogida(PuntoRecogida.Crear(18.51, -70.01)!);
-alta.ZonaConfirmada = true;
 alta.AgregarEquipoCommand.Execute(null);
 var fila = alta.Equipos.Single();
 fila.Categoria = "Monitor";
@@ -211,7 +209,6 @@ await contactoObsoleto.CargarParaEditarAsync(primera.Id);
 contacto.NombreContacto = "  Contacto técnico  ";
 contacto.PrefijoContacto = DatosContacto.Dominicano;
 contacto.TelefonoContacto = "809 555 01";
-contacto.ZonaConfirmada = true;
 await contacto.GuardarCommand.ExecuteAsync(null);
 Verificar(contacto.ErrorTelefonoContacto.Length > 0 &&
     (await servicio.ObtenerPorIdAsync(primera.Id))?.TelefonoContacto is null,
@@ -230,7 +227,6 @@ Verificar(!DetalleCampoViewModel.Equivalentes(antesContactoCampo, despuesContact
     despuesContactoCampo.Paradas.Where(p => p.Solicitud.Id != primera.Id).All(p => p.Solicitud.TelefonoContacto is null),
     "Una nueva consulta debe detectar contacto cambiado y limitar la carga a la parada visible.");
 contactoObsoleto.NombreContacto = "Borrador de prueba";
-contactoObsoleto.ZonaConfirmada = true;
 await contactoObsoleto.GuardarCommand.ExecuteAsync(null);
 Verificar(contactoObsoleto.NombreContacto == "Borrador de prueba" &&
     (await servicio.ObtenerPorIdAsync(primera.Id))?.NombreContacto == "Contacto técnico",
@@ -248,8 +244,9 @@ var asignada = (await servicio.ObtenerListadoOperativoAsync()).Single(s => s.Id 
 Verificar(asignada.EnJornadaActiva && !asignada.UbicacionPendiente, "El bloqueo debe preservar las coordenadas.");
 var integrada = new SolicitudFormViewModel { FormularioDisponible = true };
 await integrada.CargarParaEditarAsync(primera.Id);
+Verificar(!integrada.PuedeCambiarZona && !integrada.PuedeQuitarUbicacion,
+    "El formulario debe indicar que la jornada activa protege la zona y la ubicación.");
 integrada.QuitarUbicacionCommand.Execute(null);
-integrada.ZonaConfirmada = true;
 await integrada.GuardarCommand.ExecuteAsync(null);
 Verificar((await servicio.ObtenerPorIdAsync(primera.Id)) is { UbicacionPendiente: false },
     "El formulario integrado también debe impedir quitar el punto.");
@@ -298,7 +295,7 @@ Console.WriteLine("APROBADO: elegibilidad, umbrales, protección transaccional, 
 var sinPuntoIntegrada = new SolicitudFormViewModel
 {
     FormularioDisponible = true, ZonaSeleccionada = "Los Alcarrizos",
-    ZonaConfirmada = true, DireccionReferencia = "Referencia sin mapa"
+    DireccionReferencia = "Referencia sin mapa"
 };
 sinPuntoIntegrada.AgregarEquipoCommand.Execute(null);
 var equipoSinPunto = sinPuntoIntegrada.Equipos.Single();
@@ -312,7 +309,7 @@ Verificar((await servicio.ObtenerTodasAsync()).Single(s => s.Zona == "Los Alcarr
     "El formulario integrado debe registrar el alta sin coordenadas y excluirla de la jornada.");
 var altaConContacto = new SolicitudFormViewModel
 {
-    FormularioDisponible = true, ZonaSeleccionada = "Herrera", ZonaConfirmada = true,
+    FormularioDisponible = true, ZonaSeleccionada = "Herrera",
     DireccionReferencia = "Referencia de prueba de contacto", NombreContacto = "Contacto de prueba",
     PrefijoContacto = DatosContacto.Dominicano, TelefonoContacto = "849 555 0100"
 };
@@ -412,8 +409,20 @@ filaConfirmacion.Descripcion = "Equipo del borrador";
 filaConfirmacion.CantidadTexto = "2";
 filaConfirmacion.PesoTexto = "8";
 Verificar(confirmacion.UnidadesEquipos == 2 && confirmacion.PesoResumen == 8 &&
-    filaConfirmacion.PesoPromedio.Contains('4') && confirmacion.ResumenContacto.Contains("Contacto de revisión"),
+    filaConfirmacion.PesoPromedio.Contains('4'),
     "El resumen debe usar el mismo borrador y distinguir el peso conjunto del promedio.");
+filaConfirmacion.AplicarCommand.Execute(null);
+filaConfirmacion.EditarCommand.Execute(null);
+filaConfirmacion.CantidadTexto = "5";
+filaConfirmacion.PesoTexto = "21";
+Verificar(confirmacion.UnidadesEquipos == 5 && confirmacion.PesoResumen == 21,
+    "El resumen refleja inmediatamente la edición del borrador.");
+filaConfirmacion.CancelarEdicionCommand.Execute(null);
+confirmacion.AgregarEquipoCommand.Execute(null);
+confirmacion.Equipos.Last().CancelarEdicionCommand.Execute(null);
+Verificar(confirmacion.Equipos.Single() == filaConfirmacion && !filaConfirmacion.MostrandoEditor &&
+    confirmacion.UnidadesEquipos == 2 && confirmacion.PesoResumen == 8,
+    "Cancelar restaura el equipo previo y descarta una fila nueva sin aplicar.");
 int confirmaciones = 0;
 confirmacion.MostrarConfirmacionCiudadana = async ficha =>
 {
@@ -513,7 +522,9 @@ static async Task VerificarCuentasAsync(string correoGestor, string claveGestor,
         throw new InvalidOperationException("Se repitió el aprovisionamiento.");
     }
     catch (InvalidOperationException ex) when (ex.Message.Contains("configuración inicial")) { }
-    await auth.RegistrarAsync(new("Ciudadanía B", "  SEGUNDA@example.invalid ", null), claveB);
+    string nombreB = "Ciudadanía B " + new string('B', 96);
+    const string telefonoB = "+18495550100";
+    await auth.RegistrarAsync(new(nombreB, "  SEGUNDA@example.invalid ", telefonoB), claveB);
     Verificar(Autenticacion.Validar(new("  ", "correo inválido", "8095550100"), "corta", "distinta").Count == 5 &&
         await db.ExecuteScalarAsync<int>("SELECT COUNT(DISTINCT Salt) FROM Usuarios") ==
         await db.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM Usuarios WHERE length(Hash) = 32 AND VersionDerivacion = 1"),
@@ -549,8 +560,12 @@ static async Task VerificarCuentasAsync(string correoGestor, string claveGestor,
     var deB = new SolicitudRecoleccion { UsuarioId = -1, Zona = "Pantoja", DireccionReferencia = "Referencia de prueba",
         NombreContacto = "Contacto de prueba", TelefonoContacto = "+18095550100" };
     var equipoB = new ResiduoElectronico { Categoria = "Monitor", Descripcion = "Equipo de prueba", Cantidad = 1, PesoEstimado = 60 };
-    Verificar(await solicitudes.GuardarSolicitudCompletaAsync(deB, [equipoB], [], null) && deB.UsuarioId == b!.Id,
-        "El propietario lo asigna el servicio y no la vista.");
+    await Denegar(() => solicitudes.GuardarSolicitudCompletaAsync(deB, [equipoB], [], null, numeroPersonalizado: 999));
+    Verificar(await solicitudes.GuardarSolicitudCompletaAsync(deB, [equipoB], [], null) && deB.UsuarioId == b!.Id &&
+        deB.NombreContacto == nombreB && deB.TelefonoContacto == telefonoB &&
+        await db.FindAsync<SolicitudRecoleccion>(deB.Id) is { UbicacionPendiente: true } persistidaB &&
+        persistidaB.UsuarioId == b.Id && persistidaB.NombreContacto == nombreB && persistidaB.TelefonoContacto == telefonoB,
+        "El servicio copia la identidad y el contacto de la cuenta, incluso sin mapa, e ignora los datos enviados por la vista.");
     Verificar(await solicitudes.CompletarUbicacionAsync(deB, PuntoRecogida.Crear(18.5, -70)!) &&
         (await solicitudes.ObtenerVistaCiudadanaAsync()).Single().Solicitud.Id == deB.Id,
         "El ciudadano completa su ubicación y ve su solicitud.");
@@ -564,6 +579,12 @@ static async Task VerificarCuentasAsync(string correoGestor, string claveGestor,
     Verificar(await new Autenticacion(database, TimeProvider.System).RestaurarAsync(tokenA) == a &&
         await new Autenticacion(database, new RelojFijo(DateTimeOffset.UtcNow.AddDays(15))).RestaurarAsync(tokenA) is null,
         "Restauración y vencimiento de la sesión.");
+    var sinTelefonoA = new SolicitudRecoleccion { Zona = "Pantoja", DireccionReferencia = "Referencia sin teléfono",
+        TelefonoContacto = telefonoB };
+    Verificar(await solicitudes.GuardarSolicitudCompletaAsync(sinTelefonoA, [equipoB], [], null) &&
+        await db.FindAsync<SolicitudRecoleccion>(sinTelefonoA.Id) is { TelefonoContacto: null } persistidaA &&
+        persistidaA.NombreContacto == a!.Nombre,
+        "Una cuenta sin teléfono puede guardar y no acepta un contacto sustituto de la vista.");
     Verificar(await db.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM Sesiones WHERE length(Huella) = 32") == 1,
         "SQLite guarda únicamente una huella.");
     await auth.SalirAsync();
@@ -573,6 +594,12 @@ static async Task VerificarCuentasAsync(string correoGestor, string claveGestor,
     await auth.EntrarAsync(correoGestor, claveGestor, false);
     Verificar((await solicitudes.ObtenerGestionAsync()).Any(f => f.Id == idHistorico) &&
         await solicitudes.ObtenerPorIdAsync(deB.Id) is not null, "Gestor conserva acceso a todos los registros.");
+    var editarReferencia = await solicitudes.ObtenerPorIdAsync(deB.Id) ?? throw new InvalidOperationException();
+    editarReferencia.DireccionReferencia = "Referencia administrativa actualizada";
+    Verificar(await solicitudes.ActualizarAsync(editarReferencia) &&
+        await solicitudes.ObtenerPorIdAsync(deB.Id) is { } actualizadaB && actualizadaB.NombreContacto == nombreB &&
+        actualizadaB.TelefonoContacto == telefonoB,
+        "El gestor puede editar otros datos y conservar un nombre de contacto previo mayor de 100 caracteres.");
     await auth.CrearRecolectorAsync(new("Cuenta de campo", correoCampo, null), claveCampo);
     var cuentaCampo = (await auth.RecolectoresAsync()).Single();
     await auth.ActualizarRecolectorAsync(cuentaCampo.Id, new("Campo actualizado", correoCampo, null));
@@ -765,7 +792,7 @@ static async Task VerificarZonasAsync()
     vm.AgregarEquipoCommand.Execute(null);
     var equipo = vm.Equipos.Single();
     vm.AplicarUbicacion(SeleccionUbicacion.Crear(punto, "Pantoja", null)!);
-    Verificar(vm.ZonaSeleccionada == "Pantoja" && vm.ZonaConfirmada &&
+    Verificar(vm.ZonaSeleccionada == "Pantoja" &&
         vm.ObtenerPuntoRecogida() == punto && vm.DireccionReferencia == "Portón lateral" &&
         vm.Equipos.Single() == equipo, "La zona manual debe conservar referencia y equipos.");
     Verificar(SeleccionUbicacion.Crear(null, "Otra zona", " ") is null &&

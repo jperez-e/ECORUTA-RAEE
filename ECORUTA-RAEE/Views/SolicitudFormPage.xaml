@@ -1,5 +1,4 @@
-<?xml version="1.0" encoding="utf-8" ?>
-
+﻿<?xml version="1.0" encoding="utf-8" ?>
 <ContentPage Style="{StaticResource CanvasVisual}"
     x:Class="ECORUTA_RAEE.Views.SolicitudFormPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
@@ -8,428 +7,246 @@
     xmlns:vm="clr-namespace:ECORUTA_RAEE.ViewModels"
     Shell.TabBarIsVisible="False"
     Shell.FlyoutBehavior="Disabled"
-    Title="{Binding TituloFormulario}"
-    BackgroundColor="{AppThemeBinding Light={StaticResource PageBackground}, Dark={StaticResource NightCanvas}}">
-
+    Title="{Binding TituloFormulario}">
 
     <ScrollView x:Name="FormularioScroll">
-        <VerticalStackLayout
-            IsEnabled="{Binding PuedeEditarFormulario}"
-            Padding="{StaticResource ScreenInsets}"
-            Spacing="{StaticResource SpaceGroup}">
-
+        <VerticalStackLayout Padding="{StaticResource ScreenInsets}" Spacing="{StaticResource SpaceGroup}">
             <Border Style="{StaticResource CabeceraVisual}">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                    <VerticalStackLayout Spacing="4">
-                        <Label Text="{Binding TituloFormulario}" Style="{StaticResource HeroTitle}" SemanticProperties.HeadingLevel="Level1" />
-                        <Label Text="Datos de recogida y equipos" Style="{StaticResource HeroSupporting}" />
-                    </VerticalStackLayout>
-                    <Image Grid.Column="1" Source="ui_equipo.png" WidthRequest="34" HeightRequest="34"
+                    <Label Text="{Binding TituloFormulario}" Style="{StaticResource HeroTitle}"
+                           SemanticProperties.HeadingLevel="Level1" />
+                    <Image Grid.Column="1" Source="ui_equipo.png" WidthRequest="32" HeightRequest="32"
                            VerticalOptions="Center" InputTransparent="True" />
                 </Grid>
             </Border>
 
-            <Border Style="{StaticResource TarjetaVisual}">
-                <VerticalStackLayout Spacing="7">
-                    <Label Text="01 · Datos de contacto" Style="{StaticResource TituloVisual}" />
-                    <Label Text="Nombre de contacto (opcional)" Style="{StaticResource TextoVisual}" />
-                    <views:MarcoCampo Error="{Binding ErrorNombreContacto}">
-                        <Entry x:Name="CampoNombre" Text="{Binding NombreContacto}" MaxLength="100"
-                           Style="{StaticResource CampoVisual}" SemanticProperties.Description="Nombre de contacto" />
-                    </views:MarcoCampo>
-                    <Label Text="{Binding ErrorNombreContacto}" Style="{StaticResource FieldError}" />
-                    <Label Text="Número de teléfono (opcional)" Style="{StaticResource TextoVisual}" />
-                    <views:MarcoCampo>
-                        <Picker ItemsSource="{Binding PrefijosContacto}" SelectedItem="{Binding PrefijoContacto}"
-                            Title="Prefijo internacional" SemanticProperties.Description="Prefijo internacional" />
-                    </views:MarcoCampo>
-                    <views:MarcoCampo Error="{Binding ErrorTelefonoContacto}">
-                        <Entry x:Name="CampoTelefono" Text="{Binding TelefonoContacto}" Keyboard="Telephone" MaxLength="32"
-                           Style="{StaticResource CampoVisual}" SemanticProperties.Description="Número de teléfono" />
-                    </views:MarcoCampo>
-                    <Label Text="{Binding ErrorTelefonoContacto}" Style="{StaticResource FieldError}" />
-                    <Label Text="El contacto se guarda en este dispositivo. Gestor y Recolector pueden consultarlo para coordinar la recogida."
-                           Style="{StaticResource TextoVisual}" FontSize="12" />
-                </VerticalStackLayout>
-            </Border>
-
-            <!-- Ubicación de recogida -->
-            <Border
-                Style="{StaticResource TarjetaVisual}"
-                Padding="16,12">
-                <VerticalStackLayout Spacing="8">
-                    <Label Text="02 · Ubicación de recogida" Style="{StaticResource TituloVisual}"/>
-                    <Label Text="{Binding EstadoUbicacion}" Style="{StaticResource TextoVisual}"/>
-                    <Button x:Name="CampoMapa" Text="{Binding TextoBotonMapa}" Clicked="AbrirMapa_Clicked"
-                            IsEnabled="{Binding FormularioDisponible}" Style="{StaticResource AccionVisual}"/>
-                    <Button Text="Quitar ubicación" Command="{Binding QuitarUbicacionCommand}"
-                            IsVisible="{Binding TieneUbicacion}" Style="{StaticResource AccionVisual}"/>
-                    <VerticalStackLayout IsVisible="{Binding PermitirCoordenadasAvanzadas}" Spacing="8">
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                        <Label Text="Coordenadas avanzadas (opcional)" VerticalOptions="Center"
-                               Style="{StaticResource TextoVisual}"/>
-                        <Switch Grid.Column="1" IsToggled="{Binding MostrarCoordenadasAvanzadas, Mode=TwoWay}"
-                                OnColor="{StaticResource AccentGreen}"
-                                SemanticProperties.Description="Mostrar coordenadas avanzadas"/>
-                    </Grid>
-                    <Grid IsVisible="{Binding MostrarCoordenadasAvanzadas}" ColumnDefinitions="*,*" ColumnSpacing="12">
-                        <VerticalStackLayout Spacing="4">
-                            <Label Text="Latitud" Style="{StaticResource TextoVisual}"/>
-                            <views:MarcoCampo Error="{Binding ErrorLatitud}">
-                                <Entry x:Name="CampoLatitud" Text="{Binding LatitudTexto, Mode=TwoWay}" Placeholder="-90 a 90"
-                                   IsTextPredictionEnabled="False" IsSpellCheckEnabled="False"
-                                   Style="{StaticResource CampoVisual}"
-                                   SemanticProperties.Description="Latitud en grados decimales"/>
-                            </views:MarcoCampo>
-                            <Label Text="{Binding ErrorLatitud}" IsVisible="{Binding TieneErrorLatitud}"
-                                   TextColor="{AppThemeBinding Light={StaticResource ErrorColor}, Dark={StaticResource NightError}}" FontSize="12"/>
-                        </VerticalStackLayout>
-                        <VerticalStackLayout Grid.Column="1" Spacing="4">
-                            <Label Text="Longitud" Style="{StaticResource TextoVisual}"/>
-                            <views:MarcoCampo Error="{Binding ErrorLongitud}">
-                                <Entry x:Name="CampoLongitud" Text="{Binding LongitudTexto, Mode=TwoWay}" Placeholder="-180 a 180"
-                                   IsTextPredictionEnabled="False" IsSpellCheckEnabled="False"
-                                   Style="{StaticResource CampoVisual}"
-                                   SemanticProperties.Description="Longitud en grados decimales"/>
-                            </views:MarcoCampo>
-                            <Label Text="{Binding ErrorLongitud}" IsVisible="{Binding TieneErrorLongitud}"
-                                   TextColor="{AppThemeBinding Light={StaticResource ErrorColor}, Dark={StaticResource NightError}}" FontSize="12"/>
-                        </VerticalStackLayout>
-                    </Grid>
-                    </VerticalStackLayout>
-                </VerticalStackLayout>
-            </Border>
-
-            <!-- Confirmación y referencia -->
-            <Border Style="{StaticResource TarjetaVisual}">
-
-                <VerticalStackLayout Spacing="10">
-
-                    <Label
-                        Text="Confirma la zona de recogida"
-                        FontSize="18"
-                        FontAttributes="Bold"
-                        TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource NightInk}}"/>
-
-                    <Label
-                        Text="Confirma la zona y añade una referencia para llegar."
-                        FontSize="13"
-                        LineHeight="1.3"
-                        TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource NightMuted}}"/>
-
-                    <!-- Zona -->
-                    <Label
-                        Margin="0,8,0,0"
-                        Text="Zona de recogida *"
-                        FontSize="13"
-                        FontAttributes="Bold"
-                        TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource NightInk}}"/>
-
-                    <views:MarcoCampo Error="{Binding ErrorZona}">
-
-                        <Picker
-                            Title="Selecciona una zona"
-                            x:Name="CampoZona" ItemsSource="{Binding Zonas}"
-                            SelectedItem="{Binding ZonaSeleccionada}"
-                            TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource NightInk}}"
-                            TitleColor="{AppThemeBinding Light={StaticResource TextMuted}, Dark={StaticResource NightMuted}}"
-                            BackgroundColor="Transparent"
-                            HeightRequest="52"/>
-                    </views:MarcoCampo>
-
-                    <VerticalStackLayout Spacing="4" IsVisible="{Binding EsOtraZona}">
-                        <Label Text="Sector o comunidad *" Style="{StaticResource TextoVisual}"/>
-                        <views:MarcoCampo Error="{Binding ErrorZona}">
-                            <Entry x:Name="CampoSector" Text="{Binding SectorOtraZona}" Placeholder="Nombre del sector o comunidad"
-                               MaxLength="100" Style="{StaticResource CampoVisual}"/>
+            <VerticalStackLayout IsEnabled="{Binding PuedeEditarFormulario}" Spacing="{StaticResource SpaceGroup}">
+                <Border Style="{StaticResource TarjetaVisual}" IsVisible="{Binding EsGestor}">
+                    <VerticalStackLayout Spacing="7">
+                        <Label Text="Datos de contacto" Style="{StaticResource TituloVisual}" SemanticProperties.HeadingLevel="Level2" />
+                        <Label Text="Nombre (opcional)" Style="{StaticResource FieldLabel}" />
+                        <views:MarcoCampo Error="{Binding ErrorNombreContacto}">
+                            <Entry x:Name="CampoNombre" Text="{Binding NombreContacto}" MaxLength="120"
+                                   Style="{StaticResource CampoVisual}" SemanticProperties.Description="Nombre de contacto" />
                         </views:MarcoCampo>
+                        <Label Text="{Binding ErrorNombreContacto}" Style="{StaticResource FieldError}" />
+                        <Label Text="Teléfono (opcional)" Style="{StaticResource FieldLabel}" />
+                        <views:MarcoCampo>
+                            <Picker ItemsSource="{Binding PrefijosContacto}" SelectedItem="{Binding PrefijoContacto}"
+                                    Title="Prefijo internacional" SemanticProperties.Description="Prefijo internacional" />
+                        </views:MarcoCampo>
+                        <views:MarcoCampo Error="{Binding ErrorTelefonoContacto}">
+                            <Entry x:Name="CampoTelefono" Text="{Binding TelefonoContacto}" Keyboard="Telephone" MaxLength="32"
+                                   Style="{StaticResource CampoVisual}" SemanticProperties.Description="Número de teléfono" />
+                        </views:MarcoCampo>
+                        <Label Text="{Binding ErrorTelefonoContacto}" Style="{StaticResource FieldError}" />
+                        <Label Text="El contacto se guarda en este dispositivo. Gestor y Recolector pueden consultarlo para coordinar la recogida."
+                               Style="{StaticResource TextoVisual}" FontSize="12" />
                     </VerticalStackLayout>
+                </Border>
 
-                    <Label Text="{Binding EstadoZona}" Style="{StaticResource TextoVisual}"/>
-                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                        <CheckBox IsChecked="{Binding ZonaConfirmada, Mode=TwoWay}"
-                                  IsEnabled="{Binding PuedeConfirmarZona}"
-                                  Color="{StaticResource AccentGreen}"
-                                  SemanticProperties.Description="Confirmo que la zona corresponde al lugar de recogida"/>
-                        <Label Grid.Column="1" VerticalOptions="Center"
-                               Text="Confirmo que la zona corresponde al lugar de recogida."
-                               Style="{StaticResource TextoVisual}"/>
-                    </Grid>
+                <Border Style="{StaticResource TarjetaVisual}">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="Lugar de recogida" Style="{StaticResource TituloVisual}" SemanticProperties.HeadingLevel="Level2" />
+                        <Label Text="Zona *" Style="{StaticResource FieldLabel}" />
+                        <views:MarcoCampo Error="{Binding ErrorZona}">
+                            <Picker x:Name="CampoZona" Title="Selecciona una zona" ItemsSource="{Binding Zonas}"
+                                    SelectedItem="{Binding ZonaSeleccionada}" IsEnabled="{Binding PuedeCambiarZona}"
+                                    SemanticProperties.Description="Zona de recogida" />
+                        </views:MarcoCampo>
+                        <Label Text="Para cambiar esta zona, cancela primero la jornada activa."
+                               Style="{StaticResource TextoVisual}" IsVisible="{Binding ZonaAsignada}" />
+                        <VerticalStackLayout Spacing="4" IsVisible="{Binding EsOtraZona}">
+                            <Label Text="Sector o comunidad *" Style="{StaticResource FieldLabel}" />
+                            <views:MarcoCampo Error="{Binding ErrorZona}">
+                                <Entry x:Name="CampoSector" Text="{Binding SectorOtraZona}"
+                                       Placeholder="Nombre del sector o comunidad" Style="{StaticResource CampoVisual}"
+                                       SemanticProperties.Description="Sector o comunidad de Otra zona" />
+                            </views:MarcoCampo>
+                        </VerticalStackLayout>
+                        <Label Text="{Binding ErrorZona}" Style="{StaticResource FieldError}" />
 
-                    <Label
-                        Text="{Binding ErrorZona}"
-                        IsVisible="{Binding TieneErrorZona}"
-                        TextColor="{AppThemeBinding Light={StaticResource ErrorColor}, Dark={StaticResource NightError}}"
-                        FontSize="12"/>
+                        <Label Text="Dirección y referencia *" Style="{StaticResource FieldLabel}" />
+                        <views:MarcoCampo Error="{Binding ErrorDireccion}">
+                            <Editor x:Name="CampoReferencia" Text="{Binding DireccionReferencia}"
+                                    Placeholder="Calle o punto cercano" AutoSize="TextChanges" MinimumHeightRequest="74"
+                                    BackgroundColor="Transparent"
+                                    PlaceholderColor="{AppThemeBinding Light={StaticResource TextMuted}, Dark={StaticResource NightMuted}}"
+                                    SemanticProperties.Description="Dirección y referencia de recogida" />
+                        </views:MarcoCampo>
+                        <Label Text="{Binding ErrorDireccion}" Style="{StaticResource FieldError}" />
+                        <Label Text="Indica cómo encontrar la entrada. Evita datos personales innecesarios."
+                               Style="{StaticResource TextoVisual}" FontSize="12" />
 
-                    <!-- Dirección -->
-                    <Label
-                        Margin="0,8,0,0"
-                        Text="Dirección de referencia *"
-                        FontSize="13"
-                        FontAttributes="Bold"
-                        TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource NightInk}}"/>
+                        <Label Text="{Binding EstadoUbicacion}" Style="{StaticResource FieldLabel}" />
+                        <Label Text="Puedes agregar el punto después de guardar." Style="{StaticResource TextoVisual}">
+                            <Label.Triggers>
+                                <DataTrigger TargetType="Label" Binding="{Binding TieneUbicacion}" Value="True">
+                                    <Setter Property="IsVisible" Value="False" />
+                                </DataTrigger>
+                            </Label.Triggers>
+                        </Label>
+                        <Button Text="{Binding TextoBotonMapa}" Clicked="AbrirMapa_Clicked" ImageSource="ui_punto.png"
+                                Style="{StaticResource AccionVisual}" />
+                        <Button Text="Quitar ubicación" Command="{Binding QuitarUbicacionCommand}"
+                                IsVisible="{Binding PuedeQuitarUbicacion}" Style="{StaticResource QuietAction}" />
 
-                    <views:MarcoCampo Error="{Binding ErrorDireccion}">
+                        <VerticalStackLayout IsVisible="{Binding PermitirCoordenadasAvanzadas}" Spacing="6">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <Label Text="Coordenadas avanzadas (opcional)" VerticalOptions="Center" Style="{StaticResource TextoVisual}" />
+                                <Switch Grid.Column="1" IsToggled="{Binding MostrarCoordenadasAvanzadas, Mode=TwoWay}"
+                                        OnColor="{StaticResource AccentGreen}" SemanticProperties.Description="Mostrar coordenadas avanzadas" />
+                            </Grid>
+                            <Grid IsVisible="{Binding MostrarCoordenadasAvanzadas}" ColumnDefinitions="*,*" ColumnSpacing="10">
+                                <VerticalStackLayout Spacing="4">
+                                    <Label Text="Latitud" Style="{StaticResource FieldLabel}" />
+                                    <views:MarcoCampo Error="{Binding ErrorLatitud}">
+                                        <Entry x:Name="CampoLatitud" Text="{Binding LatitudTexto}" Placeholder="-90 a 90"
+                                               IsTextPredictionEnabled="False" IsSpellCheckEnabled="False" Style="{StaticResource CampoVisual}"
+                                               SemanticProperties.Description="Latitud en grados decimales" />
+                                    </views:MarcoCampo>
+                                    <Label Text="{Binding ErrorLatitud}" Style="{StaticResource FieldError}" />
+                                </VerticalStackLayout>
+                                <VerticalStackLayout Grid.Column="1" Spacing="4">
+                                    <Label Text="Longitud" Style="{StaticResource FieldLabel}" />
+                                    <views:MarcoCampo Error="{Binding ErrorLongitud}">
+                                        <Entry x:Name="CampoLongitud" Text="{Binding LongitudTexto}" Placeholder="-180 a 180"
+                                               IsTextPredictionEnabled="False" IsSpellCheckEnabled="False" Style="{StaticResource CampoVisual}"
+                                               SemanticProperties.Description="Longitud en grados decimales" />
+                                    </views:MarcoCampo>
+                                    <Label Text="{Binding ErrorLongitud}" Style="{StaticResource FieldError}" />
+                                </VerticalStackLayout>
+                            </Grid>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
 
-                        <Editor
-                            Placeholder="Calle o punto cercano"
-                            x:Name="CampoReferencia" Text="{Binding DireccionReferencia}"
-                            AutoSize="TextChanges"
-                            HeightRequest="100"
-                            TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource NightInk}}"
-                            PlaceholderColor="{AppThemeBinding Light={StaticResource TextMuted}, Dark={StaticResource NightMuted}}"
-                            BackgroundColor="Transparent"/>
-                    </views:MarcoCampo>
-
-                    <Label
-                        Text="{Binding ErrorDireccion}"
-                        IsVisible="{Binding TieneErrorDireccion}"
-                        TextColor="{AppThemeBinding Light={StaticResource ErrorColor}, Dark={StaticResource NightError}}"
-                        FontSize="12"/>
-
-                    <Label
-                        Text="Describe cómo encontrar la entrada. Evita datos personales innecesarios."
-                        FontSize="11"
-                        LineHeight="1.3"
-                        TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource NightMuted}}"/>
-                </VerticalStackLayout>
-            </Border>
-
-            <Border Style="{StaticResource TarjetaVisual}" Padding="16,12">
-                <VerticalStackLayout x:Name="SeccionEquipos" Spacing="12">
-                    <Label Text="03 · Equipos electrónicos" Style="{StaticResource TituloVisual}"/>
-                    <Label Text="Agrega un registro por tipo de equipo."
-                           IsVisible="{Binding SinEquipos}" Style="{StaticResource TextoVisual}"/>
+                <VerticalStackLayout x:Name="SeccionEquipos" Spacing="8">
+                    <Label Text="Equipos electrónicos" Style="{StaticResource TituloVisual}" SemanticProperties.HeadingLevel="Level2" />
                     <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Equipos}">
                         <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="vm:EquipoBorradorViewModel">
-                                <Border Style="{StaticResource TarjetaVisual}" Padding="12">
+                                <Border Style="{StaticResource TarjetaVisual}">
                                     <VerticalStackLayout Spacing="8">
-                                        <Label Text="{Binding Titulo}" Style="{StaticResource TituloVisual}"/>
-                                        <Label Text="{Binding Resumen}" Style="{StaticResource TextoVisual}"/>
-                                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                                            <Button Text="{Binding TextoEditor}" Command="{Binding AlternarEditorCommand}"
-                                                    Style="{StaticResource AccionVisual}"/>
-                                            <Button Grid.Column="1" Text="Quitar" Command="{Binding QuitarCommand}"
-                                                    Style="{StaticResource AccionVisual}"/>
+                                        <Label Text="{Binding Titulo}" Style="{StaticResource TituloVisual}" />
+                                        <Label Text="{Binding Resumen}" Style="{StaticResource TextoVisual}" />
+                                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8" IsVisible="{Binding EditorCerrado}">
+                                            <Button Text="Editar" Command="{Binding EditarCommand}" Style="{StaticResource AccionVisual}" />
+                                            <Button Grid.Column="1" Text="Quitar" Command="{Binding QuitarCommand}" Style="{StaticResource DangerButton}" />
                                         </Grid>
-                                        <VerticalStackLayout Spacing="5" IsVisible="{Binding MostrandoEditor}">
-                                            <Label Text="Categoría *" Style="{StaticResource TextoVisual}"/>
+                                        <VerticalStackLayout Spacing="6" IsVisible="{Binding MostrandoEditor}">
+                                            <Label Text="Categoría *" Style="{StaticResource FieldLabel}" />
                                             <views:MarcoCampo Error="{Binding ErrorCategoria}">
                                                 <Picker Title="Selecciona una categoría" ItemsSource="{Binding Categorias}"
-                                                    SelectedItem="{Binding Categoria, Mode=TwoWay}"
-                                                    SemanticProperties.Description="Categoría del equipo"/>
+                                                        SelectedItem="{Binding Categoria}" SemanticProperties.Description="Categoría del equipo" />
                                             </views:MarcoCampo>
-                                            <Label Text="{Binding ErrorCategoria}" Style="{StaticResource FieldError}"/>
-                                            <Label Text="Descripción *" Style="{StaticResource TextoVisual}"/>
+                                            <Label Text="{Binding ErrorCategoria}" Style="{StaticResource FieldError}" />
+                                            <Label Text="Descripción *" Style="{StaticResource FieldLabel}" />
                                             <views:MarcoCampo Error="{Binding ErrorDescripcion}">
-                                                <Entry Text="{Binding Descripcion}" Placeholder="Tipo o modelo" SemanticProperties.Description="Descripción del equipo"
-                                                   Style="{StaticResource CampoVisual}"/>
+                                                <Entry Text="{Binding Descripcion}" Placeholder="Tipo o modelo"
+                                                       ReturnType="Done" Style="{StaticResource CampoVisual}" SemanticProperties.Description="Descripción del equipo" />
                                             </views:MarcoCampo>
-                                            <Label Text="{Binding ErrorDescripcion}" Style="{StaticResource FieldError}"/>
-                                            <Label Text="Cantidad de equipos *" Style="{StaticResource TextoVisual}"/>
-                                            <views:MarcoCampo Error="{Binding ErrorCantidad}">
-                                                <Entry Text="{Binding CantidadTexto}" Keyboard="Numeric"
-                                                   SemanticProperties.Description="Cantidad de equipos"
-                                                   Style="{StaticResource CampoVisual}"/>
-                                            </views:MarcoCampo>
-                                            <Label Text="{Binding ErrorCantidad}" Style="{StaticResource FieldError}"/>
-                                            <Label Text="Peso total estimado de estos equipos (kg) *"
-                                                   Style="{StaticResource TextoVisual}"/>
-                                            <views:MarcoCampo Error="{Binding ErrorPeso}">
-                                                <Entry Text="{Binding PesoTexto}" Keyboard="Numeric" Placeholder="Ej. 8,5"
-                                                   SemanticProperties.Description="Peso total del registro en kilogramos"
-                                                   Style="{StaticResource CampoVisual}"/>
-                                            </views:MarcoCampo>
-                                            <Label Text="{Binding ErrorPeso}" Style="{StaticResource FieldError}"/>
-                                            <Border Style="{StaticResource PanelVisual}">
+                                            <Label Text="{Binding ErrorDescripcion}" Style="{StaticResource FieldError}" />
+                                            <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
                                                 <VerticalStackLayout Spacing="4">
-                                                    <Label Text="¿Cómo calculo el peso?" Style="{StaticResource TextoVisual}" FontAttributes="Bold" />
-                                                    <Label Text="Indica el peso conjunto. Puedes usar una báscula o consultar el manual del equipo."
-                                                           Style="{StaticResource TextoVisual}" />
-                                                    <Label Text="{Binding PesoPromedio}" Style="{StaticResource TextoVisual}" />
+                                                    <Label Text="Cantidad *" Style="{StaticResource FieldLabel}" />
+                                                    <views:MarcoCampo Error="{Binding ErrorCantidad}">
+                                                        <Entry Text="{Binding CantidadTexto}" Keyboard="Numeric" ReturnType="Done"
+                                                               Style="{StaticResource CampoVisual}" SemanticProperties.Description="Cantidad de equipos" />
+                                                    </views:MarcoCampo>
+                                                    <Label Text="{Binding ErrorCantidad}" Style="{StaticResource FieldError}" />
                                                 </VerticalStackLayout>
-                                            </Border>
+                                                <VerticalStackLayout Grid.Column="1" Spacing="4">
+                                                    <Label Text="Peso total (kg) *" Style="{StaticResource FieldLabel}" />
+                                                    <views:MarcoCampo Error="{Binding ErrorPeso}">
+                                                        <Entry Text="{Binding PesoTexto}" Keyboard="Numeric" ReturnType="Done"
+                                                               Style="{StaticResource CampoVisual}" SemanticProperties.Description="Peso total del registro en kilogramos" />
+                                                    </views:MarcoCampo>
+                                                    <Label Text="{Binding ErrorPeso}" Style="{StaticResource FieldError}" />
+                                                </VerticalStackLayout>
+                                            </Grid>
+                                            <Label Text="Indica el peso conjunto de los equipos de esta fila. Puedes usar una báscula o consultar el manual."
+                                                   Style="{StaticResource TextoVisual}" FontSize="12" />
+                                            <Label Text="{Binding PesoPromedio}" Style="{StaticResource TextoVisual}" FontSize="12" />
+                                            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                                <Button Text="Cancelar edición" Command="{Binding CancelarEdicionCommand}"
+                                                        Style="{StaticResource AccionVisual}" LineBreakMode="WordWrap" />
+                                                <Button Grid.Column="1" Text="Aplicar equipo" Command="{Binding AplicarCommand}"
+                                                        Style="{StaticResource PrincipalVisual}" LineBreakMode="WordWrap" />
+                                            </Grid>
                                         </VerticalStackLayout>
                                     </VerticalStackLayout>
                                 </Border>
                             </DataTemplate>
                         </BindableLayout.ItemTemplate>
                     </VerticalStackLayout>
-                    <Button x:Name="AgregarEquipo" Text="Agregar equipo" Command="{Binding AgregarEquipoCommand}"
-                            Style="{StaticResource AccionVisual}"/>
-                    <Label Text="{Binding ErrorEquipos}" Style="{StaticResource FieldError}"/>
+                    <Button x:Name="AgregarEquipo" Text="Agregar equipo" Command="{Binding AgregarEquipoCommand}" Style="{StaticResource AccionVisual}" />
+                    <Label Text="{Binding ErrorEquipos}" Style="{StaticResource FieldError}" />
                 </VerticalStackLayout>
-            </Border>
 
-            <!-- Mensaje de éxito -->
-            <Border
-                Padding="13"
-                BackgroundColor="{AppThemeBinding Light={StaticResource SuccessBackground}, Dark={StaticResource MetricGreenNight}}"
-                Stroke="{AppThemeBinding Light={StaticResource SuccessBackground}, Dark={StaticResource NightBorder}}"
-                StrokeThickness="1"
-                StrokeShape="RoundRectangle 12"
-                IsVisible="{Binding GuardadoExitoso}">
-
-                <Label
-                    Text="{Binding MensajeExito}"
-                    FontSize="13"
-                    TextColor="{AppThemeBinding Light={StaticResource PrimaryGreen}, Dark={StaticResource NightGreen}}"/>
-            </Border>
-
-            <Border
-                Padding="16,10"
-                BackgroundColor="{AppThemeBinding Light={StaticResource CardBackground}, Dark={StaticResource NightSurface}}"
-                Stroke="{AppThemeBinding Light={StaticResource BorderColor}, Dark={StaticResource NightBorder}}"
-                StrokeShape="RoundRectangle 18">
-
-                <VerticalStackLayout Spacing="6">
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                        <Label
-                            Text="Personalizar código"
-                            TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource NightInk}}"
-                            FontSize="14"
-                            VerticalOptions="Center"/>
-                        <Switch
-                            Grid.Column="1"
-                            IsToggled="{Binding PersonalizarCodigo, Mode=TwoWay}"
-                            OnColor="{StaticResource AccentGreen}"
-                            SemanticProperties.Description="Personalizar código"/>
-                    </Grid>
-
-                    <VerticalStackLayout
-                        Spacing="4"
-                        IsVisible="{Binding PersonalizarCodigo}">
-                        <views:MarcoCampo Error="{Binding ErrorCodigo}">
-                            <Entry
-                            x:Name="CampoCodigo" Text="{Binding CodigoTexto, Mode=TwoWay}"
-                            Placeholder="SOL-0001"
-                            SemanticProperties.Description="Código de solicitud"
-                            Style="{StaticResource CampoVisual}"
-                            IsSpellCheckEnabled="False"
-                            IsTextPredictionEnabled="False"/>
-                        </views:MarcoCampo>
-                        <Label
-                            Text="{Binding ErrorCodigo}"
-                            IsVisible="{Binding TieneErrorCodigo}"
-                            TextColor="{AppThemeBinding Light={StaticResource ErrorColor}, Dark={StaticResource NightError}}"
-                            FontSize="12"/>
-                    </VerticalStackLayout>
-                </VerticalStackLayout>
-            </Border>
-
-            <Border Style="{StaticResource TarjetaVisual}" Padding="16,12">
-                <VerticalStackLayout Spacing="7">
-                    <Label Text="04 · Revisa tu solicitud" Style="{StaticResource TituloVisual}"/>
-                    <Label Text="Comprueba los datos antes de guardar." Style="{StaticResource TextoVisual}" />
-                    <Border Style="{StaticResource PanelVisual}">
-                        <VerticalStackLayout Spacing="5">
-                            <Grid ColumnDefinitions="*,Auto">
-                                <Label Text="Contacto" Style="{StaticResource TituloVisual}" VerticalOptions="Center" />
-                                <Button Grid.Column="1" Text="Cambiar" Clicked="CambiarContacto_Clicked" Style="{StaticResource AccionVisual}"
-                                        SemanticProperties.Description="Cambiar datos de contacto" />
-                            </Grid>
-                            <Label Text="{Binding ResumenContacto}" Style="{StaticResource TextoVisual}" />
-                        </VerticalStackLayout>
-                    </Border>
-                    <Border Style="{StaticResource PanelVisual}">
-                        <VerticalStackLayout Spacing="5">
-                            <Grid ColumnDefinitions="*,Auto">
-                                <Label Text="Ubicación" Style="{StaticResource TituloVisual}" VerticalOptions="Center" />
-                                <Button Grid.Column="1" Text="Cambiar" Clicked="CambiarUbicacion_Clicked" Style="{StaticResource AccionVisual}"
-                                        SemanticProperties.Description="Cambiar ubicación de recogida" />
-                            </Grid>
-                            <Label Text="{Binding ZonaResumen}" Style="{StaticResource TextoVisual}" />
-                            <Label Text="{Binding SectorOtraZona}" IsVisible="{Binding EsOtraZona}" Style="{StaticResource TextoVisual}" />
-                            <Label Text="{Binding DireccionReferencia}" Style="{StaticResource TextoVisual}" />
-                            <Label Text="{Binding EstadoUbicacion}" Style="{StaticResource TextoVisual}" />
-                        </VerticalStackLayout>
-                    </Border>
-                    <Border Style="{StaticResource PanelVisual}">
-                        <VerticalStackLayout Spacing="5">
-                            <Grid ColumnDefinitions="*,Auto">
-                                <Label Text="Equipos" Style="{StaticResource TituloVisual}" VerticalOptions="Center" />
-                                <Button Grid.Column="1" Text="Cambiar" Clicked="CambiarEquipos_Clicked" Style="{StaticResource AccionVisual}"
-                                        SemanticProperties.Description="Cambiar equipos" />
-                            </Grid>
-                            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Equipos}" Spacing="5">
-                                <BindableLayout.ItemTemplate>
-                                    <DataTemplate>
-                                        <VerticalStackLayout Spacing="2">
-                                            <Label Text="{Binding Titulo}" Style="{StaticResource TextoVisual}" FontAttributes="Bold" />
-                                            <Label Text="{Binding Resumen}" Style="{StaticResource TextoVisual}" />
-                                        </VerticalStackLayout>
-                                    </DataTemplate>
-                                </BindableLayout.ItemTemplate>
+                <Border Style="{StaticResource TarjetaVisual}">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="Resumen" Style="{StaticResource TituloVisual}" SemanticProperties.HeadingLevel="Level2" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                            <VerticalStackLayout Spacing="2">
+                                <Label Text="Unidades físicas" Style="{StaticResource FieldLabel}" />
+                                <Label Text="{Binding UnidadesEquipos}" Style="{StaticResource TituloVisual}" />
                             </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="1" Spacing="2">
+                                <Label Text="Peso total estimado" Style="{StaticResource FieldLabel}" />
+                                <Label Text="{Binding PesoResumen, StringFormat='{0:0.##} kg'}" Style="{StaticResource TituloVisual}" />
+                            </VerticalStackLayout>
+                        </Grid>
+                        <Label Text="{Binding ZonaResumen}" Style="{StaticResource FieldLabel}" />
+                        <Label Text="{Binding EstadoUbicacion}" Style="{StaticResource TextoVisual}" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                            <Button Text="Revisar lugar" Clicked="CambiarUbicacion_Clicked"
+                                    Style="{StaticResource QuietAction}" LineBreakMode="WordWrap" />
+                            <Button Grid.Column="1" Text="Revisar equipos" Clicked="CambiarEquipos_Clicked"
+                                    Style="{StaticResource QuietAction}" LineBreakMode="WordWrap" />
+                        </Grid>
+
+                        <VerticalStackLayout IsVisible="{Binding PesoEditable}" Spacing="5">
+                            <Label Text="Peso manual de la solicitud sin equipos (kg)" Style="{StaticResource FieldLabel}" />
+                            <views:MarcoCampo Error="{Binding ErrorPeso}">
+                                <Entry x:Name="CampoPesoManual" Text="{Binding PesoTexto}" Keyboard="Numeric" Style="{StaticResource CampoVisual}"
+                                       SemanticProperties.Description="Peso manual de la solicitud en kilogramos" />
+                            </views:MarcoCampo>
+                            <Label Text="{Binding ErrorPeso}" Style="{StaticResource FieldError}" />
                         </VerticalStackLayout>
-                    </Border>
-                    <Label Text="{Binding RegistrosEquipos, StringFormat='Registros de equipos: {0}'}"
-                           Style="{StaticResource TextoVisual}"/>
-                    <Label Text="{Binding UnidadesEquipos, StringFormat='Unidades físicas: {0}'}"
-                           Style="{StaticResource TextoVisual}"/>
-                    <Label Text="{Binding PesoResumen, StringFormat='Peso total estimado: {0:F2} kg'}"
-                           Style="{StaticResource TituloVisual}"/>
-                    <VerticalStackLayout IsVisible="{Binding PesoEditable}" Spacing="5">
-                        <Label Text="Peso manual de la solicitud sin equipos (kg)"
-                               Style="{StaticResource TextoVisual}"/>
-                        <views:MarcoCampo Error="{Binding ErrorPeso}">
-                            <Entry x:Name="CampoPesoManual" Text="{Binding PesoTexto, Mode=TwoWay}" Keyboard="Numeric"
-                               Style="{StaticResource CampoVisual}"/>
-                        </views:MarcoCampo>
-                        <Label Text="{Binding ErrorPeso}" Style="{StaticResource FieldError}"/>
                     </VerticalStackLayout>
-                    <Label Text="La fecha de recogida se mostrará cuando se programe una jornada." Style="{StaticResource TextoVisual}" />
-                    <Button Text="{Binding TextoBotonGuardar}" Clicked="Guardar_Clicked" IsEnabled="{Binding PuedeEditarFormulario}"
-                            Style="{StaticResource PrincipalVisual}"/>
+                </Border>
+
+                <Border Style="{StaticResource TarjetaVisual}" IsVisible="{Binding EsGestor}">
+                    <VerticalStackLayout Spacing="6">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <Label Text="Personalizar código" Style="{StaticResource FieldLabel}" VerticalOptions="Center" />
+                            <Switch Grid.Column="1" IsToggled="{Binding PersonalizarCodigo}" OnColor="{StaticResource AccentGreen}"
+                                    SemanticProperties.Description="Personalizar código" />
+                        </Grid>
+                        <VerticalStackLayout IsVisible="{Binding PersonalizarCodigo}" Spacing="4">
+                            <views:MarcoCampo Error="{Binding ErrorCodigo}">
+                                <Entry x:Name="CampoCodigo" Text="{Binding CodigoTexto}" Placeholder="SOL-0001"
+                                       IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" Style="{StaticResource CampoVisual}"
+                                       SemanticProperties.Description="Código de solicitud" />
+                            </views:MarcoCampo>
+                            <Label Text="{Binding ErrorCodigo}" Style="{StaticResource FieldError}" />
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+                <Label Text="Usaremos el contacto de tu cuenta para coordinar la recogida en esta instalación."
+                       IsVisible="{Binding EsCiudadano}" Style="{StaticResource TextoVisual}" FontSize="12" />
+                <Grid>
+                    <Button Text="{Binding TextoBotonGuardar}" Clicked="Guardar_Clicked" Style="{StaticResource PrincipalVisual}" />
                     <ActivityIndicator IsRunning="{Binding Guardando}" IsVisible="{Binding Guardando}"
-                                       Color="{StaticResource AccentGreen}"/>
-                </VerticalStackLayout>
-            </Border>
-
-            <VerticalStackLayout Spacing="11">
-
-
-
-                <Button
-    Text="Eliminar solicitud"
-    Command="{Binding EliminarCommand}"
-    IsVisible="{Binding MostrarBotonEliminar}"
-    BackgroundColor="{AppThemeBinding Light={StaticResource ErrorBackground}, Dark={StaticResource NightErrorSurface}}"
-    TextColor="{AppThemeBinding Light={StaticResource ErrorColor}, Dark={StaticResource NightError}}"
-    FontSize="14"
-    FontAttributes="Bold"
-    CornerRadius="12"
-    HeightRequest="46"
-    BorderColor="{AppThemeBinding Light={StaticResource ErrorBackground}, Dark={StaticResource NightError}}"
-    BorderWidth="1"/>
-
-                <Button
-                    Text="Cancelar"
-                    Command="{Binding CancelarCommand}"
-                    BackgroundColor="Transparent"
-                    TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource NightMuted}}"
-                    FontSize="14"
-                    CornerRadius="12"
-                    HeightRequest="46"
-                    BorderColor="{AppThemeBinding Light={StaticResource BorderColor}, Dark={StaticResource NightBorder}}"
-                    BorderWidth="1"/>
+                                       HorizontalOptions="End" Margin="0,0,14,0" InputTransparent="True"
+                                       Color="{AppThemeBinding Light={StaticResource PrimaryGreen}, Dark={StaticResource NightGreen}}"
+                                       SemanticProperties.Description="Guardando solicitud" />
+                </Grid>
+                <Button Text="Cancelar" Command="{Binding CancelarCommand}" Style="{StaticResource AccionVisual}" />
+                <Button Text="Eliminar solicitud" Command="{Binding EliminarCommand}" IsVisible="{Binding MostrarBotonEliminar}"
+                        Style="{StaticResource DangerButton}" />
             </VerticalStackLayout>
-
-            <!-- Nota ambiental -->
-            <HorizontalStackLayout
-                HorizontalOptions="Center"
-                Spacing="7">
-
-                <Image Source="ui_listo.png" WidthRequest="28" HeightRequest="28" />
-
-                <Label
-                    Text="Cada dispositivo bien gestionado cuenta."
-                    FontSize="12"
-                    TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource NightMuted}}"
-                    VerticalTextAlignment="Center"/>
-            </HorizontalStackLayout>
 
         </VerticalStackLayout>
     </ScrollView>

@@ -64,7 +64,7 @@ internal sealed class CompletarUbicacionPage : ContentPage
                 {
                     _ubicacion = ubicacion;
                     estado.Text = $"Ubicación seleccionada · {ubicacion.Zona}. Guarda para aplicar el cambio.";
-                }, bloquearZona: asignada, requierePunto: true));
+                }, bloquearZona: asignada, requierePunto: true, conservarZonaFormulario: true));
         })));
         contenido.Add(Boton("Guardar ubicación", GuardarAsync, principal: true));
         Content = new ScrollView { Content = contenido };
