@@ -1,143 +1,70 @@
-<?xml version="1.0" encoding="UTF-8" ?>
-
+﻿<?xml version="1.0" encoding="UTF-8" ?>
 <Shell
     x:Class="ECORUTA_RAEE.AppShell"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-    xmlns:views="clr-namespace:ECORUTA_RAEE.Views"
     FlyoutBehavior="Flyout"
-    FlyoutBackgroundColor="{AppThemeBinding Light={StaticResource CardBackground}, Dark={StaticResource NightSurface}}"
+    FlyoutHeaderBehavior="Scroll"
     FlyoutWidth="300"
+    FlyoutBackgroundColor="{AppThemeBinding Light={StaticResource CardBackground}, Dark={StaticResource NightSurface}}"
     Shell.BackgroundColor="{AppThemeBinding Light={StaticResource CardBackground}, Dark={StaticResource NightSurface}}"
     Shell.ForegroundColor="{AppThemeBinding Light={StaticResource PrimaryGreen}, Dark={StaticResource NightGreen}}"
     Shell.TitleColor="{AppThemeBinding Light={StaticResource ForestGreen}, Dark={StaticResource NightInk}}"
     Shell.DisabledColor="{StaticResource DisabledText}"
-    Shell.UnselectedColor="{StaticResource TextSecondary}"
+    Shell.UnselectedColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource NightMuted}}"
+    Shell.TabBarBackgroundColor="{AppThemeBinding Light={StaticResource CardBackground}, Dark={StaticResource NightSurface}}"
+    Shell.TabBarForegroundColor="{AppThemeBinding Light={StaticResource PrimaryGreen}, Dark={StaticResource NightGreen}}"
+    Shell.TabBarTitleColor="{AppThemeBinding Light={StaticResource PrimaryGreen}, Dark={StaticResource NightGreen}}"
+    Shell.TabBarUnselectedColor="{AppThemeBinding Light={StaticResource TextMuted}, Dark={StaticResource NightMuted}}"
     Shell.NavBarHasShadow="False">
 
-    <!-- ENCABEZADO DEL MENÚ LATERAL -->
     <Shell.FlyoutHeader>
-
-        <Grid
-            Padding="16,24,16,20"
-            BackgroundColor="{StaticResource ForestGreen}"
-            RowDefinitions="Auto,Auto,Auto"
-            RowSpacing="8">
-
-            <Border
-                Grid.Row="0"
-                WidthRequest="64"
-                HeightRequest="64"
-                BackgroundColor="{StaticResource PrimaryGreen}"
-                StrokeThickness="0"
-                StrokeShape="RoundRectangle 20"
-                HorizontalOptions="Start">
-
-                <Image Source="appiconfg.png" Aspect="AspectFit"/>
-
-            </Border>
-
-            <Label
-                Grid.Row="1"
-                Text="EcoRuta-RAEE"
-                FontSize="23"
-                FontAttributes="Bold"
-                TextColor="#FFFFFF"/>
-
-            <Label
-                Grid.Row="2"
-                Text="Gestión inteligente de residuos electrónicos"
-                FontSize="12"
-                TextColor="{StaticResource FlyoutSubtitle}"
-                LineBreakMode="WordWrap"/>
-
+        <Grid Padding="{StaticResource ScreenInsets}" RowSpacing="12"
+              RowDefinitions="Auto,Auto" BackgroundColor="{StaticResource ForestGreen}">
+            <Grid ColumnDefinitions="48,*" ColumnSpacing="12">
+                <Border WidthRequest="48" HeightRequest="48" StrokeThickness="0"
+                        StrokeShape="RoundRectangle 14" BackgroundColor="{StaticResource PrimaryGreen}">
+                    <Image Source="appiconfg.png" Aspect="AspectFit" />
+                </Border>
+                <Label Grid.Column="1" Text="EcoRuta RAEE" Style="{StaticResource HeroTitle}"
+                       VerticalOptions="Center" />
+            </Grid>
+            <VerticalStackLayout Grid.Row="1" Spacing="4">
+                <Label x:Name="NombreUsuario" Style="{StaticResource HeroSupporting}"
+                       FontFamily="ManropeBold" LineBreakMode="WordWrap" />
+                <Label x:Name="RolUsuarioLabel" Style="{StaticResource HeroSupporting}" />
+            </VerticalStackLayout>
         </Grid>
-
     </Shell.FlyoutHeader>
 
-    <!-- OPCIÓN 1: INICIO -->
-    <FlyoutItem
-        Title="Inicio"
-        Route="inicio"
-        FlyoutDisplayOptions="AsSingleItem">
-
-        <ShellContent
-            Title="Inicio"
-            Route="HomePage"
-            ContentTemplate="{DataTemplate views:HomePage}"/>
-
-    </FlyoutItem>
-
-    <!-- OPCIÓN 2: SOLICITUDES DE RECOLECCIÓN -->
-    <FlyoutItem
-        Title="Solicitudes de recolección"
-        Route="solicitudes"
-        FlyoutDisplayOptions="AsSingleItem">
-
-        <ShellContent
-            Title="Solicitudes"
-            Route="SolicitudesPage"
-            ContentTemplate="{DataTemplate views:SolicitudesPage}"/>
-
-    </FlyoutItem>
-
-    <!-- OPCIÓN 3: RESIDUOS ELECTRÓNICOS -->
-    <FlyoutItem
-        Title="Residuos electrónicos"
-        Route="residuos"
-        FlyoutDisplayOptions="AsSingleItem">
-
-        <ShellContent
-            Title="Residuos electrónicos"
-            Route="ResiduosPage"
-            ContentTemplate="{DataTemplate views:ResiduosPage}"/>
-
-    </FlyoutItem>
-
-    <FlyoutItem Title="Jornadas" Route="jornadas" FlyoutDisplayOptions="AsSingleItem">
-        <ShellContent Title="Jornadas" Route="JornadasPage"
-                      ContentTemplate="{DataTemplate views:JornadasPage}"/>
-    </FlyoutItem>
-
-    <FlyoutItem Title="Estadísticas" Route="estadisticas" FlyoutDisplayOptions="AsSingleItem">
-        <ShellContent Title="Estadísticas" Route="EstadisticasPage"
-                      ContentTemplate="{DataTemplate views:EstadisticasPage}"/>
-    </FlyoutItem>
-
-    <!-- PLANTILLA DE ELEMENTOS DEL MENÚ -->
-    <Shell.MenuItemTemplate>
-
+    <Shell.ItemTemplate>
         <DataTemplate>
-
-            <Grid
-                Padding="16,12"
-                ColumnDefinitions="Auto,*"
-                ColumnSpacing="14">
-
-                <Label
-                    Grid.Column="0"
-                    Text="{Binding Title}"
-                    FontSize="16"
-                    FontFamily="ManropeMedium"
-                    TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource NightInk}}"/>
-
+            <Grid Padding="{StaticResource ScreenInsets}" MinimumHeightRequest="{StaticResource TouchMin}"
+                  ColumnDefinitions="24,*" ColumnSpacing="12">
+                <VisualStateManager.VisualStateGroups>
+                    <VisualStateGroupList>
+                        <VisualStateGroup Name="CommonStates">
+                            <VisualState Name="Normal" />
+                            <VisualState Name="Selected">
+                                <VisualState.Setters>
+                                    <Setter Property="BackgroundColor"
+                                            Value="{AppThemeBinding Light={StaticResource SuccessBackground}, Dark={StaticResource NightRaised}}" />
+                                </VisualState.Setters>
+                            </VisualState>
+                        </VisualStateGroup>
+                    </VisualStateGroupList>
+                </VisualStateManager.VisualStateGroups>
+                <Image Source="{Binding FlyoutIcon}" WidthRequest="22" HeightRequest="22"
+                       VerticalOptions="Center" />
+                <Label Grid.Column="1" Text="{Binding Title}" Style="{StaticResource TextoVisual}"
+                       FontFamily="ManropeSemiBold" VerticalOptions="Center" />
             </Grid>
-
         </DataTemplate>
+    </Shell.ItemTemplate>
 
-    </Shell.MenuItemTemplate>
-
-    <!-- PIE DEL MENÚ: CERRAR SESIÓN -->
     <Shell.FlyoutFooter>
-
-        <VerticalStackLayout Padding="20,15" Spacing="8">
-            <Button
-                Text="Cerrar sesión"
-                Style="{StaticResource DangerButton}"
-                Clicked="CerrarSesion_Clicked"/>
-
-        </VerticalStackLayout>
-
+        <Grid Padding="{StaticResource ScreenInsets}">
+            <Button Text="Cerrar sesión" Style="{StaticResource DangerButton}" Clicked="CerrarSesion_Clicked" />
+        </Grid>
     </Shell.FlyoutFooter>
-
 </Shell>

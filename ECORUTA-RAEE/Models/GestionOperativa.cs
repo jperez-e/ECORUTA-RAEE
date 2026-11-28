@@ -1,3 +1,5 @@
+using ECORUTA_RAEE.Services;
+
 namespace ECORUTA_RAEE.Models;
 
 internal enum FiltroGestion { Todas, Disponibles, Programadas, SinUbicacion, OtraZona, ProgramadasSinTelefono }
@@ -28,7 +30,7 @@ public sealed class SolicitudGestion : SolicitudRecoleccion
 internal sealed record AlertaGestion(string Titulo, string Detalle, string Accion, string Icono,
     string? Zona = null, int? JornadaId = null, FiltroGestion? Filtro = null)
 {
-    internal const string RutaSolicitudes = "//solicitudes";
+    internal const string RutaSolicitudes = RutasCuenta.SolicitudesGestion;
     internal const string RutaJornada = "JornadaDetallePage";
     internal string Ruta => Filtro.HasValue ? RutaSolicitudes : RutaJornada;
     internal string Clave => Filtro.HasValue ? "Filtro" : JornadaId.HasValue ? "JornadaId" : "Zona";

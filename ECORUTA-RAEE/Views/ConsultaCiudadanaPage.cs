@@ -11,6 +11,8 @@ internal sealed class ConsultaCiudadanaPage : ContentPage
     private readonly bool _confirmacion;
     private readonly VerticalStackLayout _contenido = new() { Padding = MargenPantalla, Spacing = EspacioGrupo };
     private readonly Label _aviso = Texto("Cargando solicitudes…");
+    private readonly ScrollView _scroll;
+    private double _posicion;
     private bool _cargando;
     private readonly bool _esGestion;
 
@@ -27,7 +29,7 @@ internal sealed class ConsultaCiudadanaPage : ContentPage
         _confirmacion = confirmacion;
         Title = confirmacion ? "Solicitud registrada" : fila is null ? "Mis solicitudes" : "Detalle de solicitud";
         Style = Estilo("CanvasVisual");
-        Content = new ScrollView { Content = _contenido };
+        Content = _scroll = new ScrollView { Content = _contenido };
         _contenido.Add(_aviso);
     }
 
@@ -40,7 +42,12 @@ internal sealed class ConsultaCiudadanaPage : ContentPage
         try
         {
             if (!await OperacionBaseDatos.EjecutarAsync(async () =>
-                Mostrar(await SolicitudService.Instancia.ObtenerVistaCiudadanaAsync(_id))))
+            {
+                var filas = await SolicitudService.Instancia.ObtenerVistaCiudadanaAsync(_id);
+                Mostrar(filas);
+                if (_posicion > 0)
+                    await _scroll.ScrollToAsync(0, _posicion, animated: false);
+            }))
             {
                 _aviso.Text = "No se pudieron actualizar los datos. Vuelve a abrir la consulta para reintentar.";
                 if (!_contenido.Children.Contains(_aviso))
@@ -50,10 +57,17 @@ internal sealed class ConsultaCiudadanaPage : ContentPage
         finally { _cargando = false; }
     }
 
+    protected override void OnDisappearing()
+    {
+        _posicion = _scroll.ScrollY;
+        base.OnDisappearing();
+    }
+
     private void Mostrar(IReadOnlyList<SolicitudCiudadana> filas)
     {
         _contenido.Clear();
-        _contenido.Add(new EncabezadoSecundario(Title, () => Navigation.PopModalAsync()));
+        if (_id.HasValue)
+            _contenido.Add(new EncabezadoSecundario(Title, () => Navigation.PopModalAsync()));
         if (_id is null)
         {
             _contenido.Add(Cabecera("Mis solicitudes", "Consulta el estado de tus solicitudes."));

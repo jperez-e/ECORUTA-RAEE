@@ -62,6 +62,6 @@ internal static class NavegacionCuenta
     private static void AbrirPortada()
     {
         if (Autenticacion.Instancia.Actual is { } identidad)
-            Ventana.Page = new AppShell(identidad.Rol);
+            Ventana.Page = new AppShell(identidad);
     }
 } 

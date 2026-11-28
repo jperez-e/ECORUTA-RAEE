@@ -5,7 +5,7 @@
     xmlns:views="clr-namespace:ECORUTA_RAEE.Views"
     x:Class="ECORUTA_RAEE.Views.JornadasPage"
     Title="Jornadas" Style="{StaticResource CanvasVisual}">
-    <ScrollView>
+    <ScrollView x:Name="Listado">
         <VerticalStackLayout Padding="{StaticResource ScreenInsets}" Spacing="{StaticResource SpaceGroup}">
             <Border Style="{StaticResource CabeceraVisual}">
                 <VerticalStackLayout Spacing="6">

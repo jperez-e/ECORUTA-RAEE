@@ -7,13 +7,15 @@ namespace ECORUTA_RAEE;
 public partial class AppShell : Shell
 {
     private static bool _rutasRegistradas;
-    private readonly RolUsuario _perfil;
+    private readonly IdentidadUsuario _identidad;
     private bool _confirmando;
 
-    internal AppShell(RolUsuario perfil)
+    internal AppShell(IdentidadUsuario identidad)
     {
-        _perfil = perfil;
+        _identidad = identidad;
         InitializeComponent();
+        NombreUsuario.Text = identidad.Nombre;
+        RolUsuarioLabel.Text = identidad.Rol.ToString();
         if (!_rutasRegistradas)
         {
             Routing.RegisterRoute(nameof(SolicitudFormPage), typeof(SolicitudFormPage));
@@ -23,27 +25,52 @@ public partial class AppShell : Shell
             _rutasRegistradas = true;
         }
 
-        var portada = new FlyoutItem { Title = perfil.ToString(), Route = "perfil" };
-        portada.Items.Add(new ShellContent
+        var principal = new FlyoutItem
         {
-            Title = perfil.ToString(), Route = "PortadaDemo",
-            ContentTemplate = new DataTemplate(() => new PortadaDemoPage(perfil))
-        });
-        Items.Insert(0, portada);
-        CurrentItem = portada;
-        foreach (var item in Items.Where(item => item != portada &&
-            (item.Route == "inicio" || perfil != RolUsuario.Gestor)).ToArray())
-            Items.Remove(item);
-        AgregarEntrada("Mi perfil", "cuenta", () => new PerfilUsuarioPage(CerrarSesionAsync));
-        if (perfil == RolUsuario.Gestor)
-            AgregarEntrada("Recolectores", "recolectores", () => new RecolectoresPage());
+            Route = "principal",
+            FlyoutDisplayOptions = FlyoutDisplayOptions.AsMultipleItems
+        };
+        principal.Items.Add(CrearPestana("Inicio", "inicio", "inicio", () => new PortadaDemoPage(identidad.Rol)));
+        switch (identidad.Rol)
+        {
+            case RolUsuario.Ciudadano:
+                principal.Items.Add(CrearPestana("Solicitudes", "mis-solicitudes", "panel", () => new ConsultaCiudadanaPage()));
+                break;
+            case RolUsuario.Gestor:
+                principal.Items.Add(CrearPestana("Solicitudes", "solicitudes", "panel", () => new SolicitudesPage()));
+                principal.Items.Add(CrearPestana("Jornadas", "jornadas", "calendario", () => new JornadasPage()));
+                principal.Items.Add(CrearPestana("Estadísticas", "estadisticas", "estadisticas", () => new EstadisticasPage()));
+                break;
+            case RolUsuario.Recolector:
+                principal.Items.Add(CrearPestana("Jornadas", "jornadas-campo", "camion", () => new JornadasCampoPage()));
+                break;
+        }
+        principal.Items.Add(CrearPestana("Perfil", "cuenta", "persona", () => new PerfilUsuarioPage(CerrarSesionAsync)));
+        Items.Add(principal);
+        CurrentItem = principal;
+
+        if (identidad.Rol == RolUsuario.Gestor)
+        {
+            AgregarEntradaLateral("Residuos electrónicos", "residuos", "equipo", () => new ResiduosPage());
+            AgregarEntradaLateral("Recolectores", "recolectores", "camion", () => new RecolectoresPage());
+        }
     }
 
-    private void AgregarEntrada(string titulo, string ruta, Func<Page> fabrica)
+    private static Tab CrearPestana(string titulo, string ruta, string icono, Func<Page> fabrica)
     {
-        var opcion = new FlyoutItem { Title = titulo, Route = ruta };
-        opcion.Items.Add(new ShellContent { Title = titulo, Route = ruta + "Detalle",
-            ContentTemplate = new DataTemplate(fabrica) });
+        var tab = new Tab { Title = titulo, Route = ruta, Icon = $"ui_{icono}.png" };
+        tab.Items.Add(new ShellContent
+        {
+            Title = titulo, Route = ruta + "-contenido", Icon = tab.Icon,
+            ContentTemplate = new DataTemplate(fabrica)
+        });
+        return tab;
+    }
+
+    private void AgregarEntradaLateral(string titulo, string ruta, string icono, Func<Page> fabrica)
+    {
+        var opcion = new FlyoutItem { Title = titulo, Route = ruta, Icon = $"ui_{icono}.png" };
+        opcion.Items.Add(CrearPestana(titulo, ruta + "-modulo", icono, fabrica));
         Items.Add(opcion);
     }
 
@@ -52,7 +79,9 @@ public partial class AppShell : Shell
         base.OnNavigating(args);
         if (!args.CanCancel)
             return;
-        if (Autenticacion.Instancia.Actual?.Rol != _perfil || !RutasCuenta.Permite(_perfil, args.Target.Location.OriginalString))
+        var actual = Autenticacion.Instancia.Actual;
+        if (actual?.Id != _identidad.Id || actual.Rol != _identidad.Rol ||
+            !RutasCuenta.Permite(_identidad.Rol, args.Target.Location.OriginalString))
         {
             args.Cancel();
             return;
@@ -99,6 +128,7 @@ public partial class AppShell : Shell
 
     private async Task CerrarSesionAsync()
     {
+        FlyoutIsPresented = false;
         if (!await ConfirmarSalidaAsync() ||
             !await DisplayAlertAsync("Cerrar sesión", "¿Deseas salir de EcoRuta-RAEE?", "Sí", "No"))
             return;

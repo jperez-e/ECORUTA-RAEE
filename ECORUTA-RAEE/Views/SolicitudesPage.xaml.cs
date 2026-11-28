@@ -28,9 +28,8 @@ public partial class SolicitudesPage : ContentPage, IQueryAttributable
     {
         base.OnAppearing();
         int? visible = _inicioVisible;
-        var antes = _viewModel.Solicitudes;
         if (await OperacionBaseDatos.EjecutarAsync(_viewModel.CargarSolicitudesAsync) &&
-            visible is int id && !ReferenceEquals(antes, _viewModel.Solicitudes) &&
+            visible is int id &&
             _viewModel.Solicitudes.FirstOrDefault(s => s.Id == id) is { } fila)
             Listado.ScrollTo(fila, position: ScrollToPosition.Start, animate: false);
     }

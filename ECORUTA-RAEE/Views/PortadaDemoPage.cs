@@ -78,7 +78,9 @@ internal sealed class PortadaDemoPage : ContentPage
             {
                 case RolUsuario.Ciudadano: MostrarSolicitudes(); break;
                 case RolUsuario.Gestor: MostrarPanel(); break;
-                case RolUsuario.Recolector: MostrarJornadas(); break;
+                case RolUsuario.Recolector:
+                    _contenido.Add(Boton("Ver jornadas disponibles", () => Shell.Current.GoToAsync(RutasCuenta.JornadasCampo), true));
+                    break;
             }
         }
         finally { _cargando = false; }
@@ -93,7 +95,7 @@ internal sealed class PortadaDemoPage : ContentPage
         _contenido.Add(resumen);
         var recientes = CrearCuadricula();
         recientes.Add(Texto("Solicitudes recientes", "TituloVisual"));
-        recientes.Add(Boton("Ver todas", () => Navigation.PushModalAsync(new ConsultaCiudadanaPage())), 1, 0);
+        recientes.Add(Boton("Ver todas", () => Shell.Current.GoToAsync(RutasCuenta.SolicitudesCiudadano)), 1, 0);
         _contenido.Add(recientes);
         if (_vm.VistaCiudadana.Count == 0)
             _contenido.Add(Tarjeta(ConIcono("equipo", Texto("Todavía no hay solicitudes registradas."))));
@@ -128,12 +130,12 @@ internal sealed class PortadaDemoPage : ContentPage
                     new ShellNavigationQueryParameters { [alerta.Clave] = alerta.Valor! }))));
         _contenido.Add(Texto("Accesos rápidos", "TituloVisual"));
         var acciones = CrearCuadricula();
-        var enlaces = new[] { ("Solicitudes", "solicitudes", "panel"), ("Residuos", "residuos", "equipo"),
-            ("Jornadas", "jornadas", "calendario"), ("Estadísticas", "estadisticas", "peso") };
+        var enlaces = new[] { ("Solicitudes", RutasCuenta.SolicitudesGestion, "panel"), ("Residuos", "//residuos", "equipo"),
+            ("Jornadas", "//principal/jornadas", "calendario"), ("Estadísticas", "//principal/estadisticas", "estadisticas") };
         for (int i = 0; i < enlaces.Length; i++)
         {
             var (texto, ruta, icono) = enlaces[i];
-            var boton = Boton(texto, () => Shell.Current.GoToAsync("//" + ruta));
+            var boton = Boton(texto, () => Shell.Current.GoToAsync(ruta));
             boton.ImageSource = $"ui_{icono}.png";
             boton.ContentLayout = new Button.ButtonContentLayout(Button.ButtonContentLayout.ImagePosition.Top, 3);
             acciones.Add(boton, i % 2, i / 2);
@@ -146,30 +148,6 @@ internal sealed class PortadaDemoPage : ContentPage
         ColumnDefinitions = { new(GridLength.Star), new(GridLength.Star) },
         RowDefinitions = { new(GridLength.Auto), new(GridLength.Auto) }, ColumnSpacing = 8, RowSpacing = 8
     };
-
-    private void MostrarJornadas()
-    {
-        _contenido.Add(Texto("Próximas jornadas", "TituloVisual"));
-        if (_vm.PortadaCampo.Count == 0)
-            _contenido.Add(Tarjeta(ConIcono("calendario", Texto("No hay jornadas programadas disponibles."))));
-        foreach (var jornada in _vm.PortadaCampo)
-        {
-            var totales = new Grid
-            {
-                ColumnDefinitions = { new(GridLength.Star), new(GridLength.Star), new(GridLength.Star) },
-                ColumnSpacing = 6
-            };
-            totales.Add(Texto($"{jornada.Paradas} paradas"));
-            totales.Add(Texto(ParadaCampo.UnidadesVisibles(jornada.Unidades)), 1, 0);
-            totales.Add(Texto($"{jornada.Peso:0.##} kg estimados"), 2, 0);
-            _contenido.Add(Tarjeta(ConIcono("camion", Texto(jornada.Zona, "TituloVisual")),
-                EstadoVisual("Programada", "azul"),
-                ConIcono("calendario", Texto(jornada.Fecha.ToString("d 'de' MMMM 'de' yyyy"))),
-                totales, EstadoVisual(jornada.EstadoOrden,
-                    jornada.EstadoOrden == "Orden de paradas disponible" ? "verde" : "ambar"),
-                Boton("Ver jornada", () => Navigation.PushModalAsync(DetalleCampoPage.ParaJornada(jornada.Id)), true)));
-        }
-    }
 
     internal static string Resumen(SolicitudRecoleccion solicitud, IReadOnlyList<ResiduoElectronico> equipos) =>
         $"{equipos.Count} registros · {equipos.Sum(e => (long)e.Cantidad)} unidades · {solicitud.PesoTotalEstimado:0.##} kg";

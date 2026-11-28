@@ -24,6 +24,6 @@ public partial class HomeViewModel : ObservableObject
     [RelayCommand]
     private async Task VerSolicitudes()
     {
-        await Shell.Current.GoToAsync("//solicitudes");
+        await Shell.Current.GoToAsync(RutasCuenta.SolicitudesGestion);
     }
 }

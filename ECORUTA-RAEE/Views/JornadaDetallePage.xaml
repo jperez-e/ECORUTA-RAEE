@@ -4,6 +4,8 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:views="clr-namespace:ECORUTA_RAEE.Views"
     x:Class="ECORUTA_RAEE.Views.JornadaDetallePage"
+    Shell.TabBarIsVisible="False"
+    Shell.FlyoutBehavior="Disabled"
     Title="Jornada">
     <ScrollView>
         <VerticalStackLayout Padding="{StaticResource ScreenInsets}" Spacing="{StaticResource SpaceGroup}">

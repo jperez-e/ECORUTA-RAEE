@@ -607,7 +607,7 @@ public partial class SolicitudFormViewModel : ObservableObject
     }
 
     private Task VolverDespuesDeGuardarAsync() =>
-        Shell.Current.GoToAsync(VolverAJornada || VolverAPortada || VolverAListadoGestion ? ".." : "//solicitudes");
+        Shell.Current.GoToAsync(VolverAJornada || VolverAPortada || VolverAListadoGestion ? ".." : RutasCuenta.SolicitudesGestion);
 
     private bool ValidarCoordenadas(out double? latitud, out double? longitud)
     {

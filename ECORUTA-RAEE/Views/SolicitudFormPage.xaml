@@ -6,6 +6,8 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:views="clr-namespace:ECORUTA_RAEE.Views"
     xmlns:vm="clr-namespace:ECORUTA_RAEE.ViewModels"
+    Shell.TabBarIsVisible="False"
+    Shell.FlyoutBehavior="Disabled"
     Title="{Binding TituloFormulario}"
     BackgroundColor="{AppThemeBinding Light={StaticResource PageBackground}, Dark={StaticResource NightCanvas}}">
 
