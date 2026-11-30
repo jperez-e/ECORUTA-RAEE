@@ -34,7 +34,7 @@ public partial class AppShell : Shell
         switch (identidad.Rol)
         {
             case RolUsuario.Ciudadano:
-                principal.Items.Add(CrearPestana("Solicitudes", "mis-solicitudes", "panel", () => new ConsultaCiudadanaPage()));
+                principal.Items.Add(CrearPestana("Solicitudes", "mis-solicitudes", "panel", () => new SolicitudesCiudadanasPage()));
                 break;
             case RolUsuario.Gestor:
                 principal.Items.Add(CrearPestana("Solicitudes", "solicitudes", "panel", () => new SolicitudesPage()));

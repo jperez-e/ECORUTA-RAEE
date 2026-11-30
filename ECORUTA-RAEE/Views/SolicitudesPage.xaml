@@ -6,7 +6,7 @@
              xmlns:vm="clr-namespace:ECORUTA_RAEE.ViewModels"
              x:Class="ECORUTA_RAEE.Views.SolicitudesPage" x:DataType="vm:SolicitudesViewModel"
              Title="Solicitudes" Style="{StaticResource CanvasVisual}">
-    <Grid RowDefinitions="Auto,*" Padding="16,8,16,0" RowSpacing="8">
+    <Grid RowDefinitions="Auto,*,Auto" Padding="16,8,16,0" RowSpacing="8">
         <VerticalStackLayout Spacing="8">
             <Border Style="{StaticResource CabeceraVisual}">
                 <VerticalStackLayout Spacing="4">
@@ -30,11 +30,17 @@
                 <Label Text="{Binding ResumenBusqueda}" Style="{StaticResource TextoVisual}" VerticalOptions="Center" />
                 <Button Grid.Column="1" Text="Nueva solicitud" Command="{Binding NuevaSolicitudCommand}" Style="{StaticResource PrincipalVisual}" />
             </Grid>
+            <ActivityIndicator IsVisible="{Binding Cargando}" IsRunning="{Binding Cargando}"
+                               HeightRequest="23" SemanticProperties.Description="Cargando solicitudes" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding HayAviso}">
+                <Label Text="{Binding Aviso}" Style="{StaticResource TextoVisual}" />
+                <Button Grid.Column="1" Text="Reintentar" Command="{Binding ReintentarCommand}" Style="{StaticResource CompactAction}" />
+            </Grid>
         </VerticalStackLayout>
         <CollectionView Grid.Row="1" x:Name="Listado" ItemsSource="{Binding Solicitudes}"
                         SelectionMode="None" ItemsUpdatingScrollMode="KeepScrollOffset" Scrolled="Listado_Scrolled">
             <CollectionView.EmptyView>
-                <VerticalStackLayout Padding="20" Spacing="8">
+                <VerticalStackLayout Padding="20" Spacing="8" IsVisible="{Binding MostrarVacio}">
                     <Label Text="{Binding TituloListaVacia}" Style="{StaticResource TituloVisual}" />
                     <Label Text="{Binding DescripcionListaVacia}" Style="{StaticResource TextoVisual}" />
                 </VerticalStackLayout>
@@ -79,5 +85,6 @@
                 </DataTemplate>
             </CollectionView.ItemTemplate>
         </CollectionView>
+        <views:ControlesPaginacion Grid.Row="2" />
     </Grid>
 </ContentPage>

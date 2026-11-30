@@ -4,6 +4,12 @@ using ECORUTA_RAEE.ViewModels;
 using System.Net;
 using System.Text.Json;
 
+if (args.Contains("--paginacion"))
+{
+    await PruebasPaginacion.EjecutarAsync(args.Contains("--medir"), args.Contains("--conservar-temporales"));
+    return;
+}
+await PruebasPaginacion.EjecutarAsync(medir: false);
 await VerificarZonasAsync();
 await VerificarAutocompletadoAsync();
 var auth = Autenticacion.Instancia;
@@ -17,7 +23,7 @@ Verificar((await auth.EntrarAsync(correoGestor, claveGestor, false)).Identidad?.
 
 var vacioGestion = await EstadisticasAmbientalesService.Instancia.ObtenerGestionAsync();
 Verificar(vacioGestion.Panel.Indicadores is { Solicitudes: 0, PesoVigente: 0, UnidadesEquipos: 0 } &&
-    vacioGestion.Alertas.Count == 0 && (await SolicitudService.Instancia.ObtenerGestionAsync()).Count == 0,
+    vacioGestion.Alertas.Count == 0 && (await SolicitudService.Instancia.ObtenerPaginaGestionAsync(1)).Total == 0,
     "El centro de operaciones vacío no debe inventar cifras ni alertas.");
 var servicio = SolicitudService.Instancia;
 var creada = new SolicitudRecoleccion
@@ -100,9 +106,10 @@ await alta.GuardarCommand.ExecuteAsync(null);
 var ciudadano = new PortadaDemoViewModel(RolUsuario.Ciudadano);
 var gestor = new PortadaDemoViewModel(RolUsuario.Gestor);
 if (!await ciudadano.CargarAsync() ||
-    ciudadano.Solicitudes.Single(s => s.Zona == "Pantoja") is not { PesoTotalEstimado: 50 } registrada ||
-    ciudadano.Equipos(registrada.Id).Single().Cantidad != 2 || ciudadano.Solicitudes.Count != 1)
+    ciudadano.VistaCiudadana.Single() is not { Solicitud: { Zona: "Pantoja", PesoTotalEstimado: 50 }, Registros: 1, Unidades: 2 } reciente ||
+    ciudadano.TotalSolicitudes != 1 || ciudadano.PesoSolicitudes != 50)
     throw new InvalidOperationException("El gestor y el ciudadano deben leer los mismos datos persistidos.");
+var registrada = reciente.Solicitud;
 
 await auth.SalirAsync();
 await auth.EntrarAsync(correoGestor, claveGestor, false);
@@ -341,6 +348,7 @@ var gestion = new SolicitudesViewModel();
 await gestion.CargarSolicitudesAsync();
 gestion.AbrirFiltro(FiltroGestion.Programadas);
 gestion.TextoBusqueda = primera.CodigoSolicitud;
+await gestion.CargarSolicitudesAsync();
 var filaGestion = gestion.Solicitudes.Single();
 Verificar(filaGestion.FechaProgramada == DateTime.Today && filaGestion.TieneTelefono &&
     filaGestion.TelefonoContacto is null && filaGestion.NombreContacto is null,
@@ -355,9 +363,11 @@ Verificar(Shell.Current.UltimaRuta == "SolicitudFormPage" &&
     Equals(Shell.Current.UltimosParametros["SolicitudId"], filaGestion.Id),
     "Editar debe regresar al listado con el contexto actual.");
 gestion.AbrirFiltro(FiltroGestion.SinUbicacion);
+await gestion.CargarSolicitudesAsync();
 Verificar(gestion.Solicitudes.Any(s => s.Id == segunda.Id) &&
     gestion.Solicitudes.All(s => s.UbicacionPendiente), "El filtro sin ubicación debe incluir las paradas históricas.");
 gestion.AbrirFiltro(FiltroGestion.ProgramadasSinTelefono);
+await gestion.CargarSolicitudesAsync();
 Verificar(gestion.Solicitudes.Count > 0 &&
     gestion.Solicitudes.All(s => s.EnJornadaActiva && !s.TieneTelefono), "El filtro para contacto no cambia elegibilidad.");
 var panelGestion = await EstadisticasAmbientalesService.Instancia.ObtenerGestionAsync();
@@ -365,7 +375,7 @@ Verificar(panelGestion.Panel.Indicadores.Solicitudes == (await servicio.ObtenerT
     panelGestion.Panel.Indicadores.UnidadesEquipos == panelGestion.Panel.Categorias.Sum(c => c.Unidades) &&
     Math.Abs(panelGestion.Panel.Categorias.Sum(c => c.ProporcionEquipos) - 1) < 1e-9 &&
     (await jornadas.ObtenerDetalleAsync(programada.Id, incluirUnidades: true))!.UnidadesEquipos ==
-    (await servicio.ObtenerGestionAsync()).Where(s => s.FechaProgramada.HasValue).Sum(s => s.Unidades),
+    (await servicio.ObtenerPaginaGestionAsync(1, filtro: FiltroGestion.Programadas)).Registros.Sum(s => s.Unidades),
     "Los totales administrativos y la dona deben coincidir con SQLite.");
 var publicada = (await servicio.ObtenerVistaCiudadanaAsync(primera.Id)).Single();
 Verificar(publicada.FechaProgramada == DateTime.Today && publicada.EstadoVisual == "Programada",
@@ -393,9 +403,11 @@ Verificar((await servicio.ObtenerVistaCiudadanaAsync(otra.Id)).Single().EstadoVi
 
 await gestion.CargarSolicitudesAsync();
 gestion.AbrirFiltro(FiltroGestion.OtraZona);
+await gestion.CargarSolicitudesAsync();
 Verificar(gestion.Solicitudes.Any(s => s.Id == otra.Id) &&
     gestion.Solicitudes.All(s => s.Zona == "Otra zona"), "Otra zona debe tener filtro propio.");
 gestion.AbrirFiltro(FiltroGestion.Disponibles);
+await gestion.CargarSolicitudesAsync();
 Verificar(gestion.Solicitudes.All(ElegibilidadRecogida.EsElegible) &&
     gestion.Solicitudes.Any(s => s.Id == primera.Id), "El filtro disponible debe reutilizar la elegibilidad.");
 Console.WriteLine("APROBADO: centro de operaciones, destinos, filtros, datos privados y actualización de indicadores.");
@@ -442,7 +454,7 @@ confirmacion.PersonalizarCodigo = false;
 await Task.WhenAll(confirmacion.GuardarCommand.ExecuteAsync(null), confirmacion.GuardarCommand.ExecuteAsync(null));
 await confirmacion.GuardarCommand.ExecuteAsync(null);
 Verificar(confirmaciones == 1 &&
-    (await servicio.ObtenerVistaCiudadanaAsync()).Count(x => x.Solicitud.NombreContacto == "Contacto de revisión") == 1,
+    (await servicio.ObtenerPaginaGestionAsync(1, "Referencia de la confirmación")).Total == 1,
     "Las pulsaciones repetidas solo deben producir una solicitud y una confirmación.");
 Console.WriteLine("APROBADO: próximo paso, fecha activa, cancelación, resumen, UNIQUE y confirmación única posterior al guardado.");
 
@@ -580,7 +592,8 @@ static async Task VerificarCuentasAsync(string correoGestor, string claveGestor,
 
     await auth.SalirAsync();
     Verificar(auth.Actual is null && !await auth.RequiereGestorAsync(), "Cerrar sesión elimina el actor.");
-    await Denegar(() => solicitudes.ObtenerVistaCiudadanaAsync());
+    await Denegar(() => solicitudes.ObtenerPaginaCiudadanaAsync(1));
+    await Denegar(() => solicitudes.ObtenerPaginaGestionAsync(1));
     try
     {
         await auth.AprovisionarAsync(new("Segunda gestión", "segundo-gestor@example.invalid", null), claveB);
@@ -612,7 +625,7 @@ static async Task VerificarCuentasAsync(string correoGestor, string claveGestor,
     Verificar((await auth.EntrarAsync(correoB, claveA, true)).Identidad is null, "Contraseña incorrecta.");
     var (b, sinToken) = await auth.EntrarAsync(correoB, claveB, false);
     Verificar(b is { Rol: RolUsuario.Ciudadano } && sinToken is null, "Acceso ciudadano sin sesión persistida.");
-    Verificar((await solicitudes.ObtenerVistaCiudadanaAsync()).Count == 0 &&
+    Verificar((await solicitudes.ObtenerPaginaCiudadanaAsync(1)).Total == 0 &&
         (await solicitudes.ObtenerVistaCiudadanaAsync(idA)).Count == 0 &&
         (await solicitudes.ObtenerVistaCiudadanaAsync(idHistorico)).Count == 0 &&
         (await solicitudes.ObtenerCompletaAsync(idA)).Solicitud is null &&
@@ -623,6 +636,7 @@ static async Task VerificarCuentasAsync(string correoGestor, string claveGestor,
     Verificar(historica is { UsuarioId: null } && !await solicitudes.CompletarUbicacionAsync(historica,
         PuntoRecogida.Crear(18.5, -70)!), "No puede completar la ubicación histórica por ID.");
     await Denegar(() => solicitudes.ObtenerPorIdAsync(idA));
+    await Denegar(() => solicitudes.ObtenerPaginaGestionAsync(1));
     await Denegar(() => solicitudes.EliminarAsync(idA));
     await Denegar(() => ResiduoElectronicoService.Instancia.ObtenerPorSolicitudIdAsync(idA));
     await Denegar(() => jornadas.ObtenerPanelAsync());
@@ -640,7 +654,7 @@ static async Task VerificarCuentasAsync(string correoGestor, string claveGestor,
         persistidaB.UsuarioId == b.Id && persistidaB.NombreContacto == nombreB && persistidaB.TelefonoContacto == telefonoB,
         "El servicio copia la identidad y el contacto de la cuenta, incluso sin mapa, e ignora los datos enviados por la vista.");
     Verificar(await solicitudes.CompletarUbicacionAsync(deB, PuntoRecogida.Crear(18.5, -70)!) &&
-        (await solicitudes.ObtenerVistaCiudadanaAsync()).Single().Solicitud.Id == deB.Id,
+        (await solicitudes.ObtenerPaginaCiudadanaAsync(1)).Registros.Single().Solicitud.Id == deB.Id,
         "El ciudadano completa su ubicación y ve su solicitud.");
     await Denegar(() => solicitudes.GuardarSolicitudCompletaAsync(deB, [equipoB], [], deB));
     await auth.SalirAsync();
@@ -649,7 +663,7 @@ static async Task VerificarCuentasAsync(string correoGestor, string claveGestor,
     await db.ExecuteAsync("UPDATE Usuarios SET Telefono = NULL WHERE Correo = ?", correoA);
     var (a, tokenA) = await auth.EntrarAsync(correoA, claveA, true);
     Verificar(a is { Rol: RolUsuario.Ciudadano, Telefono: null } && tokenA is not null &&
-        (await solicitudes.ObtenerVistaCiudadanaAsync()).Single().Solicitud.Id == idA &&
+        (await solicitudes.ObtenerPaginaCiudadanaAsync(1)).Registros.Single().Solicitud.Id == idA &&
         (await solicitudes.ObtenerVistaCiudadanaAsync(deB.Id)).Count == 0, "Aislamiento recíproco.");
     Verificar(await new Autenticacion(database, TimeProvider.System).RestaurarAsync(tokenA) == a &&
         await new Autenticacion(database, new RelojFijo(DateTimeOffset.UtcNow.AddDays(15))).RestaurarAsync(tokenA) is null,
@@ -690,7 +704,7 @@ static async Task VerificarCuentasAsync(string correoGestor, string claveGestor,
     await VerificarCambioClaveAsync(database, correoA, claveA, perfil);
 
     await auth.EntrarAsync(correoGestor, claveGestor, false);
-    Verificar((await solicitudes.ObtenerGestionAsync()).Any(f => f.Id == idHistorico) &&
+    Verificar((await solicitudes.ObtenerPaginaGestionAsync(1, historica!.CodigoSolicitud)).Registros.Any(f => f.Id == idHistorico) &&
         await solicitudes.ObtenerPorIdAsync(deB.Id) is not null, "Gestor conserva acceso a todos los registros.");
     var editarReferencia = await solicitudes.ObtenerPorIdAsync(deB.Id) ?? throw new InvalidOperationException();
     editarReferencia.DireccionReferencia = "Referencia administrativa actualizada";
@@ -724,6 +738,8 @@ static async Task VerificarCuentasAsync(string correoGestor, string claveGestor,
     await Denegar(() => jornadas.GenerarRutaAsync(programada.Id));
     await Denegar(() => jornadas.CancelarAsync(programada.Id));
     await Denegar(() => solicitudes.ObtenerVistaCiudadanaAsync(deB.Id));
+    await Denegar(() => solicitudes.ObtenerPaginaCiudadanaAsync(1));
+    await Denegar(() => solicitudes.ObtenerPaginaGestionAsync(1));
     await Denegar(() => ResiduoElectronicoService.Instancia.ObtenerTodosAsync());
 
     // Un segundo coordinador de prueba representa otra sesión persistida de la misma instalación.

@@ -16,5 +16,6 @@
     <Compile Include="../../ECORUTA-RAEE/ViewModels/PortadaDemoViewModel.cs" />
     <Compile Include="../../ECORUTA-RAEE/ViewModels/DetalleCampoViewModel.cs" />
     <Compile Include="../../ECORUTA-RAEE/ViewModels/SolicitudesViewModel.cs" />
+    <Compile Include="../../ECORUTA-RAEE/ViewModels/ListadoPaginadoViewModel.cs" />
   </ItemGroup>
 </Project>

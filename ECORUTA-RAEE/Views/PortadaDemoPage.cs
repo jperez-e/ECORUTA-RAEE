@@ -90,9 +90,9 @@ internal sealed class PortadaDemoPage : ContentPage
     private void MostrarSolicitudes()
     {
         var resumen = CrearCuadricula();
-        resumen.Add(new MetricaVisual { Etiqueta = "Solicitudes registradas", Icono = "panel", Valor = _vm.Solicitudes.Count }, 0, 0);
+        resumen.Add(new MetricaVisual { Etiqueta = "Solicitudes registradas", Icono = "panel", Valor = _vm.TotalSolicitudes }, 0, 0);
         resumen.Add(new MetricaVisual { Etiqueta = "Peso registrado", Icono = "peso", Tono = "verde",
-            Valor = $"{_vm.Solicitudes.Sum(s => s.PesoTotalEstimado):0.##} kg" }, 1, 0);
+            Valor = $"{_vm.PesoSolicitudes:0.##} kg" }, 1, 0);
         _contenido.Add(resumen);
         var recientes = CrearCuadricula();
         recientes.Add(Texto("Solicitudes recientes", "TituloVisual"));
@@ -100,7 +100,7 @@ internal sealed class PortadaDemoPage : ContentPage
         _contenido.Add(recientes);
         if (_vm.VistaCiudadana.Count == 0)
             _contenido.Add(Tarjeta(ConIcono("equipo", Texto("Todavía no hay solicitudes registradas."))));
-        foreach (var fila in _vm.VistaCiudadana.Take(3))
+        foreach (var fila in _vm.VistaCiudadana)
             _contenido.Add(ConsultaCiudadanaPage.TarjetaSolicitud(fila, Navigation));
         _contenido.Add(Boton("¿Qué equipos puedo registrar?", () => DisplayAlertAsync(
             "Categorías disponibles", string.Join(", ", DatosEquipo.Categorias) +
@@ -150,6 +150,4 @@ internal sealed class PortadaDemoPage : ContentPage
         RowDefinitions = { new(GridLength.Auto), new(GridLength.Auto) }, ColumnSpacing = 8, RowSpacing = 8
     };
 
-    internal static string Resumen(SolicitudRecoleccion solicitud, IReadOnlyList<ResiduoElectronico> equipos) =>
-        $"{equipos.Count} registros · {equipos.Sum(e => (long)e.Cantidad)} unidades · {solicitud.PesoTotalEstimado:0.##} kg";
 }

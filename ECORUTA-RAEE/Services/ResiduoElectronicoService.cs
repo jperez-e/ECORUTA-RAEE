@@ -27,11 +27,20 @@ public class ResiduoElectronicoService
         await db.RunInTransactionAsync(connection =>
         {
             residuos = connection.Table<ResiduoElectronico>().OrderByDescending(r => r.Id).ToList();
-            codigos = connection.Table<SolicitudRecoleccion>()
+            codigos = connection.Query<CodigoSolicitudFila>("""
+                SELECT s.Id, s.CodigoSolicitud FROM Solicitudes s
+                WHERE EXISTS (SELECT 1 FROM Residuos r WHERE r.SolicitudId = s.Id)
+                """)
                 .ToDictionary(s => s.Id, s => s.CodigoSolicitud);
         });
 
         return (residuos, codigos);
+    }
+
+    private sealed class CodigoSolicitudFila
+    {
+        public int Id { get; set; }
+        public string CodigoSolicitud { get; set; } = "";
     }
 
     public async Task<ResiduoElectronico?> ObtenerPorIdAsync(int id)

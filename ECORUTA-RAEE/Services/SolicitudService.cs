@@ -4,7 +4,7 @@ using SQLite;
 
 namespace ECORUTA_RAEE.Services;
 
-public class SolicitudService
+public partial class SolicitudService
 {
     public static SolicitudService Instancia { get; } = new();
     private EcoRutaDatabase Database => EcoRutaDatabase.Instance;
@@ -197,63 +197,6 @@ public class SolicitudService
     private sealed class AsignacionActiva
     {
         public int SolicitudId { get; set; }
-    }
-
-    internal async Task<IReadOnlyList<SolicitudGestion>> ObtenerGestionAsync()
-    {
-        Autenticacion.Instancia.Exigir(RolUsuario.Gestor);
-        var db = await Database.GetConnectionAsync();
-        var filas = await db.QueryAsync<SolicitudGestion>("""
-            SELECT s.Id, s.CodigoSolicitud, s.FechaRegistro, s.Zona, s.SectorOtraZona, s.DireccionReferencia,
-                   s.Latitud, s.Longitud, s.Estado, s.PesoTotalEstimado, j.FechaProgramada,
-                   (length(trim(COALESCE(s.TelefonoContacto, ''))) > 0) AS TieneTelefono,
-                   COALESCE(r.Unidades, 0) AS Unidades
-            FROM Solicitudes s
-            LEFT JOIN JornadaSolicitudes js ON js.SolicitudId = s.Id AND js.Activa = 1
-            LEFT JOIN Jornadas j ON j.Id = js.JornadaId AND j.Estado = ?
-            LEFT JOIN (SELECT SolicitudId, SUM(Cantidad) AS Unidades FROM Residuos GROUP BY SolicitudId) r
-                ON r.SolicitudId = s.Id
-            ORDER BY s.FechaRegistro DESC, s.Id DESC
-            """, JornadaRecoleccion.Programada);
-        foreach (var fila in filas)
-            fila.EnJornadaActiva = fila.TieneFecha;
-        return filas;
-    }
-
-    internal async Task<IReadOnlyList<SolicitudCiudadana>> ObtenerVistaCiudadanaAsync(int? id = null)
-    {
-        var actor = Autenticacion.Instancia.Exigir(RolUsuario.Ciudadano, RolUsuario.Gestor);
-        var db = await Database.GetConnectionAsync();
-        IReadOnlyList<SolicitudCiudadana> resultado = [];
-        await db.RunInTransactionAsync(connection =>
-        {
-            int? propietario = Propietario(actor);
-            var solicitudes = connection.Query<SolicitudRecoleccion>("""
-                SELECT * FROM Solicitudes WHERE (? IS NULL OR Id = ?) AND (? IS NULL OR UsuarioId = ?)
-                ORDER BY FechaRegistro DESC, Id DESC
-                """, id, id, propietario, propietario);
-            var equipos = connection.Query<ResiduoElectronico>("""
-                SELECT r.* FROM Residuos r JOIN Solicitudes s ON s.Id = r.SolicitudId
-                WHERE (? IS NULL OR s.Id = ?) AND (? IS NULL OR s.UsuarioId = ?) ORDER BY r.Id
-                """, id, id, propietario, propietario).ToLookup(e => e.SolicitudId);
-            var fechas = connection.Query<FechaAsignacionCiudadana>("""
-                SELECT js.SolicitudId, j.FechaProgramada
-                FROM JornadaSolicitudes js JOIN Jornadas j ON j.Id = js.JornadaId
-                JOIN Solicitudes s ON s.Id = js.SolicitudId
-                WHERE js.Activa = 1 AND j.Estado = ? AND (? IS NULL OR s.Id = ?)
-                    AND (? IS NULL OR s.UsuarioId = ?)
-                """, JornadaRecoleccion.Programada, id, id, propietario, propietario)
-                .ToDictionary(f => f.SolicitudId, f => f.FechaProgramada);
-            resultado = solicitudes.Select(s => new SolicitudCiudadana(s, equipos[s.Id].ToArray(),
-                fechas.GetValueOrDefault(s.Id))).ToArray();
-        });
-        return resultado;
-    }
-
-    private sealed class FechaAsignacionCiudadana
-    {
-        public int SolicitudId { get; set; }
-        public DateTime? FechaProgramada { get; set; }
     }
 
     internal async Task<(SolicitudRecoleccion? Solicitud, List<ResiduoElectronico> Equipos)> ObtenerCompletaAsync(int id)

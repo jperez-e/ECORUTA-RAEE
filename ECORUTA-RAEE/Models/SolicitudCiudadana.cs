@@ -2,7 +2,13 @@ namespace ECORUTA_RAEE.Models;
 
 internal sealed record SolicitudCiudadana(SolicitudRecoleccion Solicitud,
     IReadOnlyList<ResiduoElectronico> Equipos, DateTime? FechaProgramada = null)
+    : ResumenSolicitudCiudadana(Solicitud, Equipos.Count, Equipos.Sum(equipo => (long)equipo.Cantidad), FechaProgramada);
+
+internal record ResumenSolicitudCiudadana(SolicitudRecoleccion Solicitud, int Registros, long Unidades,
+    DateTime? FechaProgramada)
 {
+    internal string ResumenEquipos => $"{Registros} registros · {Unidades} unidades · {Solicitud.PesoTotalEstimado:0.##} kg";
+
     internal string EstadoVisual => FechaProgramada.HasValue ? "Programada"
         : Solicitud.UbicacionPendiente ? "Ubicación pendiente"
         : !ElegibilidadRecogida.ZonaAdmitida(Solicitud.Zona) ? "Fuera de agrupación"

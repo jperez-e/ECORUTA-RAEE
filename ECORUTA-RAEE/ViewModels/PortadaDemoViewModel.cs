@@ -6,23 +6,22 @@ namespace ECORUTA_RAEE.ViewModels;
 
 internal sealed class PortadaDemoViewModel(RolUsuario perfil) : ObservableObject
 {
-    internal IReadOnlyList<SolicitudRecoleccion> Solicitudes { get; private set; } = [];
-    internal IReadOnlyList<SolicitudCiudadana> VistaCiudadana { get; private set; } = [];
+    internal int TotalSolicitudes { get; private set; }
+    internal double PesoSolicitudes { get; private set; }
+    internal IReadOnlyList<ResumenSolicitudCiudadana> VistaCiudadana { get; private set; } = [];
     internal IReadOnlyList<ResumenJornadaCampo> PortadaCampo { get; private set; } = [];
     internal IReadOnlyList<AlertaGestion> AlertasGestion { get; private set; } = [];
     internal PanelAmbiental? Panel { get; private set; }
-    private ILookup<int, ResiduoElectronico>? _equipos;
-
-    internal IEnumerable<ResiduoElectronico> Equipos(int id) => _equipos?[id] ?? [];
 
     internal Task<bool> CargarAsync() => OperacionBaseDatos.EjecutarAsync(async () =>
     {
         switch (perfil)
         {
             case RolUsuario.Ciudadano:
-                VistaCiudadana = await SolicitudService.Instancia.ObtenerVistaCiudadanaAsync();
-                Solicitudes = VistaCiudadana.Select(f => f.Solicitud).ToArray();
-                _equipos = VistaCiudadana.SelectMany(f => f.Equipos).ToLookup(e => e.SolicitudId);
+                var portada = await SolicitudService.Instancia.ObtenerPortadaCiudadanaAsync();
+                TotalSolicitudes = portada.Total;
+                PesoSolicitudes = portada.Peso;
+                VistaCiudadana = portada.Recientes;
                 break;
             case RolUsuario.Gestor:
                 (Panel, AlertasGestion) = await EstadisticasAmbientalesService.Instancia.ObtenerGestionAsync();

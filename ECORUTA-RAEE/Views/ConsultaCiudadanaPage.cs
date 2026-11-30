@@ -7,7 +7,7 @@ namespace ECORUTA_RAEE.Views;
 
 internal sealed class ConsultaCiudadanaPage : ContentPage
 {
-    private readonly int? _id;
+    private readonly int _id;
     private readonly bool _confirmacion;
     private readonly VerticalStackLayout _contenido = new() { Padding = MargenPantalla, Spacing = EspacioGrupo };
     private readonly Label _aviso = Texto("Cargando solicitudes…");
@@ -16,18 +16,17 @@ internal sealed class ConsultaCiudadanaPage : ContentPage
     private bool _cargando;
     private readonly bool _esGestion;
 
-    internal ConsultaCiudadanaPage(int solicitudId) : this()
+    internal ConsultaCiudadanaPage(int solicitudId) : this(solicitudId, esGestion: true, confirmacion: false) { }
+
+    internal ConsultaCiudadanaPage(ResumenSolicitudCiudadana fila, bool confirmacion = false)
+        : this(fila.Solicitud.Id, esGestion: false, confirmacion: confirmacion) { }
+
+    private ConsultaCiudadanaPage(int solicitudId, bool esGestion, bool confirmacion)
     {
         _id = solicitudId;
-        _esGestion = true;
-        Title = "Detalle de solicitud";
-    }
-
-    internal ConsultaCiudadanaPage(SolicitudCiudadana? fila = null, bool confirmacion = false)
-    {
-        _id = fila?.Solicitud.Id;
+        _esGestion = esGestion;
         _confirmacion = confirmacion;
-        Title = confirmacion ? "Solicitud registrada" : fila is null ? "Mis solicitudes" : "Detalle de solicitud";
+        Title = confirmacion ? "Solicitud registrada" : "Detalle de solicitud";
         Style = Estilo("CanvasVisual");
         Content = _scroll = new ScrollView { Content = _contenido };
         _contenido.Add(_aviso);
@@ -66,20 +65,13 @@ internal sealed class ConsultaCiudadanaPage : ContentPage
     private void Mostrar(IReadOnlyList<SolicitudCiudadana> filas)
     {
         _contenido.Clear();
-        if (_id.HasValue)
-            _contenido.Add(new EncabezadoSecundario(Title, () => Navigation.PopModalAsync()));
-        if (_id is null)
-        {
-            _contenido.Add(Cabecera("Mis solicitudes", "Consulta el estado de tus solicitudes."));
-            foreach (var fila in filas)
-                _contenido.Add(TarjetaSolicitud(fila, Navigation));
-        }
-        else if (filas.FirstOrDefault() is { } fila)
+        _contenido.Add(new EncabezadoSecundario(Title, () => Navigation.PopModalAsync()));
+        if (filas.FirstOrDefault() is { } fila)
         {
             var solicitud = fila.Solicitud;
             _contenido.Add(Cabecera(_confirmacion ? "¡Solicitud registrada!" : solicitud.CodigoSolicitud,
                 $"{solicitud.CodigoSolicitud} · {fila.ZonaConSector}"));
-            _contenido.Add(Tarjeta(Texto(PortadaDemoPage.Resumen(solicitud, fila.Equipos), "TituloVisual"),
+            _contenido.Add(Tarjeta(Texto(fila.ResumenEquipos, "TituloVisual"),
                 EstadoVisual(fila.EstadoVisual, Tono(fila)), Texto(fila.ProximoPaso)));
             _contenido.Add(Tarjeta(ConIcono("listo", Texto("Solicitud registrada")),
                 ConIcono(solicitud.UbicacionPendiente ? "punto" : "listo",
@@ -112,20 +104,20 @@ internal sealed class ConsultaCiudadanaPage : ContentPage
             }
         }
         if (filas.Count == 0)
-            _contenido.Add(Tarjeta(Texto(_id.HasValue ? "La solicitud ya no está disponible." : "Todavía no hay solicitudes registradas.")));
+            _contenido.Add(Tarjeta(Texto("La solicitud ya no está disponible.")));
     }
 
-    private static string Tono(SolicitudCiudadana fila) => fila.FechaProgramada.HasValue ? "azul"
+    private static string Tono(ResumenSolicitudCiudadana fila) => fila.FechaProgramada.HasValue ? "azul"
         : fila.Solicitud.UbicacionPendiente ? "ambar"
         : ElegibilidadRecogida.ZonaAdmitida(fila.Solicitud.Zona) ? "verde" : "gris";
 
-    internal static Border TarjetaSolicitud(SolicitudCiudadana fila, INavigation navegacion)
+    internal static Border TarjetaSolicitud(ResumenSolicitudCiudadana fila, INavigation navegacion)
     {
         var solicitud = fila.Solicitud;
         var contenido = new List<View>
         {
             Texto(solicitud.CodigoSolicitud, "TituloVisual"), EstadoVisual(fila.EstadoVisual, Tono(fila)),
-            Texto(fila.ZonaConSector), Texto(PortadaDemoPage.Resumen(solicitud, fila.Equipos))
+            Texto(fila.ZonaConSector), Texto(solicitud.DireccionReferencia), Texto(fila.ResumenEquipos)
         };
         if (fila.FechaProgramada is { } fecha)
             contenido.Add(ConIcono("calendario", EstadoVisual($"Fecha programada · {fecha:d 'de' MMMM 'de' yyyy}", "azul")));

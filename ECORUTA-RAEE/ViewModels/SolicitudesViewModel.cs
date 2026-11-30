@@ -9,102 +9,51 @@ using ECORUTA_RAEE.Services;
 
 namespace ECORUTA_RAEE.ViewModels;
 
-public partial class SolicitudesViewModel : ObservableObject
+public partial class SolicitudesViewModel : ListadoPaginadoViewModel<SolicitudGestion>
 {
-    [ObservableProperty] private IReadOnlyList<SolicitudGestion> solicitudes = [];
     [ObservableProperty] private int filtroSeleccionado;
+    private bool _abriendoFiltro;
+
     public IReadOnlyList<string> Filtros { get; } =
     [
         "Todas las solicitudes", "Disponibles para jornada", "Incluidas en jornada activa",
         "Ubicación por completar", "Otra zona", "Programadas sin teléfono"
     ];
 
+    protected override bool HayFiltros => FiltroSeleccionado > 0;
+
     internal void AbrirFiltro(FiltroGestion filtro)
     {
-        TextoBusqueda = string.Empty;
+        _abriendoFiltro = true;
+        TextoBusqueda = "";
         FiltroSeleccionado = (int)filtro;
+        _abriendoFiltro = false;
+        CambiarCriterios();
     }
 
-    partial void OnFiltroSeleccionadoChanged(int value) => AplicarFiltro();
-
-    [ObservableProperty]
-    private bool haySolicitudes;
-
-    [ObservableProperty]
-    private int totalSolicitudes;
-
-    // Texto introducido en el buscador (enlazado con SearchBar).
-    [ObservableProperty]
-    private string textoBusqueda = string.Empty;
-
-    // Mensajes para distinguir una lista vacía de una búsqueda sin coincidencias.
-    [ObservableProperty]
-    private string tituloListaVacia = "Todavía no hay solicitudes";
-
-    [ObservableProperty]
-    private string descripcionListaVacia =
-        "Cuando registres una recogida, aparecerá aquí para que puedas consultar sus datos.";
-
-    [ObservableProperty]
-    private bool hayBusqueda;
-
-    [ObservableProperty]
-    private string resumenBusqueda = string.Empty;
-
-    private IReadOnlyList<SolicitudGestion> _todas = [];
-    private readonly SemaphoreSlim _carga = new(1, 1);
-
-    public async Task CargarSolicitudesAsync()
+    partial void OnFiltroSeleccionadoChanged(int value)
     {
-        await _carga.WaitAsync();
-        try
-        {
-            _todas = await SolicitudService.Instancia.ObtenerGestionAsync();
-            AplicarFiltro();
-        }
-        finally
-        {
-            _carga.Release();
-        }
+        if (!_abriendoFiltro)
+            CambiarCriterios();
     }
 
-    // CommunityToolkit.Mvvm llama a este método cuando cambia TextoBusqueda.
-    partial void OnTextoBusquedaChanged(string value)
+    protected override void AlCambiarBusqueda()
     {
-        AplicarFiltro();
+        if (!_abriendoFiltro)
+            base.AlCambiarBusqueda();
     }
 
-    private void AplicarFiltro()
-    {
-        // No se modifican los datos del servicio: solo la colección visible.
-        var todas = _todas;
-        string termino = TextoBusqueda?.Trim() ?? string.Empty;
+    public Task CargarSolicitudesAsync() => RecargarAsync();
 
-        TotalSolicitudes = todas.Count;
-        HaySolicitudes = TotalSolicitudes > 0;
-        HayBusqueda = termino.Length > 0 || FiltroSeleccionado > 0;
-        var filtro = (FiltroGestion)Math.Max(0, FiltroSeleccionado);
-        var filtradas = todas.Where(s => s.Coincide(filtro) && (termino.Length == 0 ||
-            s.CodigoSolicitud.Contains(termino, StringComparison.OrdinalIgnoreCase) ||
-            s.ZonaVisible.Contains(termino, StringComparison.OrdinalIgnoreCase) ||
-            s.DireccionReferencia.Contains(termino, StringComparison.OrdinalIgnoreCase) ||
-            s.DisponibilidadOperativa.Contains(termino, StringComparison.OrdinalIgnoreCase))).ToArray();
+    private protected override Task<PaginaSolicitudes<SolicitudGestion>> BuscarAsync(
+        int pagina, string texto, CancellationToken cancelar) =>
+        SolicitudService.Instancia.ObtenerPaginaGestionAsync(pagina, texto,
+            (FiltroGestion)Math.Max(0, FiltroSeleccionado), cancelar);
 
-        if (!Solicitudes.Select(ValoresVisibles).SequenceEqual(filtradas.Select(ValoresVisibles)))
-            Solicitudes = filtradas;
+    protected override bool Equivalentes(IReadOnlyList<SolicitudGestion> anterior, IReadOnlyList<SolicitudGestion> nueva) =>
+        anterior.Select(ValoresVisibles).SequenceEqual(nueva.Select(ValoresVisibles));
 
-        ResumenBusqueda = $"{Solicitudes.Count} de {TotalSolicitudes} solicitudes";
-
-        TituloListaVacia = HayBusqueda
-            ? "No se encontraron solicitudes"
-            : "Todavía no hay solicitudes";
-
-        DescripcionListaVacia = HayBusqueda
-            ? "Cambia el filtro o prueba otro código, zona o dirección."
-            : "Cuando registres una recogida, aparecerá aquí para que puedas consultar sus datos.";
-    }
-
-    private static (int, string, string, string, string, long, double, bool, DateTime?) ValoresVisibles(SolicitudGestion s) =>
+    private static object ValoresVisibles(SolicitudGestion s) =>
         (s.Id, s.CodigoSolicitud, s.ZonaVisible, s.DireccionReferencia, s.EstadoGestion, s.Unidades,
             s.PesoTotalEstimado, s.TieneTelefono, s.FechaProgramada);
 
@@ -183,6 +132,7 @@ public partial class SolicitudesViewModel : ObservableObject
 
         if (!eliminado)
         {
+            await CargarSolicitudesAsync();
             await Shell.Current.DisplayAlertAsync(
                 "Solicitud no disponible",
                 "La solicitud ya no existe.",

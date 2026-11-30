@@ -32,7 +32,7 @@ internal sealed class EcoRutaDatabase
             var options = new SQLiteConnectionString(
                 _databasePath,
                 storeDateTimeAsTicks: true,
-                postKeyAction: EnableForeignKeys);
+                postKeyAction: ConfigureConnection);
             var connection = new SQLiteAsyncConnection(options);
 
             await connection.RunInTransactionAsync(ApplyMigrations)
@@ -46,12 +46,13 @@ internal sealed class EcoRutaDatabase
         }
     }
 
-    private static void EnableForeignKeys(SQLiteConnection connection)
+    private static void ConfigureConnection(SQLiteConnection connection)
     {
         // sqlite-net llama a esta acción al abrir cada conexión física.
         connection.Execute("PRAGMA foreign_keys = ON");
         if (connection.ExecuteScalar<int>("PRAGMA foreign_keys") != 1)
             throw new InvalidOperationException("SQLite no pudo habilitar las claves foráneas.");
+        SolicitudService.RegistrarFiltrosSQLite(connection);
     }
 
     private static void ApplyMigrations(SQLiteConnection connection)

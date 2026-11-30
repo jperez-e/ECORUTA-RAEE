@@ -13,6 +13,7 @@ public partial class SolicitudesPage : ContentPage, IQueryAttributable
     {
         InitializeComponent();
         BindingContext = _viewModel = new SolicitudesViewModel();
+        _viewModel.PaginaCargada += RestaurarPosicion;
     }
 
     public void ApplyQueryAttributes(IDictionary<string, object> query)
@@ -27,10 +28,21 @@ public partial class SolicitudesPage : ContentPage, IQueryAttributable
     protected override async void OnAppearing()
     {
         base.OnAppearing();
-        int? visible = _inicioVisible;
-        if (await OperacionBaseDatos.EjecutarAsync(_viewModel.CargarSolicitudesAsync) &&
-            visible is int id &&
-            _viewModel.Solicitudes.FirstOrDefault(s => s.Id == id) is { } fila)
+        await _viewModel.ActivarAsync();
+    }
+
+    protected override void OnDisappearing()
+    {
+        _viewModel.Desactivar();
+        base.OnDisappearing();
+    }
+
+    private void RestaurarPosicion(bool volverAlInicio)
+    {
+        if (volverAlInicio)
+            _inicioVisible = null;
+        var fila = _viewModel.Solicitudes.FirstOrDefault(s => s.Id == _inicioVisible) ?? _viewModel.Solicitudes.FirstOrDefault();
+        if (fila is not null)
             Listado.ScrollTo(fila, position: ScrollToPosition.Start, animate: false);
     }
 
