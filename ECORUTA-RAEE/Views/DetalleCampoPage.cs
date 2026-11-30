@@ -171,7 +171,7 @@ internal sealed class DetalleCampoPage : ContentPage
             ubicacion.Add(EstadoVisual("Punto de recogida confirmado", "verde"));
             var abrirMapa = Boton("Cómo llegar", () => ConParadaAsync(AbrirMapaExternoAsync), true);
             abrirMapa.BackgroundColor = ColorRecurso("StatusBlue");
-            SemanticProperties.SetDescription(abrirMapa, "Cómo llegar. Abre el destino en la aplicación de mapas del dispositivo.");
+            SemanticProperties.SetDescription(abrirMapa, "Cómo llegar. Abre las coordenadas de esta parada en mapas.");
             ubicacion.Add(abrirMapa);
         }
         else
@@ -231,17 +231,21 @@ internal sealed class DetalleCampoPage : ContentPage
 
     private async Task AbrirMapaExternoAsync(SolicitudRecoleccion solicitud)
     {
-        if (!Coordenadas.SonValidas(solicitud))
+        if (solicitud.Latitud is not double latitud || solicitud.Longitud is not double longitud ||
+            PuntoRecogida.Crear(latitud, longitud) is not { } punto)
+        {
+            MostrarAviso("La ubicación está pendiente. Consulta la referencia de recogida.");
             return;
+        }
 
         try
         {
 #if ANDROID
-            if (await AbrirMapasAndroidAsync(solicitud.Latitud!.Value, solicitud.Longitud!.Value))
+            if (await AbrirMapasAndroidAsync(solicitud.Id, punto))
                 return;
 #else
             if (await Microsoft.Maui.ApplicationModel.Map.Default.TryOpenAsync(
-                solicitud.Latitud!.Value, solicitud.Longitud!.Value, new MapLaunchOptions { Name = "Punto de recogida" }))
+                punto.Latitud, punto.Longitud, new MapLaunchOptions { Name = "Punto de recogida" }))
                 return;
 #endif
         }
@@ -251,25 +255,56 @@ internal sealed class DetalleCampoPage : ContentPage
 #endif
             ) { }
 
-        await DisplayAlertAsync("Mapas no disponible", "Consulta el mapa interno o utiliza la referencia de recogida.", "Entendido");
+        if (!await DisplayAlertAsync("¿Abrir Google Maps?", "Puedes abrir el destino en el navegador. Se compartirán solo sus coordenadas.",
+                "Abrir", "Cancelar") || !await SigueVigenteAsync(solicitud.Id, punto))
+            return;
+
+        try
+        {
+            if (await Browser.Default.OpenAsync(DestinoNavegacion.GoogleMaps(punto), BrowserLaunchMode.External))
+                return;
+        }
+        catch (Exception ex) when (ex is FeatureNotSupportedException or InvalidOperationException or ArgumentException
+#if ANDROID
+            or Android.Content.ActivityNotFoundException or Java.Lang.SecurityException
+#endif
+            ) { }
+
+        await DisplayAlertAsync("No se pudo abrir el destino", "Consulta el mapa interno o utiliza la referencia de recogida.", "Entendido");
+    }
+
+    private async Task<bool> SigueVigenteAsync(int solicitudId, PuntoRecogida punto)
+    {
+        if (Autenticacion.Instancia.Actual?.Rol == RolUsuario.Recolector && _vm.SolicitudId == solicitudId)
+        {
+            var consulta = await _vm.ConsultarAsync();
+            var solicitud = consulta.Datos?.Paradas.FirstOrDefault(p => p.Solicitud.Id == solicitudId)?.Solicitud;
+            if (solicitud?.Latitud == punto.Latitud && solicitud.Longitud == punto.Longitud)
+                return true;
+        }
+        MostrarAviso("Cambió la jornada o el destino. Actualiza la parada y vuelve a intentarlo.");
+        return false;
     }
 
 #if ANDROID
+    private const string PaqueteGoogleMaps = "com.google.android.apps.maps";
+
     // Algunos receptores de geo: no son mapas. Solo se entrega el punto a un receptor de cartografía.
     private static readonly HashSet<string> MapasAndroidReconocidos = new(StringComparer.Ordinal)
     {
-        "com.google.android.apps.maps", "com.waze", "net.osmand", "net.osmand.plus",
+        PaqueteGoogleMaps, "com.waze", "net.osmand", "net.osmand.plus",
         "app.organicmaps", "com.mapswithme.maps.pro", "com.here.app.maps", "com.mapfactor.navigator"
     };
 
-    private async Task<bool> AbrirMapasAndroidAsync(double latitud, double longitud)
+    private async Task<bool> AbrirMapasAndroidAsync(int solicitudId, PuntoRecogida punto)
     {
         var actividad = Platform.CurrentActivity;
         var paquetes = actividad?.PackageManager;
         if (actividad is null || paquetes is null)
             return false;
 
-        using var uri = Android.Net.Uri.Parse(FormattableString.Invariant($"geo:{latitud:R},{longitud:R}?q={latitud:R},{longitud:R}"));
+        string coordenadas = DestinoNavegacion.Coordenadas(punto);
+        using var uri = Android.Net.Uri.Parse($"geo:{coordenadas}?q={coordenadas}");
         using var destino = new Android.Content.Intent(Android.Content.Intent.ActionView, uri);
         using var categoria = new Android.Content.Intent(Android.Content.Intent.ActionMain);
         categoria.AddCategory(Android.Content.Intent.CategoryAppMaps);
@@ -282,7 +317,7 @@ internal sealed class DetalleCampoPage : ContentPage
             .Select(r => (Paquete: r.ActivityInfo!.PackageName!, Nombre: r.LoadLabel(paquetes) ?? r.ActivityInfo!.PackageName!))
             .ToArray();
         if (opciones.Length == 0)
-            return false;
+            return AbrirNavegacionGoogle(actividad, coordenadas);
 
         string paquete = opciones[0].Paquete;
         if (opciones.Length > 1)
@@ -293,19 +328,29 @@ internal sealed class DetalleCampoPage : ContentPage
             int indice = Array.IndexOf(nombres, elegida);
             if (indice < 0)
                 return true;
-            var consulta = await _vm.ConsultarAsync();
-            if (consulta.Datos is not { } vigente || _vm.SolicitudId is not int id ||
-                vigente.Paradas.FirstOrDefault(p => p.Solicitud.Id == id)?.Solicitud is not { } solicitud ||
-                solicitud.Latitud != latitud || solicitud.Longitud != longitud)
-            {
-                MostrarAviso("Cambió la jornada o el destino. Actualiza la parada y vuelve a intentarlo.");
+            if (!await SigueVigenteAsync(solicitudId, punto))
                 return true;
-            }
             paquete = opciones[indice].Paquete;
         }
+        if (paquete == PaqueteGoogleMaps && AbrirNavegacionGoogle(actividad, coordenadas))
+            return true;
         destino.SetPackage(paquete);
         actividad.StartActivity(destino);
         return true;
+    }
+
+    private static bool AbrirNavegacionGoogle(Android.App.Activity actividad, string coordenadas)
+    {
+        using var uri = Android.Net.Uri.Parse($"google.navigation:q={coordenadas}&mode=d");
+        using var intent = new Android.Content.Intent(Android.Content.Intent.ActionView, uri);
+        intent.SetPackage(PaqueteGoogleMaps);
+        try
+        {
+            actividad.StartActivity(intent);
+            return true;
+        }
+        catch (Android.Content.ActivityNotFoundException) { return false; }
+        catch (Java.Lang.SecurityException) { return false; }
     }
 
     private static IList<Android.Content.PM.ResolveInfo> ConsultarAplicaciones(Android.Content.PM.PackageManager paquetes,

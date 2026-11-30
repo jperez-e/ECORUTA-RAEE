@@ -19,7 +19,7 @@ public partial class SelectorUbicacionPage : ContentPage
     private bool _cerrando;
 
     private PuntoRecogida? _puntoPreparado;
-    private PuntoRecogida? _puntoGps;
+    private PuntoRecogida? _puntoSinMapa;
     private PuntoRecogida? _ultimoConsultado;
     private bool _consultaRealizada;
     private int _revision;
@@ -54,15 +54,9 @@ public partial class SelectorUbicacionPage : ContentPage
 
         _iniciada = true;
         bool internet = Connectivity.Current.NetworkAccess == NetworkAccess.Internet;
+        ActualizarBotones();
         if (!internet)
-        {
-            SinMapa.IsVisible = true;
-            MostrarZona("No hay conexión", _conservarZonaFormulario
-                ? "Puedes mantener la zona del formulario y usar el GPS o conservar el punto anterior."
-                : "Elige la zona manualmente. Puedes conservar un punto previo o usar el GPS.");
-            Estado.Text = "Puedes completar el punto después.";
-            return;
-        }
+            EstadoBusquedaLabel.Text = "Sin conexión. Puedes usar el GPS o continuar con la referencia.";
         try
         {
             var recursos = await Task.WhenAll(
@@ -90,8 +84,7 @@ public partial class SelectorUbicacionPage : ContentPage
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException)
         {
-            Debug.WriteLine(ex);
-            Estado.Text = "No se pudo abrir el mapa. Vuelve al formulario para continuar.";
+            MostrarMapaNoDisponible();
         }
     }
 
@@ -119,107 +112,65 @@ public partial class SelectorUbicacionPage : ContentPage
         espera.CancelAfter(TimeSpan.FromSeconds(15));
         try
         {
-            while (!_lista)
+            while (true)
             {
                 await Task.Delay(250, espera.Token);
                 var sesion = await Mapa.EvaluateJavaScriptAsync("window.ecoruta?.sesion")
                     .WaitAsync(espera.Token);
-                _lista = sesion == _sesion || sesion == JsonSerializer.Serialize(_sesion);
+                if (sesion == _sesion || sesion == JsonSerializer.Serialize(_sesion))
+                    break;
             }
+
+            // Una posición obtenida durante la carga también debe llegar al marcador.
+            while (_puntoSinMapa is { } punto && punto != _inicial)
+            {
+                if (!await ColocarPuntoAsync(punto))
+                {
+                    MostrarMapaNoDisponible();
+                    return;
+                }
+                if (_puntoSinMapa == punto)
+                    break;
+            }
+            _lista = true;
         }
         catch (OperationCanceledException) when (!_cerrando)
         {
-            Estado.Text = "No se pudo cargar el selector. Puedes volver al formulario.";
+            MostrarMapaNoDisponible();
             return;
         }
         ActualizarBotones();
-        Estado.Text = "Toca el mapa o usa tu ubicación.";
+        if (_puntoSinMapa is null)
+            Estado.Text = "Toca el mapa o usa tu ubicación.";
+    }
+
+    private void MostrarMapaNoDisponible()
+    {
+        SinMapa.IsVisible = true;
+        Estado.Text = "No se pudo cargar el mapa. Puedes usar el GPS o volver al formulario.";
+        ActualizarBotones();
     }
 
     private void ActualizarBotones()
     {
         Gps.IsEnabled = !_ocupada && !_cerrando;
-        ConsultarZona.IsEnabled = (_lista || _puntoGps is not null || _inicial is not null) &&
-            !_ocupada && !_cerrando && Connectivity.Current.NetworkAccess == NetworkAccess.Internet;
+        Consulta.IsEnabled = !_ocupada && !_cerrando;
+        bool puedeElegir = (_lista || _puntoSinMapa is not null || _inicial is not null) && !_ocupada && !_cerrando;
+        ConsultarZona.IsEnabled = puedeElegir;
+        ModoManual.IsEnabled = puedeElegir || (!_requierePunto && !_ocupada && !_cerrando);
         Confirmar.IsEnabled = !_ocupada && !_cerrando && (!_requierePunto || _puntoPreparado is not null) &&
             SeleccionUbicacion.Crear(_puntoPreparado, Zona.SelectedItem as string, Sector.Text) is not null;
         Confirmar.Text = _puntoPreparado is null ? "Confirmar zona" : "Confirmar ubicación";
     }
 
-    private async void Gps_Clicked(object? sender, EventArgs e)
-    {
-        if (_ocupada || _cerrando)
-            return;
-
-        _ocupada = true;
-        ActualizarBotones();
-        try
-        {
-            Estado.Text = "Buscando tu ubicación…";
-            var permiso = await Permissions.RequestAsync<Permissions.LocationWhenInUse>();
-            if (_cerrando)
-                return;
-            if (permiso != PermissionStatus.Granted)
-            {
-                Estado.Text = "Permiso de ubicación denegado. Puedes elegir un punto en el mapa.";
-                return;
-            }
-
-            var solicitud = new GeolocationRequest(GeolocationAccuracy.Medium, TimeSpan.FromSeconds(12));
-            var ubicacion = await Geolocation.Default.GetLocationAsync(solicitud, _vida.Token);
-            if (_cerrando)
-                return;
-
-            var punto = ubicacion is null ? null : PuntoRecogida.Crear(ubicacion.Latitude, ubicacion.Longitude);
-            if (punto is null)
-            {
-                Estado.Text = "No se obtuvo una posición. Inténtalo de nuevo o elige un punto en el mapa.";
-                return;
-            }
-
-            OcultarResultados();
-            _puntoGps = punto;
-            if (SinMapa.IsVisible || !_lista)
-            {
-                PrepararPunto(punto);
-                MostrarZona("Ubicación del GPS", "Confirma la zona antes de continuar.");
-                return;
-            }
-            Estado.Text = await ColocarPuntoAsync(punto)
-                ? "Ubicación aproximada. Ajusta el marcador si hace falta y confirma el punto."
-                : "No se pudo colocar el marcador. Puedes elegir un punto en el mapa.";
-        }
-        catch (FeatureNotEnabledException)
-        {
-            Estado.Text = "La ubicación del teléfono está desactivada. Actívala o usa el mapa.";
-        }
-        catch (PermissionException)
-        {
-            Estado.Text = "El teléfono no concedió permiso de ubicación. Puedes usar el mapa.";
-        }
-        catch (OperationCanceledException) when (_cerrando)
-        {
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine(ex);
-            Estado.Text = "No se pudo obtener la ubicación. Puedes elegir un punto en el mapa.";
-        }
-        finally
-        {
-            _ocupada = false;
-            ActualizarBotones();
-        }
-    }
-
     private async Task<PuntoRecogida?> LeerPuntoAsync()
     {
         if (!_lista || SinMapa.IsVisible)
-            return _puntoGps ?? _inicial;
+            return _puntoSinMapa ?? _inicial;
 
         string? mensaje = await Mapa.EvaluateJavaScriptAsync("window.ecoruta?.leer()")
             .WaitAsync(TimeSpan.FromSeconds(5), _vida.Token);
-        return PuntoRecogida.LeerSeleccion(mensaje, _sesion) ?? _puntoGps ?? _inicial;
+        return PuntoRecogida.LeerSeleccion(mensaje, _sesion);
     }
 
     private void MostrarZona(string titulo, string detalle)
@@ -261,6 +212,8 @@ public partial class SelectorUbicacionPage : ContentPage
         if (_cerrando || _ocupada)
             return;
         _ocupada = true;
+        DetenerBusqueda();
+        OcultarResultados();
         ActualizarBotones();
         try
         {
@@ -319,7 +272,7 @@ public partial class SelectorUbicacionPage : ContentPage
             {
                 if (_conservarZonaFormulario && Zona.SelectedItem is string elegida)
                 {
-                    if (!string.Equals(zona, elegida, StringComparison.OrdinalIgnoreCase))
+                    if (SeleccionUbicacion.HayDiscrepancia(elegida, zona))
                     {
                         _zonaSugeridaEnConflicto = zona;
                         MostrarDiscrepancia(zona);
@@ -376,7 +329,7 @@ public partial class SelectorUbicacionPage : ContentPage
         if (_conservarZonaFormulario)
         {
             PanelZona.IsVisible = false;
-            Estado.Text = "El punto cambió. Pulsa Usar punto para continuar con el marcador actualizado.";
+            Estado.Text = "El punto cambió. Pulsa Usar este punto para continuar con el marcador actualizado.";
         }
         else
             MostrarZona("El punto cambió", "Usa el punto actualizado para sugerir una zona o elígela manualmente.");
@@ -387,6 +340,8 @@ public partial class SelectorUbicacionPage : ContentPage
         if (_ocupada || _cerrando)
             return;
         _ocupada = true;
+        DetenerBusqueda();
+        OcultarResultados();
         ActualizarBotones();
         try
         {
@@ -415,10 +370,25 @@ public partial class SelectorUbicacionPage : ContentPage
 
     private async Task<bool> ColocarPuntoAsync(PuntoRecogida punto)
     {
+        string operacion = Guid.NewGuid().ToString("N");
+        long vence = DateTimeOffset.UtcNow.AddSeconds(4).ToUnixTimeMilliseconds();
         string script = string.Create(CultureInfo.InvariantCulture,
-            $"window.ecoruta?.colocar({punto.Latitud:R}, {punto.Longitud:R}, true)");
-        var colocada = await Mapa.EvaluateJavaScriptAsync(script).WaitAsync(TimeSpan.FromSeconds(5), _vida.Token);
-        return colocada == "true";
+            $"window.ecoruta?.colocar('{operacion}', {punto.Latitud:R}, {punto.Longitud:R}, {vence})");
+        try
+        {
+            var colocada = await Mapa.EvaluateJavaScriptAsync(script).WaitAsync(TimeSpan.FromSeconds(5), _vida.Token);
+            if (PuntoRecogida.LeerSeleccion(colocada, _sesion) == punto)
+                return true;
+        }
+        catch (Exception ex) when (ex is TimeoutException or InvalidOperationException or ArgumentException) { }
+
+        try
+        {
+            await Mapa.EvaluateJavaScriptAsync($"window.ecoruta?.restaurar('{operacion}')")
+                .WaitAsync(TimeSpan.FromSeconds(2), _vida.Token);
+        }
+        catch (Exception ex) when (ex is TimeoutException or InvalidOperationException or ArgumentException) { }
+        return false;
     }
 
     private async Task AbrirEnNavegadorAsync(string url)
@@ -447,6 +417,7 @@ public partial class SelectorUbicacionPage : ContentPage
             return true;
 
         _cerrando = true;
+        DetenerBusqueda();
         _vida.Cancel();
         return base.OnBackButtonPressed();
     }
@@ -463,6 +434,7 @@ public partial class SelectorUbicacionPage : ContentPage
             _cerrando = false;
             throw;
         }
+        DetenerBusqueda();
         _vida.Cancel();
         if (seleccion is not null)
             _alConfirmar(seleccion);

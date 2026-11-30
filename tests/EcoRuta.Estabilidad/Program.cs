@@ -5,6 +5,7 @@ using System.Net;
 using System.Text.Json;
 
 await VerificarZonasAsync();
+await VerificarAutocompletadoAsync();
 var auth = Autenticacion.Instancia;
 string claveGestor = Guid.NewGuid().ToString("N");
 string claveCiudadana = Guid.NewGuid().ToString("N");
@@ -883,6 +884,11 @@ static async Task VerificarZonasAsync()
     Zona("""[{"country_code":"do","result_type":"county","name":"Pedro Brand"}]""", null);
     Zona("""[{"country_code":"do","result_type":"city","city":"Pedro Brand"}]""", null);
     Zona("[]", null);
+    Verificar(SeleccionUbicacion.HayDiscrepancia("Pantoja", "Los Alcarrizos") &&
+        SeleccionUbicacion.HayDiscrepancia("Otra zona", "Herrera") &&
+        !SeleccionUbicacion.HayDiscrepancia("Pantoja", "pantoja") &&
+        !SeleccionUbicacion.HayDiscrepancia("Pantoja", null),
+        "Solo una sugerencia explícita y diferente debe exigir revisar la zona.");
 
     var punto = PuntoRecogida.Crear(18.5, -70)!;
     var vm = new SolicitudFormViewModel { DireccionReferencia = "Portón lateral" };
@@ -908,7 +914,8 @@ static async Task VerificarZonasAsync()
     Verificar((await proveedor.SugerirZonaAsync(punto, null, default)).Estado == EstadoBusqueda.SinClave,
         "Sin clave no debe consultar.");
     Verificar((await proveedor.SugerirZonaAsync(punto, "fixture", default)).Estado == EstadoBusqueda.Limite &&
-        (await proveedor.BuscarAsync("parque", "fixture", default)).Estado == EstadoBusqueda.Limite && llamadas == 1,
+        (await proveedor.BuscarAsync("parque", "fixture", default)).Estado == EstadoBusqueda.Limite &&
+        (await proveedor.AutocompletarAsync("parque", "fixture", default)).Estado == EstadoBusqueda.Limite && llamadas == 1,
         "Debe compartir la pausa por cuota entre búsquedas.");
 
     using var sinRed = new HttpClient(new MapaHttp((_, _) => throw new HttpRequestException()));
@@ -927,6 +934,80 @@ static async Task VerificarZonasAsync()
     try { await pendiente; throw new InvalidOperationException("La consulta debía cancelarse."); }
     catch (OperationCanceledException) { }
     Console.WriteLine("APROBADO: zonas explícitas y ambiguas, borrador manual, red, cuota compartida y cancelación.");
+}
+
+static async Task VerificarAutocompletadoAsync()
+{
+    Verificar(!SugerenciasDireccion.EsConsultaValida("A · 1") && SugerenciasDireccion.EsConsultaValida("Ña 1") &&
+        !SugerenciasDireccion.EsConsultaValida("+1 809-555-0100") && !SugerenciasDireccion.EsConsultaValida("8295550100"),
+        "El mínimo cuenta letras y números útiles, y los teléfonos se excluyen de la búsqueda.");
+    var liberar = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    var gestor = new SugerenciasDireccion((demora, token) =>
+    {
+        Verificar(demora == TimeSpan.FromMilliseconds(700), "Debounce de 700 ms.");
+        return liberar.Task.WaitAsync(token);
+    });
+    var consultadas = new List<string>();
+    Task<BusquedaMapa> Buscar(string texto, CancellationToken _)
+    {
+        consultadas.Add(texto);
+        return Task.FromResult(new BusquedaMapa(EstadoBusqueda.SinResultados));
+    }
+    var primera = gestor.ConsultarAsync("Par", false, default, Buscar, () => { }, _ => { });
+    var segunda = gestor.ConsultarAsync("Parque", false, default, Buscar, () => { }, _ => { });
+    Verificar(consultadas.Count == 0, "Escribir no debe disparar HTTP antes de la pausa.");
+    liberar.SetResult();
+    await Task.WhenAll(primera, segunda);
+    Verificar(consultadas.SequenceEqual(new[] { "Parque" }), "Solo debe consultarse el texto más reciente.");
+
+    var vieja = new TaskCompletionSource<BusquedaMapa>(TaskCreationOptions.RunContinuationsAsynchronously);
+    var nueva = new TaskCompletionSource<BusquedaMapa>(TaskCreationOptions.RunContinuationsAsynchronously);
+    var publicadas = new List<EstadoBusqueda>();
+    void Publicar(BusquedaMapa resultado) => publicadas.Add(resultado.Estado);
+    var desactualizada = gestor.ConsultarAsync("calle anterior", true, default, (_, _) => vieja.Task, () => { }, Publicar);
+    var actual = gestor.ConsultarAsync("calle actual", true, default, (_, _) => nueva.Task, () => { }, Publicar);
+    nueva.SetResult(new(EstadoBusqueda.SinResultados));
+    await actual;
+    vieja.SetResult(new(EstadoBusqueda.Resultados));
+    await desactualizada;
+    Verificar(publicadas.SequenceEqual(new[] { EstadoBusqueda.SinResultados }), "Descarta respuestas fuera de orden aunque el proveedor no cancele.");
+    var trasSeleccion = new TaskCompletionSource<BusquedaMapa>(TaskCreationOptions.RunContinuationsAsynchronously);
+    var pendiente = gestor.ConsultarAsync("otro parque", true, default, (_, _) => trasSeleccion.Task, () => { }, Publicar);
+    gestor.Cancelar();
+    trasSeleccion.SetResult(new(EstadoBusqueda.Resultados));
+    await pendiente;
+    Verificar(publicadas.Count == 1, "Elegir un resultado o cerrar el selector invalida respuestas pendientes.");
+
+    using var respuesta = new HttpClient(new MapaHttp((peticion, _) =>
+    {
+        var uri = peticion.RequestUri!;
+        Verificar(uri.AbsolutePath.EndsWith("/autocomplete", StringComparison.Ordinal) &&
+            uri.Query.Contains("filter=countrycode:do") && uri.Query.Contains("limit=6") &&
+            uri.Query.Contains("bias=proximity:"), "La consulta debe filtrar Dominicana y priorizar la zona operativa.");
+        var resultados = new[] { new { country_code = "do", lat = 91d, lon = -70d, address_line1 = "Inválida", address_line2 = "Prueba" },
+            new { country_code = "fr", lat = 18.5, lon = -70d, address_line1 = "Otro país", address_line2 = "Prueba" } }
+            .Concat(Enumerable.Range(1, 8).Select(i => new { country_code = "do", lat = 18.5 + i * .001,
+                lon = -70d, address_line1 = $"Parque público {i}", address_line2 = "República Dominicana" }));
+        return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(JsonSerializer.Serialize(new { results = resultados }))
+        });
+    }));
+    var proveedor = new BusquedaDirecciones(respuesta, TimeProvider.System);
+    var lista = await proveedor.AutocompletarAsync("Parque", "fixture", default);
+    Verificar(lista.Estado == EstadoBusqueda.Resultados && lista.Direcciones.Count == 6 &&
+        lista.Direcciones[0].Nombre == "Parque público 1" && lista.Direcciones[0].Direccion == "República Dominicana",
+        "Omite candidatos inválidos o fuera del país y conserva los dos renglones de hasta seis sugerencias.");
+    var elegida = lista.Direcciones[0].Punto;
+    Verificar(PuntoRecogida.LeerSeleccion("otra|18.5|-70", "vigente") is null &&
+        PuntoRecogida.LeerSeleccion("vigente|91|-70", "vigente") is null &&
+        PuntoRecogida.LeerSeleccion($"vigente|{FormattableString.Invariant($"{elegida.Latitud:R}|{elegida.Longitud:R}")}", "vigente") == elegida,
+        "El puente solo devuelve coordenadas válidas de la sesión actual.");
+
+    var url = DestinoNavegacion.GoogleMaps(PuntoRecogida.Crear(18.50123, -70.00987)!);
+    Verificar(url.Scheme == "https" && url.Host == "www.google.com" && url.AbsolutePath == "/maps/dir/" &&
+        url.Query == "?api=1&travelmode=driving&destination=18.50123%2C-70.00987",
+        "El enlace debe contener solo las coordenadas exactas y las opciones de navegación.");
 }
 
 sealed class MapaHttp(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> responder) : HttpMessageHandler

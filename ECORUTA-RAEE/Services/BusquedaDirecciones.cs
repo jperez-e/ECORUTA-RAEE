@@ -6,7 +6,10 @@ namespace ECORUTA_RAEE.Services;
 
 internal enum EstadoBusqueda { Resultados, SinResultados, SinClave, Limite, ClaveRechazada, NoDisponible }
 
-internal sealed record DireccionEncontrada(string Texto, PuntoRecogida Punto, string Fuente);
+internal sealed record DireccionEncontrada(string Nombre, string Direccion, PuntoRecogida Punto, string Fuente)
+{
+    public string Etiqueta => string.IsNullOrEmpty(Direccion) ? Nombre : $"{Nombre}. {Direccion}";
+}
 
 internal sealed record BusquedaMapa(EstadoBusqueda Estado, IReadOnlyList<DireccionEncontrada> Direcciones)
 {
@@ -28,7 +31,13 @@ internal sealed class BusquedaDirecciones(HttpClient http, TimeProvider reloj)
     }, TimeProvider.System);
 
     internal Task<BusquedaMapa> BuscarAsync(string texto, string? clave, CancellationToken cancelar) =>
-        ConsultarAsync($"search?format=json&lang=es&limit={MaxResultados}&filter=countrycode:do" +
+        BuscarDireccionAsync("search", texto, clave, cancelar);
+
+    internal Task<BusquedaMapa> AutocompletarAsync(string texto, string? clave, CancellationToken cancelar) =>
+        BuscarDireccionAsync("autocomplete", texto, clave, cancelar);
+
+    private Task<BusquedaMapa> BuscarDireccionAsync(string operacion, string texto, string? clave, CancellationToken cancelar) =>
+        ConsultarAsync($"{operacion}?format=json&lang=es&limit={MaxResultados}&filter=countrycode:do" +
             $"&bias=proximity:-70.005,18.51&text={Uri.EscapeDataString(texto)}",
             clave, LeerDirecciones, estado => new BusquedaMapa(estado), cancelar);
 
@@ -106,14 +115,20 @@ internal sealed class BusquedaDirecciones(HttpClient http, TimeProvider reloj)
                 !string.Equals(LeerTexto(resultado, "country_code"), "do", StringComparison.OrdinalIgnoreCase) ||
                 !LeerNumero(resultado, "lat", out double latitud) ||
                 !LeerNumero(resultado, "lon", out double longitud) ||
-                PuntoRecogida.Crear(latitud, longitud) is not { } punto ||
-                LeerTexto(resultado, "formatted") is not { Length: > 0 } etiqueta)
+                PuntoRecogida.Crear(latitud, longitud) is not { } punto)
                 continue;
 
+            string? completa = LeerTexto(resultado, "formatted");
+            string? nombre = LeerTexto(resultado, "address_line1") ?? LeerTexto(resultado, "name") ?? completa;
+            if (string.IsNullOrWhiteSpace(nombre))
+                continue;
+            string? direccion = LeerTexto(resultado, "address_line2") ?? completa;
+            if (string.IsNullOrWhiteSpace(direccion) || direccion.Equals(nombre, StringComparison.OrdinalIgnoreCase))
+                direccion = LeerTexto(resultado, "country") ?? "República Dominicana";
             string fuente = resultado.TryGetProperty("datasource", out var origen) &&
                 origen.ValueKind == JsonValueKind.Object ? LeerTexto(origen, "attribution") ?? "" : "";
-            if (!direcciones.Any(d => d.Punto == punto && d.Texto == etiqueta))
-                direcciones.Add(new(etiqueta, punto, fuente));
+            if (!direcciones.Any(d => d.Punto == punto && d.Nombre == nombre && d.Direccion == direccion))
+                direcciones.Add(new(nombre, direccion, punto, fuente));
             if (direcciones.Count == MaxResultados)
                 break;
         }

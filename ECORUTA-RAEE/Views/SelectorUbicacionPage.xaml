@@ -1,31 +1,38 @@
-<?xml version="1.0" encoding="utf-8" ?>
+﻿<?xml version="1.0" encoding="utf-8" ?>
 <ContentPage Style="{StaticResource CanvasVisual}"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:views="clr-namespace:ECORUTA_RAEE.Views"
+    xmlns:servicios="clr-namespace:ECORUTA_RAEE.Services"
     x:Class="ECORUTA_RAEE.Views.SelectorUbicacionPage"
     Title="Seleccionar ubicación">
-    <Grid Padding="{StaticResource ScreenInsets}" RowDefinitions="Auto,*,Auto" RowSpacing="8">
-        <Border Style="{StaticResource CabeceraVisual}">
-        <VerticalStackLayout Spacing="4">
+    <Grid Padding="{StaticResource ScreenInsets}" RowDefinitions="Auto,*,Auto" RowSpacing="7">
+        <VerticalStackLayout Spacing="6">
             <Border Style="{StaticResource PanelVisual}" Padding="0">
                 <views:EncabezadoSecundario Titulo="Seleccionar ubicación" Volver="Volver_Clicked" />
             </Border>
+            <views:MarcoCampo>
+                <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6">
+                    <Image Source="ui_buscar.png" WidthRequest="20" HeightRequest="20"
+                           VerticalOptions="Center" InputTransparent="True" />
+                    <Entry Grid.Column="1" x:Name="Consulta" Placeholder="Calle, sector o lugar"
+                           Style="{StaticResource CampoVisual}" MaxLength="160"
+                           ReturnType="Search" Completed="Buscar_Clicked" TextChanged="Consulta_TextChanged"
+                           SemanticProperties.Description="Dirección a buscar en República Dominicana" />
+                    <ActivityIndicator Grid.Column="2" x:Name="BuscandoDireccion" WidthRequest="22"
+                                       VerticalOptions="Center" IsVisible="False" IsRunning="False"
+                                       SemanticProperties.Description="Buscando direcciones" />
+                    <Button Grid.Column="3" x:Name="LimpiarBusqueda" Text="×" Clicked="LimpiarBusqueda_Clicked"
+                            Style="{StaticResource IconAction}" IsVisible="False"
+                            SemanticProperties.Description="Limpiar búsqueda" />
+                </Grid>
+            </views:MarcoCampo>
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                <views:MarcoCampo>
-                    <Entry x:Name="Consulta" Placeholder="Calle, sector o lugar"
-                       Style="{StaticResource CampoVisual}" MaxLength="160"
-                       ReturnType="Search" Completed="Buscar_Clicked" TextChanged="Consulta_TextChanged"
-                       SemanticProperties.Description="Dirección a buscar en República Dominicana" />
-                </views:MarcoCampo>
-                <Button Grid.Column="1" Text="Buscar" Clicked="Buscar_Clicked"
-                        Style="{StaticResource AccionVisual}" />
-            </Grid>
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                <Label x:Name="EstadoBusquedaLabel" Text="Solo se envía lo que escribas aquí al pulsar Buscar."
-                       Style="{StaticResource OnGreen}" FontSize="12" />
+                <Label x:Name="EstadoBusquedaLabel"
+                       Text="Escribe solo una dirección o lugar. La búsqueda y la sugerencia de zona usan un servicio externo."
+                       Style="{StaticResource TextoVisual}" FontSize="12" />
                 <Label Grid.Column="1" Text="Geoapify" TextDecorations="Underline"
-                       VerticalOptions="Center" Style="{StaticResource OnGreen}"
+                       VerticalOptions="Center" Style="{StaticResource TextoVisual}" FontSize="12"
                        SemanticProperties.Description="Geocodificación proporcionada por Geoapify">
                     <Label.GestureRecognizers>
                         <TapGestureRecognizer Tapped="Geoapify_Tapped" />
@@ -33,62 +40,87 @@
                 </Label>
             </Grid>
         </VerticalStackLayout>
-        </Border>
-        <WebView x:Name="Mapa" Grid.Row="1" UserAgent="EcoRuta-RAEE/1.0 (INF-4316; MAUI Android)"
-                 Navigating="Mapa_Navigating" />
-        <Border Grid.Row="1" x:Name="PanelResultados" ZIndex="1" IsVisible="False"
-                VerticalOptions="Start" Padding="8" Style="{StaticResource TarjetaVisual}">
-            <VerticalStackLayout Spacing="4">
-                <Button Text="Ocultar resultados" Clicked="OcultarResultados_Clicked"
-                        HorizontalOptions="End" Style="{StaticResource AccionVisual}" />
-                <ScrollView HeightRequest="150">
-                    <VerticalStackLayout x:Name="ListaResultados" Spacing="5">
+
+        <Grid Grid.Row="1">
+            <WebView x:Name="Mapa" UserAgent="EcoRuta-RAEE/1.0 (INF-4316; MAUI Android)"
+                     Navigating="Mapa_Navigating" />
+            <Border x:Name="SinMapa" IsVisible="False" InputTransparent="True" Style="{StaticResource PanelVisual}">
+                <Label Text="Mapa no disponible" Style="{StaticResource TituloVisual}"
+                       HorizontalTextAlignment="Center" VerticalOptions="Center" />
+            </Border>
+            <Button x:Name="Gps" ImageSource="ui_gps.png" Clicked="Gps_Clicked"
+                    HorizontalOptions="End" VerticalOptions="End" Margin="0,0,12,26"
+                    Style="{StaticResource AccionVisual}" Padding="10" MinimumWidthRequest="48"
+                    SemanticProperties.Description="Usar mi ubicación" IsEnabled="False" />
+            <Border x:Name="PanelResultados" ZIndex="1" IsVisible="False" VerticalOptions="Start"
+                    Padding="6" Style="{StaticResource TarjetaVisual}">
+                <ScrollView MaximumHeightRequest="205">
+                    <VerticalStackLayout x:Name="ListaResultados" Spacing="4">
                         <BindableLayout.ItemTemplate>
-                            <DataTemplate>
-                                <VerticalStackLayout Spacing="2">
-                                    <Button Text="{Binding Texto}" LineBreakMode="WordWrap"
-                                            CommandParameter="{Binding .}" Clicked="Resultado_Clicked"
-                                            Style="{StaticResource AccionVisual}" />
-                                    <Label Text="{Binding Fuente}" FontSize="11" Style="{StaticResource TextoVisual}" />
-                                </VerticalStackLayout>
+                            <DataTemplate x:DataType="servicios:DireccionEncontrada">
+                                <Grid MinimumHeightRequest="{StaticResource TouchMin}">
+                                    <Grid Padding="8,7" ColumnDefinitions="20,*,Auto" ColumnSpacing="9"
+                                          InputTransparent="True" AutomationProperties.IsInAccessibleTree="False">
+                                        <Image Source="ui_punto.png" WidthRequest="20" HeightRequest="20"
+                                               VerticalOptions="Center" />
+                                        <VerticalStackLayout Grid.Column="1" Spacing="2">
+                                            <Label Text="{Binding Nombre}" Style="{StaticResource FieldLabel}"
+                                                   LineBreakMode="WordWrap" />
+                                            <Label Text="{Binding Direccion}" Style="{StaticResource TextoVisual}"
+                                                   LineBreakMode="WordWrap" FontSize="12" />
+                                            <Label Text="{Binding Fuente}" Style="{StaticResource TextoVisual}"
+                                                   LineBreakMode="WordWrap" FontSize="11" />
+                                        </VerticalStackLayout>
+                                        <Label Grid.Column="2" Text="›" VerticalOptions="Center"
+                                               Style="{StaticResource TextoVisual}" />
+                                    </Grid>
+                                    <Button CommandParameter="{Binding .}" Clicked="Resultado_Clicked"
+                                            BackgroundColor="Transparent" BorderWidth="0"
+                                            SemanticProperties.Description="{Binding Etiqueta}" />
+                                </Grid>
                             </DataTemplate>
                         </BindableLayout.ItemTemplate>
                     </VerticalStackLayout>
                 </ScrollView>
-            </VerticalStackLayout>
-        </Border>
-        <Border Grid.Row="1" x:Name="SinMapa" IsVisible="False" InputTransparent="True"
-                Style="{StaticResource PanelVisual}">
-            <Label Text="Mapa no disponible sin conexión" Style="{StaticResource TituloVisual}"
-                   HorizontalTextAlignment="Center" VerticalOptions="Center" />
-        </Border>
-        <ScrollView Grid.Row="2" MaximumHeightRequest="290">
+            </Border>
+        </Grid>
+
+        <ScrollView Grid.Row="2" MaximumHeightRequest="260">
+            <ScrollView.Triggers>
+                <DataTrigger TargetType="ScrollView" Binding="{Binding Source={x:Reference Consulta}, Path=IsFocused}" Value="True">
+                    <Setter Property="IsVisible" Value="False" />
+                </DataTrigger>
+            </ScrollView.Triggers>
             <Border Style="{StaticResource TarjetaVisual}">
                 <VerticalStackLayout Spacing="6">
-                    <Label x:Name="Estado" Text="Abriendo el mapa…" Style="{StaticResource TextoVisual}" />
-                    <Button x:Name="Gps" Text="Usar mi ubicación" Clicked="Gps_Clicked"
-                            Style="{StaticResource AccionVisual}" IsEnabled="False" />
-                    <Label Text="Para sugerir una zona, Geoapify consulta las coordenadas del punto."
-                           Style="{StaticResource TextoVisual}" FontSize="12" />
-                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                        <Button x:Name="ConsultarZona" Text="Usar punto" Clicked="ConsultarZona_Clicked"
-                                Style="{StaticResource PrincipalVisual}" IsEnabled="False" LineBreakMode="WordWrap" />
-                        <Button Grid.Column="1" x:Name="ModoManual" Text="Elegir zona manualmente" Clicked="ModoManual_Clicked"
-                                Style="{StaticResource AccionVisual}" LineBreakMode="WordWrap" />
+                    <Grid ColumnDefinitions="20,*,Auto" ColumnSpacing="8">
+                        <Image Source="ui_punto.png" WidthRequest="20" HeightRequest="20"
+                               VerticalOptions="Center" InputTransparent="True" />
+                        <VerticalStackLayout Grid.Column="1" Spacing="3">
+                            <Label Text="Punto de recogida" Style="{StaticResource FieldLabel}" />
+                            <Label x:Name="Estado" Text="Abriendo el mapa…" Style="{StaticResource TextoVisual}" />
+                        </VerticalStackLayout>
+                        <ActivityIndicator Grid.Column="2" x:Name="GpsActividad" WidthRequest="22"
+                                           IsVisible="False" IsRunning="False" VerticalOptions="Center"
+                                           SemanticProperties.Description="Obteniendo tu ubicación" />
                     </Grid>
+                    <Button x:Name="ConsultarZona" Text="Usar este punto" Clicked="ConsultarZona_Clicked"
+                            Style="{StaticResource PrincipalVisual}" IsEnabled="False" LineBreakMode="WordWrap" />
+                    <Button x:Name="ModoManual" Text="Elegir zona manualmente" Clicked="ModoManual_Clicked"
+                            Style="{StaticResource QuietAction}" IsEnabled="False" LineBreakMode="WordWrap" />
                     <ActivityIndicator x:Name="BuscandoZona" IsVisible="False" IsRunning="False"
-                                       Color="{StaticResource PrimaryGreen}" SemanticProperties.Description="Buscando zona sugerida" />
+                                       SemanticProperties.Description="Buscando zona sugerida" />
                     <VerticalStackLayout x:Name="PanelZona" IsVisible="False" Spacing="5">
                         <Label x:Name="TituloZona" Style="{StaticResource TituloVisual}" FontSize="17" />
                         <Label x:Name="DetalleZona" Style="{StaticResource TextoVisual}" />
                         <views:MarcoCampo>
                             <Picker x:Name="Zona" Title="Selecciona o corrige tu zona" SelectedIndexChanged="Zona_Cambiada"
-                                SemanticProperties.Description="Zona de recogida" />
+                                    SemanticProperties.Description="Zona de recogida" />
                         </views:MarcoCampo>
                         <views:MarcoCampo IsVisible="{Binding Source={x:Reference Sector}, Path=IsVisible}">
                             <Entry x:Name="Sector" IsVisible="False" MaxLength="100" TextChanged="Sector_Cambiado"
-                               Placeholder="Sector o comunidad" Style="{StaticResource CampoVisual}"
-                               SemanticProperties.Description="Sector o comunidad de Otra zona" />
+                                   Placeholder="Sector o comunidad" Style="{StaticResource CampoVisual}"
+                                   SemanticProperties.Description="Sector o comunidad de Otra zona" />
                         </views:MarcoCampo>
                         <Button x:Name="Confirmar" Text="Confirmar ubicación" Clicked="Confirmar_Clicked"
                                 Style="{StaticResource PrincipalVisual}" IsEnabled="False" />

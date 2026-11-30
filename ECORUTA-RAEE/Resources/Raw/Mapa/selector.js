@@ -10,6 +10,7 @@
     attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
   });
   let marcador = null;
+  let cambioRemoto = null;
   let mapaSinTeselas = true;
   let cargandoTeselas = config.internet;
 
@@ -18,7 +19,7 @@
     else marcador?.dragging?.enable();
     estado.textContent = cargandoTeselas && mapaSinTeselas ? "Cargando mapa…"
       : mapaSinTeselas
-      ? "Mapa base no disponible. Puedes volver y usar la dirección o las coordenadas avanzadas."
+      ? "Mapa base no disponible. Puedes usar el GPS o continuar con la referencia."
       : marcador ? "Arrastra el marcador para ajustar la ubicación." : "Toca el mapa para elegir un punto.";
   }
 
@@ -34,6 +35,7 @@
       const icono = L.divIcon({className:"punto-recogida", iconSize:[26,26], iconAnchor:[13,13]});
       marcador = L.marker(punto, {icon:icono, draggable:true, title:"Punto de recogida"}).addTo(mapa);
       marcador.on("dragend", () => {
+        cambioRemoto = null;
         const posicion = marcador.getLatLng().wrap();
         marcador.setLatLng(posicion);
         actualizarEstado();
@@ -44,24 +46,57 @@
     return true;
   }
 
-  capa.on("loading", () => { cargandoTeselas = true; mapaSinTeselas = true; actualizarEstado(); });
-  capa.on("load", () => { cargandoTeselas = false; actualizarEstado(); });
+  function detectarTeselas() {
+    const vista = mapa.getContainer().getBoundingClientRect();
+    const visibles = Array.from(capa.getContainer()?.querySelectorAll(".leaflet-tile-loaded") || []);
+    mapaSinTeselas = !visibles.some(tesela => {
+      const area = tesela.getBoundingClientRect();
+      return area.left < vista.right && area.right > vista.left &&
+        area.top < vista.bottom && area.bottom > vista.top;
+    });
+    actualizarEstado();
+  }
+  capa.on("loading", () => { cargandoTeselas = true; detectarTeselas(); });
+  capa.on("load", () => { cargandoTeselas = false; detectarTeselas(); });
   capa.on("tileload", () => { mapaSinTeselas = false; actualizarEstado(); });
+  mapa.on("moveend", detectarTeselas);
   if (config.internet) capa.addTo(mapa);
   else L.control.attribution({position:"bottomright",prefix:false})
     .addAttribution('© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors').addTo(mapa);
 
   mapa.on("click", evento => {
     if (mapaSinTeselas) return;
+    cambioRemoto = null;
     const punto = evento.latlng.wrap();
     colocar(punto.lat, punto.lng, false);
   });
 
   if (config.inicial) colocar(...config.inicial, false);
   actualizarEstado();
+  const leer = () => marcador ? config.sesion + "|" + marcador.getLatLng().lat + "|" + marcador.getLatLng().lng : "";
+  function restaurar(id) {
+    if (cambioRemoto?.id !== id) return;
+    const anterior = cambioRemoto.anterior;
+    cambioRemoto = null;
+    if (anterior) colocar(anterior.lat, anterior.lng, true);
+    else {
+      marcador?.remove();
+      marcador = null;
+      actualizarEstado();
+    }
+  }
   window.ecoruta = Object.freeze({
     sesion: config.sesion,
-    colocar,
-    leer: () => marcador ? config.sesion + "|" + marcador.getLatLng().lat + "|" + marcador.getLatLng().lng : ""
+    colocar: (id, latitud, longitud, vence) => {
+      if (Date.now() >= vence) return "";
+      cambioRemoto = { id, anterior: marcador?.getLatLng() };
+      try {
+        if (colocar(latitud, longitud, true)) return leer();
+      } catch {}
+      restaurar(id);
+      return "";
+    },
+    restaurar,
+    leer
   });
 })();
