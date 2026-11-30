@@ -34,18 +34,23 @@ public partial class AppShell : Shell
         switch (identidad.Rol)
         {
             case RolUsuario.Ciudadano:
-                principal.Items.Add(CrearPestana("Solicitudes", "mis-solicitudes", "panel", () => new SolicitudesCiudadanasPage()));
+                principal.Items.Add(CrearPestana("Solicitudes", "mis-solicitudes", "panel", () => new SolicitudesCiudadanasPage(),
+                    iconoBarra: "nav_solicitudes.png"));
                 break;
             case RolUsuario.Gestor:
-                principal.Items.Add(CrearPestana("Solicitudes", "solicitudes", "panel", () => new SolicitudesPage()));
-                principal.Items.Add(CrearPestana("Jornadas", "jornadas", "calendario", () => new JornadasPage()));
+                principal.Items.Add(CrearPestana("Solicitudes", "solicitudes", "panel", () => new SolicitudesPage(),
+                    iconoBarra: "nav_solicitudes.png"));
+                principal.Items.Add(CrearPestana("Jornadas", "jornadas", "calendario", () => new JornadasPage(),
+                    iconoBarra: "nav_jornadas.png"));
                 principal.Items.Add(CrearPestana("Estadísticas", "estadisticas", "estadisticas", () => new EstadisticasPage()));
                 break;
             case RolUsuario.Recolector:
-                principal.Items.Add(CrearPestana("Jornadas", "jornadas-campo", "camion", () => new JornadasCampoPage()));
+                principal.Items.Add(CrearPestana("Jornadas", "jornadas-campo", "camion", () => new JornadasCampoPage(),
+                    iconoBarra: "nav_jornadas.png"));
                 break;
         }
-        principal.Items.Add(CrearPestana("Perfil", "cuenta", "persona", () => new PerfilUsuarioPage(CerrarSesionAsync)));
+        principal.Items.Add(CrearPestana("Perfil", "cuenta", "persona", () => new PerfilUsuarioPage(CerrarSesionAsync),
+            iconoBarra: "nav_perfil.png"));
         Items.Add(principal);
         CurrentItem = principal;
 
@@ -56,12 +61,14 @@ public partial class AppShell : Shell
         }
     }
 
-    private static Tab CrearPestana(string titulo, string ruta, string icono, Func<Page> fabrica)
+    private static Tab CrearPestana(string titulo, string ruta, string icono, Func<Page> fabrica, string? iconoBarra = null)
     {
-        var tab = new Tab { Title = titulo, Route = ruta, Icon = $"ui_{icono}.png" };
+        ImageSource iconoFlyout = $"ui_{icono}.png";
+        ImageSource iconoPestana = iconoBarra is null ? iconoFlyout : ImageSource.FromFile(iconoBarra);
+        var tab = new Tab { Title = titulo, Route = ruta, Icon = iconoPestana, FlyoutIcon = iconoFlyout };
         tab.Items.Add(new ShellContent
         {
-            Title = titulo, Route = ruta + "-contenido", Icon = tab.Icon,
+            Title = titulo, Route = ruta + "-contenido", Icon = iconoPestana, FlyoutIcon = iconoFlyout,
             ContentTemplate = new DataTemplate(fabrica)
         });
         return tab;

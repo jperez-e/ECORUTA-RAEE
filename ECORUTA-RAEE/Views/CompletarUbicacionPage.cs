@@ -9,6 +9,7 @@ internal sealed class CompletarUbicacionPage : ContentPage
 {
     private SeleccionUbicacion? _ubicacion;
     private bool _guardando;
+    private bool _cerrando;
 
     private readonly int _id;
     private bool _cargando;
@@ -47,11 +48,7 @@ internal sealed class CompletarUbicacionPage : ContentPage
         Style = Estilo("CanvasVisual");
         var estado = Texto(_ubicacion is null ? "Ubicación por completar" : $"Ubicación seleccionada · {_ubicacion.Zona}. Guarda para aplicar el cambio.");
         var contenido = new VerticalStackLayout { Padding = MargenPantalla, Spacing = EspacioGrupo };
-        contenido.Add(new EncabezadoSecundario(Title, async () =>
-        {
-            if (!_guardando)
-                await Navigation.PopModalAsync();
-        }));
+        contenido.Add(new EncabezadoSecundario(Title, ConfirmarSalidaAsync));
         contenido.Add(Tarjeta(Texto(solicitud.CodigoSolicitud, "TituloVisual"),
             Texto(solicitud.Zona), Texto(solicitud.DireccionReferencia)));
         contenido.Add(estado);
@@ -71,6 +68,8 @@ internal sealed class CompletarUbicacionPage : ContentPage
 
         async Task GuardarAsync()
         {
+            if (_cerrando)
+                return;
             if (_ubicacion is not { Punto: not null } ubicacion)
             {
                 estado.Text = "Selecciona un punto y confirma la zona.";
@@ -96,5 +95,25 @@ internal sealed class CompletarUbicacionPage : ContentPage
         }
     }
 
-    protected override bool OnBackButtonPressed() => _guardando || base.OnBackButtonPressed();
+    private async Task ConfirmarSalidaAsync()
+    {
+        if (_cerrando || _guardando)
+            return;
+        _cerrando = true;
+        try
+        {
+            if (_ubicacion is not null && !await DisplayAlertAsync("Cambios sin guardar",
+                "La ubicación seleccionada todavía no se ha guardado.", "Descartar", "Seguir editando"))
+                return;
+            if (Navigation.ModalStack.LastOrDefault() == this)
+                await Navigation.PopModalAsync();
+        }
+        finally { _cerrando = false; }
+    }
+
+    protected override bool OnBackButtonPressed()
+    {
+        _ = ConfirmarSalidaAsync();
+        return true;
+    }
 }

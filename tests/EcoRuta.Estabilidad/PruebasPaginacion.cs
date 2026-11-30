@@ -15,15 +15,20 @@ internal static class PruebasPaginacion
             foreach (int cantidad in new[] { 0, 1, 19, 20, 21, 100, 1_000, 5_000 })
             {
                 string ruta = Path.Combine(carpeta, $"solicitudes-{cantidad}.db3");
-                var db = await new EcoRutaDatabase(ruta).GetConnectionAsync();
                 try
                 {
-                    await db.RunInTransactionAsync(c => Sembrar(c, cantidad));
-                    await db.RunInTransactionAsync(c => VerificarPaginas(c, cantidad, medir));
+                    var db = await new EcoRutaDatabase(ruta).GetConnectionAsync();
+                    try
+                    {
+                        await db.RunInTransactionAsync(c => Sembrar(c, cantidad));
+                        await db.RunInTransactionAsync(c => VerificarPaginas(c, cantidad, medir));
+                    }
+                    finally { await db.CloseAsync(); }
+                    if (cantidad == 21)
+                        await VerificarReaperturaAsync(ruta);
                 }
                 finally
                 {
-                    await db.CloseAsync();
                     if (!conservar)
                         foreach (var sufijo in new[] { "", "-wal", "-shm", "-journal" })
                             File.Delete(ruta + sufijo);
@@ -35,6 +40,29 @@ internal static class PruebasPaginacion
             if (!conservar)
                 Directory.Delete(carpeta);
         }
+    }
+
+    private static async Task VerificarReaperturaAsync(string ruta)
+    {
+        var reabierta = await new EcoRutaDatabase(ruta).GetConnectionAsync();
+        try
+        {
+            await reabierta.RunInTransactionAsync(c =>
+            {
+                Verificar(c.ExecuteScalar<int>("PRAGMA user_version") == 6 &&
+                    c.ExecuteScalar<int>("PRAGMA foreign_keys") == 1 &&
+                    c.ExecuteScalar<int>("SELECT COUNT(*) FROM pragma_foreign_key_check") == 0 &&
+                    c.ExecuteScalar<string>("PRAGMA integrity_check") == "ok",
+                    "La reapertura conserva SQLite v6 y vuelve a habilitar las claves foráneas.");
+                var gestion = SolicitudService.LeerPaginaGestion(c, 2, "pantoja", FiltroGestion.Disponibles);
+                var ciudadana = SolicitudService.LeerPaginaCiudadana(c, 1, 2, "pantoja");
+                Verificar(gestion is { Numero: 1, Total: 20 } && ciudadana is { Numero: 1, Total: 20 } &&
+                    ciudadana.Registros.All(fila => fila is { Registros: 2, Unidades: 3 }) &&
+                    c.ExecuteScalar<int>("SELECT COUNT(*) FROM Residuos WHERE SolicitudId = 1") == 0,
+                    "Los filtros SQLite se registran al reabrir y la baja con cascada sigue persistida.");
+            });
+        }
+        finally { await reabierta.CloseAsync(); }
     }
 
     private static void Sembrar(SQLiteConnection c, int cantidad)

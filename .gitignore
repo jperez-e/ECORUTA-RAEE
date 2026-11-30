@@ -109,6 +109,10 @@ publish/
 *.db-journal
 *.db-shm
 *.db-wal
+*.db3
+*.db3-journal
+*.db3-shm
+*.db3-wal
 
 # Clave Geoapify local para la compilación de prueba
 /ECORUTA-RAEE/Resources/Raw/Mapa/geoapify-key.txt

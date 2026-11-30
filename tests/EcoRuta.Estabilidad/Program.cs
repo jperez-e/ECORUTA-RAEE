@@ -77,7 +77,8 @@ Console.WriteLine("APROBADO: el resumen distingue una unidad de varias unidades.
 foreach (var perfil in new[] { RolUsuario.Ciudadano, RolUsuario.Recolector })
 {
     foreach (string ruta in new[] { "//solicitudes", "//residuos", "//jornadas", "//estadisticas",
-        "JornadaDetallePage", "ResiduoFormPage", "ResiduosSolicitudPage", "//perfil/%6Aornadas" })
+        "JornadaDetallePage", "ResiduoFormPage", "ResiduosSolicitudPage", "//perfil/%6Aornadas",
+        "solicitudes-contenido", "residuos-modulo", "%72ecolectores-modulo-contenido", "jornadas-contenido" })
     {
         if (RutasCuenta.Permite(perfil, ruta) || !RutasCuenta.Permite(RolUsuario.Gestor, ruta))
             throw new InvalidOperationException("La ruta administrativa debe quedar limitada al gestor.");

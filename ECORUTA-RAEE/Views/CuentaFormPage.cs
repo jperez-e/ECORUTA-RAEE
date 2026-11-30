@@ -72,6 +72,7 @@ internal sealed class CuentaFormPage : ContentPage
         CamposCuenta.PrepararError(aviso);
         aviso.SetBinding(Label.TextProperty, nameof(_vm.Aviso));
         var carga = new ActivityIndicator();
+        SemanticProperties.SetDescription(carga, "Guardando cuenta");
         carga.SetBinding(ActivityIndicator.IsRunningProperty, nameof(_vm.Ocupado));
         carga.SetBinding(IsVisibleProperty, nameof(_vm.Ocupado));
         _vm.PropertyChanged += (_, e) =>

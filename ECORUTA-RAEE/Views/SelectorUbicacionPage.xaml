@@ -43,7 +43,7 @@
 
         <Grid Grid.Row="1">
             <WebView x:Name="Mapa" UserAgent="EcoRuta-RAEE/1.0 (INF-4316; MAUI Android)"
-                     Navigating="Mapa_Navigating" />
+                     Navigating="Mapa_Navigating" SemanticProperties.Hint="Busca una dirección o usa tu ubicación para situar el marcador." />
             <Border x:Name="SinMapa" IsVisible="False" InputTransparent="True" Style="{StaticResource PanelVisual}">
                 <Label Text="Mapa no disponible" Style="{StaticResource TituloVisual}"
                        HorizontalTextAlignment="Center" VerticalOptions="Center" />

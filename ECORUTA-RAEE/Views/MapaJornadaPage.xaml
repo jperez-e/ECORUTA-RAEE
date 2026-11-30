@@ -12,7 +12,7 @@
             <Label x:Name="Aviso" IsVisible="False" TextColor="{AppThemeBinding Light={StaticResource WarningText}, Dark={StaticResource NightAmber}}" />
             <Label x:Name="EstadoMapa" Text="Cargando jornada…" Style="{StaticResource TextoVisual}" />
         </VerticalStackLayout>
-        <WebView x:Name="Mapa" Grid.Row="1" Navigating="Mapa_Navigating"
+        <WebView x:Name="Mapa" Grid.Row="1" Navigating="Mapa_Navigating" SemanticProperties.Hint="También puedes consultar las paradas en el listado debajo del mapa."
                  UserAgent="EcoRuta-RAEE/1.0 (INF-4316; MAUI Android)" />
         <CollectionView Grid.Row="2" ItemsSource="{Binding Paradas}" SelectionMode="None">
             <CollectionView.EmptyView>

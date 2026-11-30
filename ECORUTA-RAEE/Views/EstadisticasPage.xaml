@@ -15,7 +15,7 @@
             </Button.Triggers>
         </Button>
         <HorizontalStackLayout Grid.Row="1" IsVisible="{Binding Cargando}" Spacing="8">
-            <ActivityIndicator IsRunning="{Binding Cargando}" Color="{StaticResource PrimaryGreen}" />
+            <ActivityIndicator IsRunning="{Binding Cargando}" Color="{StaticResource PrimaryGreen}" AutomationProperties.IsInAccessibleTree="False" />
             <Label Text="Cargando estadísticas…" VerticalOptions="Center" Style="{StaticResource TextoVisual}" />
         </HorizontalStackLayout>
 
@@ -32,7 +32,7 @@
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                             <Label Text="Impacto ambiental" Style="{StaticResource HeroTitle}" SemanticProperties.HeadingLevel="Level1" VerticalOptions="Center" />
                             <Button Grid.Column="1" Text="Actualizar" Style="{StaticResource AccionVisual}"
-                                    HeightRequest="48" Command="{Binding ActualizarCommand}"
+                                    MinimumHeightRequest="{StaticResource TouchMin}" LineBreakMode="WordWrap" Command="{Binding ActualizarCommand}"
                                     SemanticProperties.Description="Actualizar estadísticas" />
                         </Grid>
                         <Label Text="Conoce los residuos registrados y la disponibilidad de recogida." Style="{StaticResource HeroSupporting}" />
@@ -53,7 +53,7 @@
                            Style="{StaticResource TextoVisual}" />
                 </Border>
 
-                <Label Text="Indicadores del dispositivo" Style="{StaticResource TituloVisual}" />
+                <Label Text="Indicadores del dispositivo" Style="{StaticResource TituloVisual}" SemanticProperties.HeadingLevel="Level2" />
                 <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="9" RowSpacing="9">
                     <views:MetricaVisual Etiqueta="Solicitudes registradas" Icono="panel" Tono="verde" Valor="{Binding Panel.Indicadores.Solicitudes}" />
                     <views:MetricaVisual Grid.Column="1" Etiqueta="Unidades físicas" Icono="equipo" Tono="violeta" Valor="{Binding Panel.Indicadores.UnidadesEquipos}" />
@@ -62,12 +62,12 @@
                 </Grid>
 
                 <VerticalStackLayout Spacing="8">
-                    <Label Text="Distribución por categoría" Style="{StaticResource TituloVisual}" />
+                    <Label Text="Distribución por categoría" Style="{StaticResource TituloVisual}" SemanticProperties.HeadingLevel="Level2" />
                     <Label Text="Distribución porcentual por unidades físicas" Style="{StaticResource TextoVisual}" />
                     <views:DonaCategorias Categorias="{Binding Panel.Categorias}" />
                 </VerticalStackLayout>
                 <VerticalStackLayout Spacing="8">
-                    <Label Text="Peso registrado por zona" Style="{StaticResource TituloVisual}" />
+                    <Label Text="Peso registrado por zona" Style="{StaticResource TituloVisual}" SemanticProperties.HeadingLevel="Level2" />
                     <Label Text="Las barras muestran la proporción del peso registrado en zonas identificadas."
                            Style="{StaticResource TextoVisual}" />
                     <Border IsVisible="{Binding Panel.HaySolicitudesSinZona}" Style="{StaticResource TarjetaVisual}" Padding="12">

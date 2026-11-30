@@ -19,12 +19,17 @@ internal static class TarjetasDemo
         return new Border { Style = Estilo("TarjetaVisual"), Content = pila };
     }
 
-    internal static Image Icono(string nombre, double tamano = 40) => new()
+    internal static Image Icono(string nombre, double tamano = 40)
     {
-        Source = "ui_" + nombre + ".png", WidthRequest = tamano, HeightRequest = tamano,
-        HorizontalOptions = LayoutOptions.Start, VerticalOptions = LayoutOptions.Start,
-        InputTransparent = true
-    };
+        var imagen = new Image
+        {
+            Source = "ui_" + nombre + ".png", WidthRequest = tamano, HeightRequest = tamano,
+            HorizontalOptions = LayoutOptions.Start, VerticalOptions = LayoutOptions.Start,
+            InputTransparent = true
+        };
+        AutomationProperties.SetIsInAccessibleTree(imagen, false);
+        return imagen;
+    }
 
     internal static View ConIcono(string icono, View contenido)
     {

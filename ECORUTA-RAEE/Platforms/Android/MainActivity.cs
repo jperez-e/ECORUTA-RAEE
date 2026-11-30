@@ -3,7 +3,7 @@ using Android.App;
 using Android.Content.PM;
 using Android.Content.Res;
 using Android.OS;
-using Android.Views;
+using AndroidX.Core.View;
 
 namespace ECORUTA_RAEE
 {
@@ -36,11 +36,11 @@ namespace ECORUTA_RAEE
 
         private void ConfigurarBarraEstado()
         {
-            if (!OperatingSystem.IsAndroidVersionAtLeast(30) || Window?.InsetsController is not { } controlador)
+            if (Window is not { DecorView: { } fondo } ventana ||
+                WindowCompat.GetInsetsController(ventana, fondo) is not { } controlador)
                 return;
             bool oscuro = (Resources!.Configuration!.UiMode & UiMode.NightMask) == UiMode.NightYes;
-            int iconosOscuros = (int)WindowInsetsControllerAppearance.LightStatusBars;
-            controlador.SetSystemBarsAppearance(oscuro ? 0 : iconosOscuros, iconosOscuros);
+            controlador.AppearanceLightStatusBars = !oscuro;
         }
     }
 }

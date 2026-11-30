@@ -2,6 +2,7 @@
 <ContentPage
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:ECORUTA_RAEE.ViewModels"
     xmlns:views="clr-namespace:ECORUTA_RAEE.Views"
     x:Class="ECORUTA_RAEE.Views.JornadasPage"
     Title="Jornadas" Style="{StaticResource CanvasVisual}">
@@ -10,7 +11,7 @@
             <Border Style="{StaticResource CabeceraVisual}">
                 <VerticalStackLayout Spacing="6">
                     <Label Text="Datos de esta instalación" Style="{StaticResource OnGreen}" FontSize="12" />
-                    <Label Text="Planifica las recogidas" Style="{StaticResource OnGreen}" FontSize="25" />
+                    <Label Text="Planifica las recogidas" Style="{StaticResource OnGreen}" FontSize="25" SemanticProperties.HeadingLevel="Level1" />
                     <Label Text="Organiza recogidas según la demanda de cada zona."
                            Style="{StaticResource OnGreen}" FontSize="14" />
                     <Grid ColumnDefinitions="*,*" RowDefinitions="Auto" ColumnSpacing="8" RowSpacing="8">
@@ -104,7 +105,7 @@
                                 <Label IsVisible="{Binding MostrarFaltantes}" Text="{Binding Faltantes}" Style="{StaticResource TextoVisual}" />
                                 <Button Text="{Binding Accion}" Style="{StaticResource AccionVisual}"
                                         CommandParameter="{Binding Datos}"
-                                        Command="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=BindingContext.PrevisualizarCommand}">
+                                        Command="{Binding Path=PrevisualizarCommand, Source={RelativeSource Mode=FindAncestorBindingContext, AncestorType={x:Type vm:JornadasViewModel}}, x:DataType=vm:JornadasViewModel}">
                                     <Button.Triggers>
                                         <DataTrigger TargetType="Button" Binding="{Binding Lista}" Value="True">
                                             <Setter Property="BackgroundColor" Value="{StaticResource PrimaryGreen}" />
@@ -147,7 +148,7 @@
                                 <Label Text="{Binding FechaProgramada, StringFormat='{0:dd/MM/yyyy}'}" Style="{StaticResource TextoVisual}" />
                                 <Button Text="Ver jornada" Style="{StaticResource AccionVisual}"
                                         CommandParameter="{Binding .}"
-                                        Command="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=BindingContext.AbrirCommand}" />
+                                        Command="{Binding Path=AbrirCommand, Source={RelativeSource Mode=FindAncestorBindingContext, AncestorType={x:Type vm:JornadasViewModel}}, x:DataType=vm:JornadasViewModel}" />
                             </VerticalStackLayout>
                         </Border>
                     </DataTemplate>

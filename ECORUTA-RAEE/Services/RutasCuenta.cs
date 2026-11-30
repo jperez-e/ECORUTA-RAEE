@@ -18,15 +18,20 @@ internal static class RutasCuenta
     {
         var segmentos = Uri.UnescapeDataString(ruta.Split('?', '#')[0])
             .Split('/', StringSplitOptions.RemoveEmptyEntries);
-        return segmentos.All(segmento =>
-            (perfil == RolUsuario.Ciudadano || !EsModulo(segmento, "mis-solicitudes")) &&
-            (perfil == RolUsuario.Recolector || !EsModulo(segmento, "jornadas-campo")) &&
+        return segmentos.Select(NormalizarSegmento).All(segmento =>
+            (perfil == RolUsuario.Ciudadano || !segmento.Equals("mis-solicitudes", StringComparison.OrdinalIgnoreCase)) &&
+            (perfil == RolUsuario.Recolector || !segmento.Equals("jornadas-campo", StringComparison.OrdinalIgnoreCase)) &&
             (perfil == RolUsuario.Gestor || !Administrativas.Contains(segmento)) &&
             (perfil != RolUsuario.Recolector ||
                 !segmento.Equals("SolicitudFormPage", StringComparison.OrdinalIgnoreCase)));
     }
 
-    private static bool EsModulo(string segmento, string modulo) =>
-        segmento.Equals(modulo, StringComparison.OrdinalIgnoreCase) ||
-        segmento.Equals(modulo + "-contenido", StringComparison.OrdinalIgnoreCase);
+    private static string NormalizarSegmento(string segmento)
+    {
+        const string contenido = "-contenido";
+        const string modulo = "-modulo";
+        if (segmento.EndsWith(contenido, StringComparison.OrdinalIgnoreCase))
+            segmento = segmento[..^contenido.Length];
+        return segmento.EndsWith(modulo, StringComparison.OrdinalIgnoreCase) ? segmento[..^modulo.Length] : segmento;
+    }
 }

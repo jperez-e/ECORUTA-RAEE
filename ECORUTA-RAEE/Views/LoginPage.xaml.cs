@@ -6,6 +6,7 @@ public partial class LoginPage : ContentPage
 {
     private readonly LoginViewModel _vm = new();
     private bool _primeraVez = true;
+    private bool _abriendoCuenta;
     private string? _avisoDeEntrada;
 
     public LoginPage()
@@ -56,15 +57,18 @@ public partial class LoginPage : ContentPage
         SemanticProperties.SetDescription(VerClave, mostrar ? "Ocultar contraseña" : "Mostrar contraseña");
     }
 
-    private async void Registro_Clicked(object? sender, EventArgs e)
-    {
-        if (!_vm.Ocupado && _vm.Listo && !_vm.RequiereGestor)
-            await Navigation.PushAsync(new CuentaFormPage(ModoCuenta.Ciudadano));
-    }
+    private async void Registro_Clicked(object? sender, EventArgs e) => await AbrirCuentaAsync(ModoCuenta.Ciudadano);
 
-    private async void Configurar_Clicked(object? sender, EventArgs e)
+    private async void Configurar_Clicked(object? sender, EventArgs e) => await AbrirCuentaAsync(ModoCuenta.Inicial);
+
+    private async Task AbrirCuentaAsync(ModoCuenta modo)
     {
-        if (!_vm.Ocupado && _vm.Listo && _vm.RequiereGestor)
-            await Navigation.PushAsync(new CuentaFormPage(ModoCuenta.Inicial));
+        if (_abriendoCuenta || _vm.Ocupado || !_vm.Listo || _vm.RequiereGestor != (modo == ModoCuenta.Inicial) ||
+            Navigation.NavigationStack.LastOrDefault() != this)
+            return;
+
+        _abriendoCuenta = true;
+        try { await Navigation.PushAsync(new CuentaFormPage(modo)); }
+        finally { _abriendoCuenta = false; }
     }
 }
