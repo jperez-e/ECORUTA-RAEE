@@ -11,7 +11,7 @@ string claveCiudadana = Guid.NewGuid().ToString("N");
 const string correoGestor = "gestion@example.invalid";
 const string correoCiudadano = "ciudadania@example.invalid";
 await auth.AprovisionarAsync(new("Gestión de pruebas", correoGestor, null), claveGestor);
-await auth.RegistrarAsync(new("Ciudadanía de pruebas", correoCiudadano, null), claveCiudadana);
+await auth.RegistrarAsync(new("Ciudadanía de pruebas", correoCiudadano, "(809) 555-0100"), claveCiudadana);
 Verificar((await auth.EntrarAsync(correoGestor, claveGestor, false)).Identidad?.Rol == RolUsuario.Gestor, "Login gestor.");
 
 var vacioGestion = await EstadisticasAmbientalesService.Instancia.ObtenerGestionAsync();
@@ -484,6 +484,70 @@ Console.WriteLine("APROBADO: alertas por zona, destinos protegidos y peso vigent
 
 await VerificarCuentasAsync(correoGestor, claveGestor, correoCiudadano, claveCiudadana, creada.Id, registrada.Id);
 
+static async Task VerificarCambioClaveAsync(EcoRutaDatabase database, string correo, string clave, IdentidadUsuario perfil)
+{
+    var db = await database.GetConnectionAsync();
+    var reloj = new RelojFijo(DateTimeOffset.UtcNow);
+    var primera = new Autenticacion(database, reloj);
+    var segunda = new Autenticacion(database, reloj);
+    string nueva = Guid.NewGuid().ToString("N");
+    string incorrecta = Guid.NewGuid().ToString("N");
+    var (_, tokenUno) = await primera.EntrarAsync(correo, clave, true);
+    var (_, tokenDos) = await segunda.EntrarAsync(correo, clave, true);
+    Verificar(tokenUno is not null && tokenDos is not null, "Se requieren dos sesiones para verificar la revocación.");
+    foreach (var (propuesta, confirmar) in new[] { ("corta", "corta"), (nueva, incorrecta), (clave, clave) })
+    {
+        try
+        {
+            await primera.CambiarClaveAsync(clave, propuesta, confirmar);
+            throw new InvalidOperationException("Se aceptó una contraseña nueva inválida.");
+        }
+        catch (ArgumentException) { }
+    }
+    for (int i = 0; i < 4; i++)
+        Verificar(await primera.CambiarClaveAsync(incorrecta, nueva, nueva) == ResultadoCambioClave.Incorrecta,
+            "La contraseña actual debe verificarse.");
+    Verificar(await primera.CambiarClaveAsync(incorrecta, nueva, nueva) == ResultadoCambioClave.Pausa &&
+        await primera.CambiarClaveAsync(clave, nueva, nueva) == ResultadoCambioClave.Pausa, "El quinto intento impone una pausa.");
+    reloj.Avanzar(TimeSpan.FromSeconds(31));
+
+    var anterior = await db.FindAsync<Usuario>(perfil.Id) ?? throw new InvalidOperationException();
+    await db.ExecuteAsync("""
+        CREATE TRIGGER FalloCambioClave BEFORE UPDATE OF RevocadaUtc ON Sesiones
+        BEGIN SELECT RAISE(ABORT, 'Fallo inducido para verificar rollback'); END
+        """);
+    try
+    {
+        await primera.CambiarClaveAsync(clave, nueva, nueva);
+        throw new InvalidOperationException("El disparador debía abortar el cambio.");
+    }
+    catch (SQLite.SQLiteException) { }
+    finally { await db.ExecuteAsync("DROP TRIGGER FalloCambioClave"); }
+    var trasFallo = await db.FindAsync<Usuario>(perfil.Id) ?? throw new InvalidOperationException();
+    Verificar(trasFallo.Hash.SequenceEqual(anterior.Hash) && trasFallo.Salt.SequenceEqual(anterior.Salt) &&
+        primera.Actual == perfil && await new Autenticacion(database, reloj).RestaurarAsync(tokenUno) == perfil &&
+        await new Autenticacion(database, reloj).RestaurarAsync(tokenDos) == perfil,
+        "Si falla la revocación deben conservarse la credencial y las sesiones.");
+
+    Verificar(await primera.CambiarClaveAsync(clave, nueva, nueva) == ResultadoCambioClave.Actualizada && primera.Actual is null,
+        "El cambio correcto debe invalidar la sesión en memoria.");
+    var almacenada = await db.FindAsync<Usuario>(perfil.Id) ?? throw new InvalidOperationException();
+    Verificar(!almacenada.Salt.SequenceEqual(anterior.Salt) && almacenada.Iteraciones == Autenticacion.Iteraciones &&
+        await new Autenticacion(database, reloj).RestaurarAsync(tokenUno) is null &&
+        await new Autenticacion(database, reloj).RestaurarAsync(tokenDos) is null,
+        "Se renueva la sal y se revocan todas las sesiones recordadas.");
+    try
+    {
+        await segunda.CambiarClaveAsync(clave, incorrecta, incorrecta);
+        throw new InvalidOperationException("Se permitió un cambio desde una sesión revocada.");
+    }
+    catch (UnauthorizedAccessException) { }
+    Verificar((await primera.EntrarAsync(correo, clave, false)).Identidad is null &&
+        (await primera.EntrarAsync(correo, nueva, false)).Identidad == perfil,
+        "La contraseña anterior falla y la nueva conserva el rol y los datos del perfil.");
+    await primera.SalirAsync();
+}
+
 static void QuitarEsquemaUsuarios(SQLite.SQLiteConnection db)
 {
     db.Execute("DROP INDEX IX_Solicitudes_UsuarioId");
@@ -525,16 +589,24 @@ static async Task VerificarCuentasAsync(string correoGestor, string claveGestor,
     string nombreB = "Ciudadanía B " + new string('B', 96);
     const string telefonoB = "+18495550100";
     await auth.RegistrarAsync(new(nombreB, "  SEGUNDA@example.invalid ", telefonoB), claveB);
-    Verificar(Autenticacion.Validar(new("  ", "correo inválido", "8095550100"), "corta", "distinta").Count == 5 &&
+    Verificar(Autenticacion.Validar(new("  ", "correo inválido", "5550100"), "corta", "distinta").Count == 5 &&
         await db.ExecuteScalarAsync<int>("SELECT COUNT(DISTINCT Salt) FROM Usuarios") ==
         await db.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM Usuarios WHERE length(Hash) = 32 AND VersionDerivacion = 1"),
         "La validación comprueba los cinco campos y cada credencial tiene un salt distinto.");
     try
     {
-        await auth.RegistrarAsync(new("Duplicada", correoB, null), claveB);
+        await auth.RegistrarAsync(new("Duplicada", correoB, telefonoB), claveB);
         throw new InvalidOperationException("Se aceptó un correo duplicado.");
     }
     catch (CorreoDuplicadoException) { }
+    Verificar(Autenticacion.Validar(new("Registro pendiente", "sin-telefono@example.invalid", null),
+        claveB, claveB, telefonoObligatorio: true).ContainsKey("telefono"), "El registro debe indicar el teléfono faltante.");
+    try
+    {
+        await auth.RegistrarAsync(new("Registro pendiente", "sin-telefono@example.invalid", null), claveB);
+        throw new InvalidOperationException("Se registró un ciudadano sin teléfono.");
+    }
+    catch (ArgumentException) { }
 
     Verificar((await auth.EntrarAsync(correoB, claveA, true)).Identidad is null, "Contraseña incorrecta.");
     var (b, sinToken) = await auth.EntrarAsync(correoB, claveB, false);
@@ -572,8 +644,10 @@ static async Task VerificarCuentasAsync(string correoGestor, string claveGestor,
     await Denegar(() => solicitudes.GuardarSolicitudCompletaAsync(deB, [equipoB], [], deB));
     await auth.SalirAsync();
 
+    // Simula una cuenta anterior a la obligatoriedad, sin alterar sus solicitudes.
+    await db.ExecuteAsync("UPDATE Usuarios SET Telefono = NULL WHERE Correo = ?", correoA);
     var (a, tokenA) = await auth.EntrarAsync(correoA, claveA, true);
-    Verificar(a is { Rol: RolUsuario.Ciudadano } && tokenA is not null &&
+    Verificar(a is { Rol: RolUsuario.Ciudadano, Telefono: null } && tokenA is not null &&
         (await solicitudes.ObtenerVistaCiudadanaAsync()).Single().Solicitud.Id == idA &&
         (await solicitudes.ObtenerVistaCiudadanaAsync(deB.Id)).Count == 0, "Aislamiento recíproco.");
     Verificar(await new Autenticacion(database, TimeProvider.System).RestaurarAsync(tokenA) == a &&
@@ -581,15 +655,38 @@ static async Task VerificarCuentasAsync(string correoGestor, string claveGestor,
         "Restauración y vencimiento de la sesión.");
     var sinTelefonoA = new SolicitudRecoleccion { Zona = "Pantoja", DireccionReferencia = "Referencia sin teléfono",
         TelefonoContacto = telefonoB };
+    var contactoAnterior = (await solicitudes.ObtenerVistaCiudadanaAsync(idA)).Single().Solicitud;
+    try
+    {
+        await solicitudes.GuardarSolicitudCompletaAsync(sinTelefonoA, [equipoB], [], null);
+        throw new InvalidOperationException("Se registró una solicitud con una cuenta sin teléfono.");
+    }
+    catch (TelefonoCiudadanoRequeridoException) { }
+    Verificar(a is not null && sinTelefonoA.Id == 0, "El bloqueo no debe insertar la solicitud.");
+    Verificar(Autenticacion.ValidarPerfil("", "123", true).Count == 2, "Nombre y teléfono inválidos producen errores independientes.");
+    try
+    {
+        await auth.ActualizarPerfilAsync("", "123");
+        throw new InvalidOperationException("Se aceptó un perfil inválido.");
+    }
+    catch (ArgumentException) { }
+    var perfil = await auth.ActualizarPerfilAsync("  Ana  María O’Neill-Pérez  ", "829-555-0100");
+    Verificar(perfil.Id == a!.Id && perfil.Rol == a.Rol && perfil.Correo == a.Correo && perfil.Activo &&
+        perfil.Nombre == "Ana María O’Neill-Pérez" && perfil.Telefono == "+18295550100" &&
+        auth.Actual == perfil && await new Autenticacion(database, TimeProvider.System).RestaurarAsync(tokenA) == perfil,
+        "El perfil debe actualizar la cuenta propia, la sesión y la restauración.");
     Verificar(await solicitudes.GuardarSolicitudCompletaAsync(sinTelefonoA, [equipoB], [], null) &&
-        await db.FindAsync<SolicitudRecoleccion>(sinTelefonoA.Id) is { TelefonoContacto: null } persistidaA &&
-        persistidaA.NombreContacto == a!.Nombre,
-        "Una cuenta sin teléfono puede guardar y no acepta un contacto sustituto de la vista.");
+        sinTelefonoA.NombreContacto == perfil.Nombre && sinTelefonoA.TelefonoContacto == perfil.Telefono &&
+        await db.FindAsync<SolicitudRecoleccion>(idA) is { } originalA &&
+        originalA.TelefonoContacto == contactoAnterior.TelefonoContacto && originalA.NombreContacto == contactoAnterior.NombreContacto &&
+        await db.FindAsync<Usuario>(b!.Id) is { } cuentaB && cuentaB.Nombre == nombreB && cuentaB.Telefono == telefonoB,
+        "La nueva solicitud copia el perfil vigente y conserva los contactos históricos y la otra cuenta.");
     Verificar(await db.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM Sesiones WHERE length(Huella) = 32") == 1,
         "SQLite guarda únicamente una huella.");
     await auth.SalirAsync();
     Verificar(await new Autenticacion(database, TimeProvider.System).RestaurarAsync(tokenA) is null,
         "El token revocado no vuelve a iniciar sesión.");
+    await VerificarCambioClaveAsync(database, correoA, claveA, perfil);
 
     await auth.EntrarAsync(correoGestor, claveGestor, false);
     Verificar((await solicitudes.ObtenerGestionAsync()).Any(f => f.Id == idHistorico) &&

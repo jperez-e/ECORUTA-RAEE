@@ -5,7 +5,7 @@ using SQLite;
 
 namespace ECORUTA_RAEE.Services;
 
-internal sealed class Autenticacion(EcoRutaDatabase database, TimeProvider reloj)
+internal sealed partial class Autenticacion(EcoRutaDatabase database, TimeProvider reloj)
 {
     internal static Autenticacion Instancia { get; } = new(EcoRutaDatabase.Instance, TimeProvider.System);
     internal const int Iteraciones = 600_000;
@@ -33,24 +33,16 @@ internal sealed class Autenticacion(EcoRutaDatabase database, TimeProvider reloj
         return resultado;
     }
 
-    internal static Dictionary<string, string> Validar(DatosCuenta datos, string? clave, string? confirmar)
+    internal static Dictionary<string, string> Validar(DatosCuenta datos, string? clave, string? confirmar,
+        bool telefonoObligatorio = false)
     {
-        var errores = new Dictionary<string, string>();
-        if (datos.Nombre.Trim().Length is < 2 or > 120 || datos.Nombre.Any(char.IsControl))
-            errores["nombre"] = "Introduce un nombre de 2 a 120 caracteres.";
+        var errores = ValidarPerfil(datos.Nombre, datos.Telefono, telefonoObligatorio);
         string correo = NormalizarCorreo(datos.Correo);
         if (correo.Length > 254 || correo.Any(char.IsWhiteSpace) ||
             !MailAddress.TryCreate(correo, out var parsed) || parsed.Address != correo || !correo.Contains('@'))
             errores["correo"] = "Introduce un correo electrónico válido.";
-        if (!DatosContacto.TryNormalizarTelefono(datos.Telefono, false, out _))
-            errores["telefono"] = "Introduce un teléfono con prefijo internacional, por ejemplo +1.";
         if (clave is not null)
-        {
-            if (clave.Length is < 12 or > 128 || string.IsNullOrWhiteSpace(clave))
-                errores["clave"] = "Usa entre 12 y 128 caracteres para la contraseña.";
-            if (clave != confirmar)
-                errores["confirmar"] = "Las contraseñas no coinciden.";
-        }
+            ValidarClave(errores, clave, confirmar);
         return errores;
     }
 
@@ -70,7 +62,7 @@ internal sealed class Autenticacion(EcoRutaDatabase database, TimeProvider reloj
 
     private async Task CrearAsync(DatosCuenta datos, string clave, RolUsuario rol)
     {
-        if (Validar(datos, clave, clave).Count != 0)
+        if (Validar(datos, clave, clave, telefonoObligatorio: rol == RolUsuario.Ciudadano).Count != 0)
             throw new ArgumentException("Comprueba los datos de la cuenta.");
         var salt = RandomNumberGenerator.GetBytes(24);
         var hash = await Task.Run(() => Derivar(clave, salt, Iteraciones));
@@ -86,10 +78,10 @@ internal sealed class Autenticacion(EcoRutaDatabase database, TimeProvider reloj
                 bool existeGestor = c.ExecuteScalar<int>("SELECT EXISTS(SELECT 1 FROM Usuarios WHERE Rol = 'Gestor')") != 0;
                 if ((rol == RolUsuario.Gestor) == existeGestor)
                     throw new InvalidOperationException("La configuración inicial ya cambió. Vuelve al inicio de sesión.");
-                DatosContacto.TryNormalizarTelefono(datos.Telefono, false, out var telefono);
+                NormalizarTelefonoCuenta(datos.Telefono, out var telefono);
                 c.Insert(new Usuario
                 {
-                    Nombre = datos.Nombre.Trim(), Correo = NormalizarCorreo(datos.Correo), Telefono = telefono,
+                    Nombre = NormalizarNombreCuenta(datos.Nombre), Correo = NormalizarCorreo(datos.Correo), Telefono = telefono,
                     Hash = hash, Salt = salt, Iteraciones = Iteraciones, VersionDerivacion = Version,
                     Rol = rol.ToString(), Activo = true, FechaCreacion = Ahora
                 });
@@ -137,6 +129,7 @@ internal sealed class Autenticacion(EcoRutaDatabase database, TimeProvider reloj
                 var vigente = c.Find<Usuario>(identidad.Id);
                 if (vigente is not { Activo: true } || !CryptographicOperations.FixedTimeEquals(vigente.Hash, fila!.Hash))
                     throw new UnauthorizedAccessException();
+                identidad = Identificar(vigente);
                 if (huella is not null)
                 {
                     c.Execute("DELETE FROM Sesiones WHERE VenceUtc <= ?", Ahora.Ticks);
@@ -147,6 +140,9 @@ internal sealed class Autenticacion(EcoRutaDatabase database, TimeProvider reloj
             _fallos = 0;
             _huella = huella;
             _vence = vence;
+            _credencialSesion = SHA256.HashData(fila!.Hash);
+            _fallosCambioClave = 0;
+            _pausaCambioClave = default;
             _actual = identidad;
             return (identidad, token);
         }
@@ -197,6 +193,9 @@ internal sealed class Autenticacion(EcoRutaDatabase database, TimeProvider reloj
                 return null;
             _huella = huella;
             _vence = new DateTime(sesion.VenceUtc, DateTimeKind.Utc);
+            _credencialSesion = SHA256.HashData(cuenta.Hash);
+            _fallosCambioClave = 0;
+            _pausaCambioClave = default;
             return _actual = Identificar(cuenta);
         }
         finally { _acceso.Release(); }
@@ -211,9 +210,7 @@ internal sealed class Autenticacion(EcoRutaDatabase database, TimeProvider reloj
             var db = huella is null ? null : await database.GetConnectionAsync();
             if (db is not null)
                 await db.ExecuteAsync("UPDATE Sesiones SET RevocadaUtc = ? WHERE Huella = ?", Ahora.Ticks, huella);
-            _actual = null;
-            _huella = null;
-            _vence = null;
+            LimpiarIdentidad();
         }
         finally { _acceso.Release(); }
     }
@@ -241,7 +238,7 @@ internal sealed class Autenticacion(EcoRutaDatabase database, TimeProvider reloj
         Exigir(RolUsuario.Gestor);
         if (Validar(datos, null, null).Count != 0)
             throw new ArgumentException("Comprueba los datos de la cuenta.");
-        DatosContacto.TryNormalizarTelefono(datos.Telefono, false, out var telefono);
+        NormalizarTelefonoCuenta(datos.Telefono, out var telefono);
         var db = await database.GetConnectionAsync();
         try
         {
@@ -250,7 +247,7 @@ internal sealed class Autenticacion(EcoRutaDatabase database, TimeProvider reloj
                 Exigir(RolUsuario.Gestor);
                 ComprobarRecolector(c.Execute("""
                     UPDATE Usuarios SET Nombre = ?, Correo = ?, Telefono = ? WHERE Id = ? AND Rol = 'Recolector'
-                    """, datos.Nombre.Trim(), NormalizarCorreo(datos.Correo), telefono, id));
+                    """, NormalizarNombreCuenta(datos.Nombre), NormalizarCorreo(datos.Correo), telefono, id));
             });
         }
         catch (SQLiteException ex) when (CorreoDuplicado(ex)) { throw new CorreoDuplicadoException(); }

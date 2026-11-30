@@ -6,6 +6,7 @@ public partial class LoginPage : ContentPage
 {
     private readonly LoginViewModel _vm = new();
     private bool _primeraVez = true;
+    private string? _avisoDeEntrada;
 
     public LoginPage()
     {
@@ -18,12 +19,19 @@ public partial class LoginPage : ContentPage
         ActualizarPantalla();
     }
 
+    internal LoginPage(string aviso) : this() => _avisoDeEntrada = aviso;
+
     protected override async void OnAppearing()
     {
         base.OnAppearing();
         bool restaurar = _primeraVez;
         _primeraVez = false;
         await _vm.PrepararAsync(restaurar);
+        if (_avisoDeEntrada is { } aviso)
+        {
+            _avisoDeEntrada = null;
+            await DisplayAlertAsync("Contraseña actualizada", aviso, "Entendido");
+        }
     }
 
     private void ActualizarPantalla()

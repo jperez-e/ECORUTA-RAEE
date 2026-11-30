@@ -10,11 +10,11 @@ public partial class SolicitudFormPage : ContentPage, IQueryAttributable, IFormu
     private readonly SolicitudFormViewModel _viewModel;
     private int? _solicitudId;
     private bool _cargando;
-    private bool _abriendoMapa;
+    private bool _abriendoModal;
     private string? _original;
     private bool _edicionDenegada;
 
-    internal bool AbriendoMapa => _abriendoMapa;
+    internal bool AbriendoModalAuxiliar => _abriendoModal;
 
     bool IFormularioDemostracion.Ocupado => _viewModel.Guardando || _viewModel.EliminarCommand.IsRunning;
     bool IFormularioDemostracion.HayBorrador => _original is not null && _original != Capturar();
@@ -55,11 +55,11 @@ public partial class SolicitudFormPage : ContentPage, IQueryAttributable, IFormu
 
     private async void AbrirMapa_Clicked(object? sender, EventArgs e)
     {
-        if (_abriendoMapa || !_viewModel.FormularioDisponible ||
+        if (_abriendoModal || !_viewModel.FormularioDisponible ||
             _viewModel.GuardarCommand.IsRunning || _viewModel.EliminarCommand.IsRunning)
             return;
 
-        _abriendoMapa = true;
+        _abriendoModal = true;
         try
         {
             bool asignada = _solicitudId is int id && await SolicitudService.Instancia.TieneAsignacionActivaAsync(id);
@@ -76,7 +76,7 @@ public partial class SolicitudFormPage : ContentPage, IQueryAttributable, IFormu
         }
         finally
         {
-            _abriendoMapa = false;
+            _abriendoModal = false;
         }
     }
 
@@ -93,12 +93,19 @@ public partial class SolicitudFormPage : ContentPage, IQueryAttributable, IFormu
     private async void Guardar_Clicked(object? sender, EventArgs e)
     {
         var guardar = _viewModel.GuardarCommand;
-        if (guardar.IsRunning || !guardar.CanExecute(null))
+        if (_abriendoModal || guardar.IsRunning || !guardar.CanExecute(null))
             return;
 
         await guardar.ExecuteAsync(null);
         if (_viewModel.SalidaConfirmada)
             return;
+        if (_viewModel.TelefonoCuentaRequerido)
+        {
+            _abriendoModal = true;
+            try { await NavegacionCuenta.SolicitarTelefonoAsync(this); }
+            finally { _abriendoModal = false; }
+            return;
+        }
 
         VisualElement? campo =
             _viewModel.ErrorNombreContacto.Length > 0 ? CampoNombre :

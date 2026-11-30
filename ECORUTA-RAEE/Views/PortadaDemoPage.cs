@@ -36,11 +36,12 @@ internal sealed class PortadaDemoPage : ContentPage
                 _ => ("Cada recogida cuenta.", "Consulta las jornadas disponibles y organiza tus paradas.")
             };
             var nuevaSolicitud = _perfil == RolUsuario.Ciudadano
-                ? Boton("Nueva solicitud", () => Shell.Current.GoToAsync(nameof(SolicitudFormPage)), true)
+                ? Boton("Nueva solicitud", () => NavegacionCuenta.AbrirNuevaSolicitudAsync(this), true)
                 : null;
             if (nuevaSolicitud is not null)
                 nuevaSolicitud.Style = Estilo("HeroAction");
-            var cabecera = Cabecera(titulo, detalle, nuevaSolicitud);
+            string? nombre = Autenticacion.Instancia.Actual?.Nombre;
+            var cabecera = Cabecera(titulo, detalle, nuevaSolicitud, nombre);
             bool primeraCarga = _contenido.Children.Count == 0;
             var estado = Texto("Cargando…");
             if (primeraCarga)
@@ -62,7 +63,7 @@ internal sealed class PortadaDemoPage : ContentPage
                     Valor = _vm.PortadaCampo.Count });
                 resumenCampo.Add(new MetricaVisual { EnCabecera = true, Etiqueta = "Paradas programadas", Icono = "punto",
                     Valor = _vm.PortadaCampo.Sum(j => j.Paradas) }, 1, 0);
-                cabecera = Cabecera(titulo, detalle, resumenCampo);
+                cabecera = Cabecera(titulo, detalle, resumenCampo, nombre);
             }
             if (_perfil == RolUsuario.Gestor && _vm.Panel is { } panel)
             {
@@ -70,7 +71,7 @@ internal sealed class PortadaDemoPage : ContentPage
                 resumenGestor.Add(new MetricaVisual { EnCabecera = true, Etiqueta = "Solicitudes registradas", Icono = "panel", Valor = panel.Indicadores.Solicitudes });
                 resumenGestor.Add(new MetricaVisual { EnCabecera = true, Etiqueta = "Peso registrado", Icono = "peso",
                     Valor = $"{panel.Indicadores.PesoVigente:0.##} kg" }, 1, 0);
-                cabecera = Cabecera(titulo, detalle, resumenGestor);
+                cabecera = Cabecera(titulo, detalle, resumenGestor, nombre);
             }
             _contenido.Clear();
             _contenido.Add(cabecera);

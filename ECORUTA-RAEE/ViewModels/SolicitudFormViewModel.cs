@@ -22,6 +22,7 @@ public partial class SolicitudFormViewModel : ObservableObject
     internal bool VolverAPortada { get; set; }
     internal Func<SolicitudCiudadana, Task>? MostrarConfirmacionCiudadana { get; set; }
     internal bool SalidaConfirmada { get; private set; }
+    internal bool TelefonoCuentaRequerido { get; private set; }
 
     public ObservableCollection<string> Zonas { get; } = new(ElegibilidadRecogida.Zonas);
     public bool PermitirCoordenadasAvanzadas { get; init; } = true;
@@ -465,6 +466,11 @@ public partial class SolicitudFormViewModel : ObservableObject
                 return;
             }
         }
+        catch (TelefonoCiudadanoRequeridoException)
+        {
+            TelefonoCuentaRequerido = true;
+            return;
+        }
         catch (EquiposSolicitudModificadosException)
         {
             ErrorEquipos = "Los equipos cambiaron en otra pantalla. Vuelve a abrir la solicitud antes de guardar.";
@@ -613,6 +619,7 @@ public partial class SolicitudFormViewModel : ObservableObject
 
     private void LimpiarErrores()
     {
+        TelefonoCuentaRequerido = false;
         ErrorNombreContacto = ErrorTelefonoContacto = string.Empty;
         ErrorZona = string.Empty;
         ErrorDireccion = string.Empty;

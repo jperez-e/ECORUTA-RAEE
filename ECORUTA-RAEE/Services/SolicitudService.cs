@@ -317,7 +317,8 @@ public class SolicitudService
             ValidarSolicitudCompleta(solicitud, pesoManual, actual?.PesoTotalEstimado);
             if (nueva)
                 insertada = Insertar(connection, solicitud, numeroPersonalizado,
-                    actor.Rol == RolUsuario.Ciudadano ? actor : null);
+                    actor.Rol == RolUsuario.Ciudadano
+                        ? Autenticacion.Instancia.ContactoCiudadanoParaSolicitud(connection, actor) : null);
             else
                 Actualizar(connection, solicitud, pesoManual, codigo, numeroPersonalizado);
 

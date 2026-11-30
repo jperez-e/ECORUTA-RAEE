@@ -48,7 +48,8 @@ internal sealed class CuentaFormPage : ContentPage
             _vm.Telefono = cuenta?.Telefono ?? "";
             Agregar("Nombre completo", nameof(_vm.Nombre), nameof(_vm.ErrorNombre), Keyboard.Default, 120);
             Agregar("Correo electrónico", nameof(_vm.Correo), nameof(_vm.ErrorCorreo), Keyboard.Email, 254);
-            Agregar("Teléfono opcional · con prefijo internacional", nameof(_vm.Telefono), nameof(_vm.ErrorTelefono), Keyboard.Telephone, 35);
+            Agregar(modo == ModoCuenta.Ciudadano ? "Teléfono (obligatorio)" : "Teléfono (opcional)",
+                nameof(_vm.Telefono), nameof(_vm.ErrorTelefono), Keyboard.Telephone, 35);
         }
         if (modo != ModoCuenta.EditarRecolector)
         {
@@ -81,11 +82,27 @@ internal sealed class CuentaFormPage : ContentPage
         pila.Add(encabezado);
         pila.Add(carga);
         pila.Add(aviso);
-        pila.Add(Tarjeta(campos));
-        Content = new ScrollView { Content = pila };
+        if (modo == ModoCuenta.Ciudadano)
+        {
+            pila.Padding = 0;
+            pila.Add(campos);
+            Content = new FondoAcceso { Formulario = pila };
+        }
+        else
+        {
+            pila.Add(Tarjeta(campos));
+            Content = new ScrollView { Content = pila };
+        }
 
         void Agregar(string etiqueta, string propiedad, string errorPropiedad, Keyboard teclado, int limite, bool secreta = false)
         {
+            if (modo == ModoCuenta.Ciudadano)
+            {
+                string icono = secreta ? "ui_seguridad.png" : teclado == Keyboard.Email ? "ui_correo.png"
+                    : teclado == Keyboard.Telephone ? "ui_telefono.png" : "ui_persona.png";
+                CamposCuenta.Agregar(campos, etiqueta, propiedad, errorPropiedad, teclado, limite, secreta, icono);
+                return;
+            }
             campos.Add(Texto(etiqueta, "FieldLabel"));
             var campo = new Entry { Keyboard = teclado, MaxLength = limite, IsPassword = secreta };
             SemanticProperties.SetDescription(campo, etiqueta);

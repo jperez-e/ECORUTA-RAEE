@@ -67,6 +67,12 @@ public partial class AppShell : Shell
         return tab;
     }
 
+    internal void ActualizarEncabezado(IdentidadUsuario cuenta)
+    {
+        if (cuenta.Id == _identidad.Id && cuenta.Rol == _identidad.Rol)
+            NombreUsuario.Text = cuenta.Nombre;
+    }
+
     private void AgregarEntradaLateral(string titulo, string ruta, string icono, Func<Page> fabrica)
     {
         var opcion = new FlyoutItem { Title = titulo, Route = ruta, Icon = $"ui_{icono}.png" };
@@ -86,7 +92,7 @@ public partial class AppShell : Shell
             args.Cancel();
             return;
         }
-        if (CurrentPage is SolicitudFormPage { AbriendoMapa: true } && args.Source == ShellNavigationSource.Push)
+        if (CurrentPage is SolicitudFormPage { AbriendoModalAuxiliar: true } && args.Source == ShellNavigationSource.Push)
             return;
         if (CurrentPage is not IFormularioDemostracion formulario || formulario.SalidaConfirmada)
             return;

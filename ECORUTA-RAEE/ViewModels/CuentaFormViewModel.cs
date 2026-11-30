@@ -28,7 +28,8 @@ internal partial class CuentaFormViewModel(ModoCuenta modo, int? id, Func<Task> 
         if (Ocupado)
             return;
         var datos = new DatosCuenta(Nombre, Correo, Telefono);
-        var errores = Autenticacion.Validar(datos, modo == ModoCuenta.EditarRecolector ? null : Clave, Confirmar);
+        var errores = Autenticacion.Validar(datos, modo == ModoCuenta.EditarRecolector ? null : Clave, Confirmar,
+            telefonoObligatorio: modo == ModoCuenta.Ciudadano);
         ErrorNombre = modo == ModoCuenta.RestablecerRecolector ? "" : Errores("nombre");
         ErrorCorreo = modo == ModoCuenta.RestablecerRecolector ? "" : Errores("correo");
         ErrorTelefono = modo == ModoCuenta.RestablecerRecolector ? "" : Errores("telefono");

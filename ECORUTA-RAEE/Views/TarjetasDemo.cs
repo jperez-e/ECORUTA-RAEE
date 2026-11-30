@@ -45,11 +45,11 @@ internal static class TarjetasDemo
         };
     }
 
-    internal static Border Cabecera(string titulo, string detalle, View? accion = null)
+    internal static Border Cabecera(string titulo, string detalle, View? accion = null, string? nombre = null)
     {
         var texto = Texto(titulo, "HeroTitle");
         SemanticProperties.SetHeadingLevel(texto, SemanticHeadingLevel.Level1);
-        var contexto = Texto("Datos de esta instalación", "OnGreen");
+        var contexto = Texto(nombre is null ? "Datos de esta instalación" : $"Hola, {nombre}", "OnGreen");
         contexto.FontSize = 12;
         var contenido = new VerticalStackLayout { Spacing = 8, Children = { contexto, texto, Texto(detalle, "HeroSupporting") } };
         if (accion is not null)
