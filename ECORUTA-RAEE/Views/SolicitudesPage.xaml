@@ -68,6 +68,7 @@
                                 </Label.Triggers>
                             </Label>
                             <Label Text="{Binding ZonaVisible}" Style="{StaticResource TextoVisual}" />
+                            <Label Text="{Binding AvisoTerritorio}" Style="{StaticResource TextoVisual}" />
                             <Label Text="{Binding DireccionReferencia}" Style="{StaticResource TextoVisual}" />
                             <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                                 <Label Text="{Binding Unidades, StringFormat='{0} unidades físicas'}" Style="{StaticResource TextoVisual}" />

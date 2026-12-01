@@ -13,5 +13,5 @@ internal static class ElegibilidadRecogida
 
     internal static bool EsElegible(SolicitudRecoleccion solicitud) =>
         solicitud.Estado == Pendiente && !solicitud.EnJornadaActiva &&
-        Coordenadas.SonValidas(solicitud) && ZonaAdmitida(solicitud.Zona);
+        !solicitud.TerritorioConfirmado && Coordenadas.SonValidas(solicitud) && ZonaAdmitida(solicitud.Zona);
 }

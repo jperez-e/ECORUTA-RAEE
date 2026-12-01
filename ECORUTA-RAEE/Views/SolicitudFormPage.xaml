@@ -48,22 +48,11 @@
                 <Border Style="{StaticResource TarjetaVisual}">
                     <VerticalStackLayout Spacing="8">
                         <Label Text="Lugar de recogida" Style="{StaticResource TituloVisual}" SemanticProperties.HeadingLevel="Level2" />
-                        <Label Text="Zona *" Style="{StaticResource FieldLabel}" />
-                        <views:MarcoCampo Error="{Binding ErrorZona}">
-                            <Picker x:Name="CampoZona" Title="Selecciona una zona" ItemsSource="{Binding Zonas}"
-                                    SelectedItem="{Binding ZonaSeleccionada}" IsEnabled="{Binding PuedeCambiarZona}"
-                                    SemanticProperties.Description="Zona de recogida" />
-                        </views:MarcoCampo>
-                        <Label Text="Para cambiar esta zona, cancela primero la jornada activa."
+                        <Label Text="{Binding AvisoTerritorioHistorico}" IsVisible="{Binding EsTerritorioHistorico}"
+                               Style="{StaticResource TextoVisual}" LineBreakMode="WordWrap" />
+                        <views:EditorTerritorio x:Name="CamposTerritorio" IsEnabled="{Binding PuedeCambiarZona}" />
+                        <Label Text="Para cambiar el territorio, cancela primero la jornada activa."
                                Style="{StaticResource TextoVisual}" IsVisible="{Binding ZonaAsignada}" />
-                        <VerticalStackLayout Spacing="4" IsVisible="{Binding EsOtraZona}">
-                            <Label Text="Sector o comunidad *" Style="{StaticResource FieldLabel}" />
-                            <views:MarcoCampo Error="{Binding ErrorZona}">
-                                <Entry x:Name="CampoSector" Text="{Binding SectorOtraZona}"
-                                       Placeholder="Nombre del sector o comunidad" Style="{StaticResource CampoVisual}"
-                                       SemanticProperties.Description="Sector o comunidad de Otra zona" />
-                            </views:MarcoCampo>
-                        </VerticalStackLayout>
                         <Label Text="{Binding ErrorZona}" Style="{StaticResource FieldError}" />
 
                         <Label Text="Dirección y referencia *" Style="{StaticResource FieldLabel}" />
@@ -86,8 +75,10 @@
                                 </DataTrigger>
                             </Label.Triggers>
                         </Label>
-                        <Button Text="{Binding TextoBotonMapa}" Clicked="AbrirMapa_Clicked" ImageSource="ui_punto.png"
+                        <Button x:Name="AccionMapa" Text="{Binding TextoBotonMapa}" Clicked="AbrirMapa_Clicked" ImageSource="ui_punto.png"
                                 Style="{StaticResource AccionVisual}" />
+                        <Label Text="El territorio cambió. Revisa el punto de recogida o quítalo antes de guardar."
+                               Style="{StaticResource FieldError}" IsVisible="{Binding RevisarPuntoTerritorial}" />
                         <Button Text="Quitar ubicación" Command="{Binding QuitarUbicacionCommand}"
                                 IsVisible="{Binding PuedeQuitarUbicacion}" Style="{StaticResource QuietAction}" />
 
@@ -117,6 +108,8 @@
                                     <Label Text="{Binding ErrorLongitud}" Style="{StaticResource FieldError}" />
                                 </VerticalStackLayout>
                             </Grid>
+                            <Button Text="Confirmar estas coordenadas" Style="{StaticResource QuietAction}"
+                                    IsVisible="{Binding RevisarPuntoTerritorial}" Command="{Binding ConfirmarPuntoTerritorialCommand}" />
                         </VerticalStackLayout>
                     </VerticalStackLayout>
                 </Border>

@@ -79,8 +79,8 @@ internal sealed class ConsultaCiudadanaPage : ContentPage
                 ConIcono("calendario", Texto(fila.FechaProgramada is { } fecha
                     ? $"Jornada programada · {fecha:d 'de' MMMM 'de' yyyy}"
                     : "Sin jornada programada"))));
-            if (!_esGestion && fila.PuedeCompletarPunto)
-                _contenido.Add(Boton("Completar ubicación", () => Navigation.PushModalAsync(new CompletarUbicacionPage(solicitud.Id)), true));
+            if (!_esGestion && fila.PuedeGestionarUbicacion)
+                _contenido.Add(Boton(AccionUbicacion(fila), () => Navigation.PushModalAsync(new CompletarUbicacionPage(solicitud.Id)), true));
             if (_confirmacion)
             {
                 _contenido.Add(Boton("Ver solicitud", () => Navigation.PushModalAsync(new ConsultaCiudadanaPage(fila)), true));
@@ -90,8 +90,15 @@ internal sealed class ConsultaCiudadanaPage : ContentPage
             _contenido.Add(Tarjeta(Texto("Contacto", "TituloVisual"),
                 Texto(solicitud.NombreContacto ?? "Sin nombre registrado"),
                 Texto(solicitud.TelefonoContacto ?? "Sin teléfono registrado")));
-            _contenido.Add(Tarjeta(Texto("Ubicación", "TituloVisual"), Texto(fila.ZonaConSector),
-                Texto(solicitud.DireccionReferencia)));
+            var ubicacion = new List<View>
+            {
+                Texto("Ubicación", "TituloVisual"), Texto(fila.ZonaConSector), Texto(solicitud.DireccionReferencia)
+            };
+            if (!solicitud.TerritorioConfirmado)
+                ubicacion.Add(Texto(solicitud.AvisoTerritorio));
+            else if (solicitud.ZonaHistorica.Length != 0)
+                ubicacion.Add(Texto($"Zona histórica: {solicitud.ZonaHistorica}"));
+            _contenido.Add(Tarjeta(ubicacion.ToArray()));
             var equipos = new List<View> { Texto("Equipos electrónicos", "TituloVisual") };
             foreach (var equipo in fila.Equipos)
                 equipos.Add(Texto($"{equipo.Categoria} · {equipo.Cantidad} {(equipo.Cantidad == 1 ? "unidad" : "unidades")} · {equipo.PesoEstimado:0.##} kg"));
@@ -109,7 +116,10 @@ internal sealed class ConsultaCiudadanaPage : ContentPage
 
     private static string Tono(ResumenSolicitudCiudadana fila) => fila.FechaProgramada.HasValue ? "azul"
         : fila.Solicitud.UbicacionPendiente ? "ambar"
-        : ElegibilidadRecogida.ZonaAdmitida(fila.Solicitud.Zona) ? "verde" : "gris";
+        : !fila.Solicitud.TerritorioConfirmado && ElegibilidadRecogida.ZonaAdmitida(fila.Solicitud.Zona) ? "verde" : "gris";
+
+    private static string AccionUbicacion(ResumenSolicitudCiudadana fila) =>
+        fila.PuedeCompletarPunto ? "Completar ubicación" : "Confirmar territorio";
 
     internal static Border TarjetaSolicitud(ResumenSolicitudCiudadana fila, INavigation navegacion)
     {
@@ -121,10 +131,12 @@ internal sealed class ConsultaCiudadanaPage : ContentPage
         };
         if (fila.FechaProgramada is { } fecha)
             contenido.Add(ConIcono("calendario", EstadoVisual($"Fecha programada · {fecha:d 'de' MMMM 'de' yyyy}", "azul")));
+        if (!solicitud.TerritorioConfirmado)
+            contenido.Add(Texto(solicitud.AvisoTerritorio));
         contenido.Add(Texto(fila.ProximoPaso));
         contenido.Add(Boton("Ver detalles", () => navegacion.PushModalAsync(new ConsultaCiudadanaPage(fila))));
-        if (fila.PuedeCompletarPunto)
-            contenido.Add(Boton("Completar ubicación", () => navegacion.PushModalAsync(new CompletarUbicacionPage(solicitud.Id))));
+        if (fila.PuedeGestionarUbicacion)
+            contenido.Add(Boton(AccionUbicacion(fila), () => navegacion.PushModalAsync(new CompletarUbicacionPage(solicitud.Id))));
         return Tarjeta(contenido.ToArray());
     }
 }

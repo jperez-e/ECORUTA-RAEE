@@ -21,6 +21,9 @@ internal sealed class ServicioTerritorial
 
     internal Task<CatalogoTerritorial> CargarAsync() => _catalogo.Value;
 
+    internal CatalogoTerritorial? CatalogoCargado =>
+        _catalogo.IsValueCreated && _catalogo.Value.IsCompletedSuccessfully ? _catalogo.Value.Result : null;
+
     private static async Task<CatalogoTerritorial> LeerAsync(Func<Task<Stream>> abrirRecurso)
     {
         await using var recurso = await abrirRecurso().ConfigureAwait(false);

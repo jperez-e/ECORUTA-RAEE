@@ -5,7 +5,7 @@ namespace ECORUTA_RAEE.Services;
 
 internal sealed class EcoRutaDatabase
 {
-    private const int SchemaVersion = 6;
+    private const int SchemaVersion = 7;
     private const string FileName = "ecoruta-raee.db3";
     private static readonly Lazy<EcoRutaDatabase> DefaultInstance =
         new(() => new EcoRutaDatabase(Path.Combine(FileSystem.AppDataDirectory, FileName)));
@@ -108,6 +108,30 @@ internal sealed class EcoRutaDatabase
             connection.Execute("ALTER TABLE Solicitudes ADD COLUMN UsuarioId INTEGER REFERENCES Usuarios (Id) ON DELETE RESTRICT");
             connection.Execute("CREATE INDEX IX_Solicitudes_UsuarioId ON Solicitudes (UsuarioId)");
             connection.Execute("PRAGMA user_version = 6");
+        }
+        if (version < 7)
+        {
+            connection.Execute("ALTER TABLE Solicitudes ADD COLUMN MunicipioTerritorialId TEXT");
+            connection.Execute("ALTER TABLE Solicitudes ADD COLUMN DistritoMunicipalId TEXT");
+            connection.Execute("ALTER TABLE Solicitudes ADD COLUMN SectorLocalidad TEXT");
+            connection.Execute("""
+                CREATE TRIGGER ImpedirTerritorioEnJornadaHistorica BEFORE INSERT ON JornadaSolicitudes
+                WHEN EXISTS (SELECT 1 FROM Solicitudes WHERE Id = NEW.SolicitudId AND MunicipioTerritorialId IS NOT NULL)
+                BEGIN
+                    SELECT RAISE(ABORT, 'La programación territorial aún no está habilitada.');
+                END
+                """);
+            connection.Execute("""
+                CREATE TRIGGER ProtegerTerritorioSolicitudAsignada
+                BEFORE UPDATE OF MunicipioTerritorialId, DistritoMunicipalId, SectorLocalidad ON Solicitudes
+                WHEN (NEW.MunicipioTerritorialId IS NOT OLD.MunicipioTerritorialId
+                   OR NEW.DistritoMunicipalId IS NOT OLD.DistritoMunicipalId OR NEW.SectorLocalidad IS NOT OLD.SectorLocalidad)
+                 AND EXISTS (SELECT 1 FROM JornadaSolicitudes WHERE SolicitudId = OLD.Id AND Activa = 1)
+                BEGIN
+                    SELECT RAISE(ABORT, 'La solicitud está asignada a una jornada activa.');
+                END
+                """);
+            connection.Execute("PRAGMA user_version = 7");
         }
     }
 

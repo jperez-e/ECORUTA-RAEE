@@ -28,6 +28,7 @@ public partial class SolicitudFormPage : ContentPage, IQueryAttributable, IFormu
             PermitirCoordenadasAvanzadas = Autenticacion.Instancia.Actual?.Rol == RolUsuario.Gestor
         };
         _viewModel.VolverAPortada = Autenticacion.Instancia.Actual?.Rol == RolUsuario.Ciudadano;
+        CamposTerritorio.Usar(_viewModel.Territorio);
         if (_viewModel.VolverAPortada)
             _viewModel.MostrarConfirmacionCiudadana = fila =>
                 Shell.Current.Navigation.PushModalAsync(new ConsultaCiudadanaPage(fila, confirmacion: true));
@@ -62,13 +63,8 @@ public partial class SolicitudFormPage : ContentPage, IQueryAttributable, IFormu
         _abriendoModal = true;
         try
         {
-            bool asignada = _solicitudId is int id && await SolicitudService.Instancia.TieneAsignacionActivaAsync(id);
-            var vigente = asignada && _solicitudId is int asignadaId
-                ? await SolicitudService.Instancia.ObtenerPorIdAsync(asignadaId) : null;
             await Navigation.PushModalAsync(new SelectorUbicacionPage(
-                _viewModel.ObtenerPuntoRecogida(), vigente?.Zona ?? _viewModel.ZonaSeleccionada,
-                vigente?.SectorOtraZona ?? _viewModel.SectorOtraZona, _viewModel.AplicarUbicacion,
-                bloquearZona: asignada, requierePunto: true, conservarZonaFormulario: true));
+                _viewModel.ObtenerPuntoRecogida(), _viewModel.AplicarPuntoRecogida));
         }
         catch (Exception ex) when (ex is InvalidOperationException or SQLite.SQLiteException or IOException)
         {
@@ -83,11 +79,11 @@ public partial class SolicitudFormPage : ContentPage, IQueryAttributable, IFormu
     private async Task IrAAsync(VisualElement campo, bool enfocar = false)
     {
         await FormularioScroll.ScrollToAsync(campo, ScrollToPosition.Start, true);
-        if (enfocar && campo is Entry or Editor)
+        if (enfocar && campo is Entry or Editor or Picker)
             campo.Focus();
     }
 
-    private async void CambiarUbicacion_Clicked(object? sender, EventArgs e) => await IrAAsync(CampoZona);
+    private async void CambiarUbicacion_Clicked(object? sender, EventArgs e) => await IrAAsync(CamposTerritorio);
     private async void CambiarEquipos_Clicked(object? sender, EventArgs e) => await IrAAsync(SeccionEquipos);
 
     private async void Guardar_Clicked(object? sender, EventArgs e)
@@ -110,14 +106,15 @@ public partial class SolicitudFormPage : ContentPage, IQueryAttributable, IFormu
         VisualElement? campo =
             _viewModel.ErrorNombreContacto.Length > 0 ? CampoNombre :
             _viewModel.ErrorTelefonoContacto.Length > 0 ? CampoTelefono :
-            _viewModel.TieneErrorZona ? _viewModel.EsOtraZona && _viewModel.SectorOtraZona.Trim().Length is 0 or > 100
-                ? CampoSector : CampoZona :
+            CamposTerritorio.PrimerCampoConError ?? (
+            _viewModel.TieneErrorZona ? CamposTerritorio :
             _viewModel.TieneErrorDireccion ? CampoReferencia :
             _viewModel.TieneErrorLatitud ? CampoLatitud :
             _viewModel.TieneErrorLongitud ? CampoLongitud :
             _viewModel.ErrorEquipos.Length > 0 ? BuscarErrorEquipo() :
             _viewModel.TieneErrorPeso ? CampoPesoManual :
-            _viewModel.TieneErrorCodigo ? CampoCodigo : null;
+            _viewModel.TieneErrorCodigo ? CampoCodigo :
+            _viewModel.RevisarPuntoTerritorial ? AccionMapa : null);
         if (campo is not null)
             await IrAAsync(campo, true);
     }
@@ -158,6 +155,7 @@ public partial class SolicitudFormPage : ContentPage, IQueryAttributable, IFormu
                 }
                 else
                 {
+                    await ServicioTerritorial.Instancia.CargarAsync();
                     _viewModel.PrepararNuevaSolicitud();
                     _viewModel.FormularioDisponible = true;
                 }
@@ -174,6 +172,8 @@ public partial class SolicitudFormPage : ContentPage, IQueryAttributable, IFormu
     private string Capturar() => JsonSerializer.Serialize(new
     {
         _viewModel.ZonaSeleccionada, _viewModel.SectorOtraZona,
+        ProvinciaTerritorial = _viewModel.Territorio.Provincia?.Id, MunicipioTerritorial = _viewModel.Territorio.Municipio?.Id,
+        DistritoMunicipal = _viewModel.Territorio.Distrito?.Id, SectorLocalidad = _viewModel.Territorio.Sector,
         _viewModel.NombreContacto, _viewModel.TelefonoContacto, _viewModel.PrefijoContacto,
         _viewModel.DireccionReferencia, _viewModel.LatitudTexto, _viewModel.LongitudTexto,
         _viewModel.PersonalizarCodigo, _viewModel.CodigoTexto, _viewModel.PesoTexto,

@@ -8,6 +8,7 @@ public partial class SolicitudService
 {
     private const string CamposResumen = """
         s.Id, s.CodigoSolicitud, s.FechaRegistro, s.Zona, s.SectorOtraZona,
+        s.MunicipioTerritorialId, s.DistritoMunicipalId, s.SectorLocalidad,
         s.DireccionReferencia, s.Latitud, s.Longitud, s.Estado, s.PesoTotalEstimado
         """;
     private const string OrigenConFecha = """
@@ -56,6 +57,7 @@ public partial class SolicitudService
     private async Task<T> LeerConsistenteAsync<T>(Func<SQLiteConnection, T> leer, CancellationToken cancelar)
     {
         cancelar.ThrowIfCancellationRequested();
+        await ServicioTerritorial.Instancia.CargarAsync().WaitAsync(cancelar).ConfigureAwait(false);
         var db = await Database.GetConnectionAsync().ConfigureAwait(false);
         T resultado = default!;
         await db.RunInTransactionAsync(c =>
@@ -75,7 +77,7 @@ public partial class SolicitudService
         string donde = filtrar ? $"""
             WHERE ecoruta_filtrar(s.CodigoSolicitud, s.Zona, s.SectorOtraZona, s.DireccionReferencia,
                 s.Estado, s.Latitud, s.Longitud, j.FechaProgramada IS NOT NULL,
-                ({TieneTelefono}), ?, ?)
+                ({TieneTelefono}), s.MunicipioTerritorialId, s.DistritoMunicipalId, s.SectorLocalidad, ?, ?)
             """ : "";
         object[] argumentos = filtrar ? [JornadaRecoleccion.Programada, (int)filtro, termino] : [JornadaRecoleccion.Programada];
         int total = filtrar
@@ -106,7 +108,10 @@ public partial class SolicitudService
         object[] argumentos = [propietario];
         if (termino.Length != 0)
         {
-            donde += " AND ecoruta_buscar(s.CodigoSolicitud, s.Zona, s.SectorOtraZona, s.DireccionReferencia, ?)";
+            donde += """
+                 AND ecoruta_buscar(s.CodigoSolicitud, s.Zona, s.SectorOtraZona, s.DireccionReferencia,
+                    s.MunicipioTerritorialId, s.DistritoMunicipalId, s.SectorLocalidad, ?)
+                """;
             argumentos = [propietario, termino];
         }
         int total = c.ExecuteScalar<int>($"SELECT COUNT(*) FROM Solicitudes s {donde}", argumentos);
@@ -162,32 +167,44 @@ public partial class SolicitudService
                 throw new InvalidOperationException("No se pudieron configurar los filtros de solicitudes en SQLite.");
         }
 
-        Registrar("ecoruta_buscar", 5, static (ctx, _, v) =>
-            raw.sqlite3_result_int(ctx, CoincideTexto(Texto(v[0]), Texto(v[1]), Texto(v[2]), Texto(v[3]), Texto(v[4])) ? 1 : 0));
-        Registrar("ecoruta_filtrar", 11, static (ctx, _, v) =>
+        Registrar("ecoruta_buscar", 8, static (ctx, _, v) =>
+            raw.sqlite3_result_int(ctx, CoincideTexto(Texto(v[0]), NombreUbicacion(v, 4, 1, 2), Texto(v[3]), Texto(v[7])) ? 1 : 0));
+        Registrar("ecoruta_filtrar", 14, static (ctx, _, v) =>
         {
             var fila = new SolicitudGestion
             {
                 CodigoSolicitud = Texto(v[0]), Zona = Texto(v[1]), SectorOtraZona = Texto(v[2]),
                 DireccionReferencia = Texto(v[3]), Estado = Texto(v[4]), Latitud = Coordenada(v[5]), Longitud = Coordenada(v[6]),
-                EnJornadaActiva = raw.sqlite3_value_int(v[7]) == 1, TieneTelefono = raw.sqlite3_value_int(v[8]) == 1
+                EnJornadaActiva = raw.sqlite3_value_int(v[7]) == 1, TieneTelefono = raw.sqlite3_value_int(v[8]) == 1,
+                MunicipioTerritorialId = TextoOpcional(v[9]), DistritoMunicipalId = TextoOpcional(v[10]), SectorLocalidad = TextoOpcional(v[11])
             };
-            string termino = Texto(v[10]);
-            bool coincide = fila.Coincide((FiltroGestion)raw.sqlite3_value_int(v[9])) &&
-                (termino.Length == 0 || CoincideTexto(fila.CodigoSolicitud, fila.Zona, fila.SectorOtraZona,
+            string termino = Texto(v[13]);
+            bool coincide = fila.Coincide((FiltroGestion)raw.sqlite3_value_int(v[12])) &&
+                (termino.Length == 0 || CoincideTexto(fila.CodigoSolicitud, fila.ZonaVisible,
                     fila.DireccionReferencia, termino) || fila.DisponibilidadOperativa.Contains(termino, StringComparison.OrdinalIgnoreCase));
             raw.sqlite3_result_int(ctx, coincide ? 1 : 0);
         });
     }
 
     private static string Texto(sqlite3_value valor) => raw.sqlite3_value_text(valor).utf8_to_string() ?? "";
+    private static string? TextoOpcional(sqlite3_value valor) => raw.sqlite3_value_text(valor).utf8_to_string();
+
+    private static string NombreUbicacion(IReadOnlyList<sqlite3_value> valores, int territorio, int zona, int sector)
+    {
+        if (TextoOpcional(valores[territorio]) is { } municipio)
+            return new DireccionTerritorial(municipio, TextoOpcional(valores[territorio + 1]), TextoOpcional(valores[territorio + 2]))
+                .Formatear(ServicioTerritorial.Instancia.CatalogoCargado);
+        string etiqueta = Texto(valores[zona]);
+        string detalle = Texto(valores[sector]);
+        return string.IsNullOrWhiteSpace(detalle) ? etiqueta : $"{etiqueta} · {detalle}";
+    }
 
     private static double? Coordenada(sqlite3_value valor) =>
         raw.sqlite3_value_type(valor) == raw.SQLITE_NULL ? null : raw.sqlite3_value_double(valor);
 
-    private static bool CoincideTexto(string codigo, string zona, string? sector, string direccion, string termino) =>
+    private static bool CoincideTexto(string codigo, string lugar, string direccion, string termino) =>
         codigo.Contains(termino, StringComparison.OrdinalIgnoreCase) ||
-        (string.IsNullOrWhiteSpace(sector) ? zona : $"{zona} · {sector}").Contains(termino, StringComparison.OrdinalIgnoreCase) ||
+        lugar.Contains(termino, StringComparison.OrdinalIgnoreCase) ||
         direccion.Contains(termino, StringComparison.OrdinalIgnoreCase);
 
     private sealed class FilaCiudadana : SolicitudRecoleccion

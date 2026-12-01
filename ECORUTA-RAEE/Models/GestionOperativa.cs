@@ -11,8 +11,9 @@ public sealed class SolicitudGestion : SolicitudRecoleccion
     public bool TieneTelefono { get; set; }
     public bool TieneFecha => FechaProgramada.HasValue;
     public string ContactoVisible => TieneTelefono ? "Teléfono disponible" : "Sin teléfono registrado";
-    public string ZonaVisible => string.IsNullOrWhiteSpace(SectorOtraZona) ? Zona : $"{Zona} · {SectorOtraZona}";
+    public string ZonaVisible => LugarRecogida;
     public string EstadoGestion => EnJornadaActiva ? "Programada" : UbicacionPendiente ? "Ubicación pendiente"
+        : TerritorioConfirmado ? "Programación territorial pendiente"
         : Zona == ElegibilidadRecogida.OtraZona ? "Otra zona"
         : ElegibilidadRecogida.EsElegible(this) ? "Disponible para jornada" : Estado;
 
@@ -21,7 +22,7 @@ public sealed class SolicitudGestion : SolicitudRecoleccion
         FiltroGestion.Disponibles => ElegibilidadRecogida.EsElegible(this),
         FiltroGestion.Programadas => EnJornadaActiva,
         FiltroGestion.SinUbicacion => UbicacionPendiente,
-        FiltroGestion.OtraZona => Zona.Equals(ElegibilidadRecogida.OtraZona, StringComparison.OrdinalIgnoreCase),
+        FiltroGestion.OtraZona => !TerritorioConfirmado && Zona.Equals(ElegibilidadRecogida.OtraZona, StringComparison.OrdinalIgnoreCase),
         FiltroGestion.ProgramadasSinTelefono => EnJornadaActiva && !TieneTelefono,
         _ => true
     };

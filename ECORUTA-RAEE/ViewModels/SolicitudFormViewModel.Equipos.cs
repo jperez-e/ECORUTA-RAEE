@@ -12,13 +12,12 @@ public partial class SolicitudFormViewModel
     private IReadOnlyList<ResiduoElectronico> _equiposOriginales = Array.Empty<ResiduoElectronico>();
     private double _pesoOriginal;
 
-    public SolicitudFormViewModel() => Equipos = new(_equipos);
-
     public ReadOnlyObservableCollection<EquipoBorradorViewModel> Equipos { get; }
     public long UnidadesEquipos => _equipos.Sum(e => (long)e.Unidades);
     public bool SinEquipos => _equipos.Count == 0;
     public double PesoResumen => PesoEditable ? PesoManualParaResumen() : _equipos.Sum(e => e.Peso);
-    public string ZonaResumen => ZonaSeleccionada ?? "Zona por seleccionar";
+    public string ZonaResumen => Territorio.Resumen.Length != 0 ? Territorio.Resumen
+        : solicitudOriginal?.LugarRecogida ?? ZonaSeleccionada ?? "Territorio por seleccionar";
 
     [ObservableProperty] private string errorEquipos = string.Empty;
 

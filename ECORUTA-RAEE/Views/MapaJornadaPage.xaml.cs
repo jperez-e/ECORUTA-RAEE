@@ -44,7 +44,7 @@ public partial class MapaJornadaPage : ContentPage
                 var fila = (await SolicitudService.Instancia.ObtenerVistaCiudadanaAsync(solicitudId)).SingleOrDefault();
                 if (fila?.Solicitud is { } s && Coordenadas.SonValidas(s))
                     BindingContext = new MapaJornada("Ubicación de recogida", s.Estado, "",
-                        0, [new(s.Id, null, s.CodigoSolicitud, s.DireccionReferencia, s.Zona,
+                        0, [new(s.Id, null, s.CodigoSolicitud, s.DireccionReferencia, s.LugarRecogida,
                             $"{s.PesoTotalEstimado:0.##} kg", null, s.Latitud, s.Longitud)]);
                 return;
             }

@@ -370,7 +370,7 @@ internal sealed class JornadaService
     {
         var umbrales = LeerUmbrales(connection);
         var pendientes = connection.Query<SolicitudRecoleccion>("""
-            SELECT s.Zona, s.Estado, s.PesoTotalEstimado, s.Latitud, s.Longitud
+            SELECT s.Zona, s.Estado, s.PesoTotalEstimado, s.Latitud, s.Longitud, s.MunicipioTerritorialId
             FROM Solicitudes s WHERE
             """ + " " + FiltroDisponible);
         var elegibles = pendientes.Where(ElegibilidadRecogida.EsElegible)
@@ -380,7 +380,7 @@ internal sealed class JornadaService
             .OrderByDescending(z => z.AlcanzaUmbral)
             .ThenBy(z => z.Zona)
             .ToList();
-        return (umbrales, zonas, pendientes.Count(s => !EsZonaEspecifica(s.Zona)),
+        return (umbrales, zonas, pendientes.Count(s => !s.TerritorioConfirmado && !EsZonaEspecifica(s.Zona)),
             connection.Query<SolicitudRecoleccion>(
                 "SELECT Latitud, Longitud FROM Solicitudes WHERE Estado = ?", ElegibilidadRecogida.Pendiente)
                 .Count(s => s.UbicacionPendiente));

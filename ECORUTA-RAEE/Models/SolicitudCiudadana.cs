@@ -11,6 +11,7 @@ internal record ResumenSolicitudCiudadana(SolicitudRecoleccion Solicitud, int Re
 
     internal string EstadoVisual => FechaProgramada.HasValue ? "Programada"
         : Solicitud.UbicacionPendiente ? "Ubicación pendiente"
+        : Solicitud.TerritorioConfirmado ? "Programación territorial pendiente"
         : !ElegibilidadRecogida.ZonaAdmitida(Solicitud.Zona) ? "Fuera de agrupación"
         : Solicitud.Estado == ElegibilidadRecogida.Pendiente ? "En espera" : "Registrada";
 
@@ -18,6 +19,10 @@ internal record ResumenSolicitudCiudadana(SolicitudRecoleccion Solicitud, int Re
         ? Solicitud.UbicacionPendiente
             ? "Hay una fecha programada. Completa el punto de recogida."
             : "Consulta la fecha y la referencia de recogida."
+        : Solicitud.TerritorioConfirmado
+            ? Solicitud.UbicacionPendiente
+                ? "Puedes completar el punto más adelante. La programación territorial todavía no está habilitada."
+                : "La programación de jornadas para este territorio todavía no está habilitada."
         : !ElegibilidadRecogida.ZonaAdmitida(Solicitud.Zona)
             ? Solicitud.UbicacionPendiente
                 ? "Completa el punto de recogida cuando tengas conexión. Esta zona está fuera de la agrupación automática actual."
@@ -29,6 +34,8 @@ internal record ResumenSolicitudCiudadana(SolicitudRecoleccion Solicitud, int Re
     internal bool PuedeCompletarPunto =>
         Solicitud.UbicacionPendiente && Solicitud.Estado == ElegibilidadRecogida.Pendiente;
 
-    internal string ZonaConSector => string.IsNullOrWhiteSpace(Solicitud.SectorOtraZona)
-        ? Solicitud.Zona : $"{Solicitud.Zona} · {Solicitud.SectorOtraZona}";
+    internal bool PuedeConfirmarTerritorio => !FechaProgramada.HasValue && !Solicitud.TerritorioConfirmado &&
+        Solicitud.Estado == ElegibilidadRecogida.Pendiente;
+    internal bool PuedeGestionarUbicacion => PuedeCompletarPunto || PuedeConfirmarTerritorio;
+    internal string ZonaConSector => Solicitud.LugarRecogida;
 }

@@ -7,12 +7,16 @@ namespace ECORUTA_RAEE.Views;
 
 internal sealed class CompletarUbicacionPage : ContentPage
 {
-    private SeleccionUbicacion? _ubicacion;
+    private PuntoRecogida? _punto;
+    private readonly TerritorioSolicitudViewModel _territorio = new();
+    private string _sectorOriginal = "";
+    private bool _puedeConfirmarTerritorio;
     private bool _guardando;
     private bool _cerrando;
 
     private readonly int _id;
     private bool _cargando;
+    private bool _cargada;
 
     internal CompletarUbicacionPage(int id)
     {
@@ -25,7 +29,7 @@ internal sealed class CompletarUbicacionPage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
-        if (_cargando)
+        if (_cargando || _cargada)
             return;
         _cargando = true;
         try
@@ -33,8 +37,14 @@ internal sealed class CompletarUbicacionPage : ContentPage
             await OperacionBaseDatos.EjecutarAsync(async () =>
             {
                 var fila = (await SolicitudService.Instancia.ObtenerVistaCiudadanaAsync(_id)).SingleOrDefault();
-                if (fila is { PuedeCompletarPunto: true })
-                    Mostrar(fila.Solicitud);
+                if (fila is { PuedeGestionarUbicacion: true })
+                {
+                    _territorio.Cargar(await ServicioTerritorial.Instancia.CargarAsync(), fila.Solicitud);
+                    _sectorOriginal = _territorio.Sector;
+                    _puedeConfirmarTerritorio = fila.PuedeConfirmarTerritorio;
+                    Mostrar(fila);
+                    _cargada = true;
+                }
                 else
                     Content = Boton("Solicitud no disponible · Volver", () => Navigation.PopModalAsync());
             });
@@ -42,49 +52,74 @@ internal sealed class CompletarUbicacionPage : ContentPage
         finally { _cargando = false; }
     }
 
-    private void Mostrar(SolicitudRecoleccion solicitud)
+    private void Mostrar(SolicitudCiudadana fila)
     {
+        var solicitud = fila.Solicitud;
         Title = "Completar ubicación";
         Style = Estilo("CanvasVisual");
-        var estado = Texto(_ubicacion is null ? "Ubicación por completar" : $"Ubicación seleccionada · {_ubicacion.Zona}. Guarda para aplicar el cambio.");
+        var estado = Texto(solicitud.UbicacionPendiente ? "Ubicación por completar" : "La solicitud ya tiene un punto de recogida.");
         var contenido = new VerticalStackLayout { Padding = MargenPantalla, Spacing = EspacioGrupo };
         contenido.Add(new EncabezadoSecundario(Title, ConfirmarSalidaAsync));
         contenido.Add(Tarjeta(Texto(solicitud.CodigoSolicitud, "TituloVisual"),
-            Texto(solicitud.Zona), Texto(solicitud.DireccionReferencia)));
-        contenido.Add(estado);
-        contenido.Add(Boton("Elegir en el mapa", () => OperacionBaseDatos.EjecutarAsync(async () =>
+            Texto(solicitud.LugarRecogida), Texto(solicitud.DireccionReferencia)));
+        var editor = new EditorTerritorio();
+        if (fila.PuedeConfirmarTerritorio)
         {
-            bool asignada = await SolicitudService.Instancia.TieneAsignacionActivaAsync(solicitud.Id);
-            await Navigation.PushModalAsync(new SelectorUbicacionPage(
-                _ubicacion?.Punto, asignada ? solicitud.Zona : _ubicacion?.Zona ?? solicitud.Zona,
-                asignada ? solicitud.SectorOtraZona : _ubicacion?.Sector ?? solicitud.SectorOtraZona, ubicacion =>
+            editor.Usar(_territorio);
+            contenido.Add(Texto("Territorio por confirmar", "TituloVisual"));
+            contenido.Add(Texto("Selecciona el territorio y verifica que corresponda a la referencia y al punto de recogida."));
+            contenido.Add(editor);
+        }
+        contenido.Add(estado);
+        if (fila.PuedeCompletarPunto)
+        {
+            contenido.Add(Boton("Elegir en el mapa", () => OperacionBaseDatos.EjecutarAsync(async () =>
+                await Navigation.PushModalAsync(new SelectorUbicacionPage(_punto, punto =>
                 {
-                    _ubicacion = ubicacion;
-                    estado.Text = $"Ubicación seleccionada · {ubicacion.Zona}. Guarda para aplicar el cambio.";
-                }, bloquearZona: asignada, requierePunto: true, conservarZonaFormulario: true));
-        })));
+                    _punto = punto;
+                    estado.Text = "Punto seleccionado. Guarda para aplicar el cambio.";
+                })))));
+        }
+        var scroll = new ScrollView { Content = contenido };
         contenido.Add(Boton("Guardar ubicación", GuardarAsync, principal: true));
-        Content = new ScrollView { Content = contenido };
+        Content = scroll;
 
         async Task GuardarAsync()
         {
-            if (_cerrando)
+            if (_cerrando || _guardando)
                 return;
-            if (_ubicacion is not { Punto: not null } ubicacion)
+            bool confirmaTerritorio = fila.PuedeConfirmarTerritorio &&
+                (_territorio.HaySeleccion || _territorio.Sector != _sectorOriginal || _punto is null);
+            if (confirmaTerritorio && !_territorio.Validar(obligatorio: true))
             {
-                estado.Text = "Selecciona un punto y confirma la zona.";
+                if (editor.PrimerCampoConError is { } campo)
+                {
+                    await scroll.ScrollToAsync(campo, ScrollToPosition.Start, true);
+                    campo.Focus();
+                }
                 return;
             }
+            if (!confirmaTerritorio && _punto is null)
+            {
+                estado.Text = "Selecciona un punto en el mapa.";
+                return;
+            }
+            if (confirmaTerritorio && (!solicitud.UbicacionPendiente || _punto is not null) &&
+                !await DisplayAlertAsync("Revisar punto de recogida",
+                    "Confirma que el punto seleccionado corresponde al territorio y a la referencia.",
+                    "Sí, guardar", "Seguir editando"))
+                return;
             _guardando = true;
             contenido.IsEnabled = false;
             try
             {
                 await OperacionBaseDatos.EjecutarAsync(async () =>
                 {
-                    if (await SolicitudService.Instancia.CompletarUbicacionAsync(solicitud, ubicacion))
+                    if (await SolicitudService.Instancia.ConfirmarUbicacionTerritorialAsync(solicitud,
+                        confirmaTerritorio ? _territorio.Direccion : null, _punto))
                         await Navigation.PopModalAsync();
                     else
-                        estado.Text = "La solicitud cambió o pertenece a una jornada activa. Actualiza el listado. Para cambiar la zona asignada, el gestor debe cancelar primero la jornada.";
+                        estado.Text = "La solicitud cambió o pertenece a una jornada activa. Actualiza el listado antes de guardar.";
                 });
             }
             finally
@@ -102,7 +137,8 @@ internal sealed class CompletarUbicacionPage : ContentPage
         _cerrando = true;
         try
         {
-            if (_ubicacion is not null && !await DisplayAlertAsync("Cambios sin guardar",
+            if ((_punto is not null || (_puedeConfirmarTerritorio && (_territorio.HaySeleccion || _territorio.Sector != _sectorOriginal))) &&
+                !await DisplayAlertAsync("Cambios sin guardar",
                 "La ubicación seleccionada todavía no se ha guardado.", "Descartar", "Seguir editando"))
                 return;
             if (Navigation.ModalStack.LastOrDefault() == this)

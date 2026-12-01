@@ -31,6 +31,10 @@ public partial class SolicitudService
     public async Task CrearAsync(SolicitudRecoleccion solicitud, int? numeroPersonalizado = null)
     {
         Autenticacion.Instancia.Exigir(RolUsuario.Gestor);
+        ValidarUbicacion(solicitud);
+        await ValidarTerritorioAsync(solicitud.Territorio, obligatorio: true);
+        if (solicitud.DireccionReferencia.Trim().Length is < 5 or > 150)
+            throw new ArgumentException("Introduce una dirección o referencia de 5 a 150 caracteres.", nameof(solicitud));
         var db = await Database.GetConnectionAsync();
         SolicitudRecoleccion nueva = null!;
         await db.RunInTransactionAsync(connection => nueva = Insertar(connection, solicitud, numeroPersonalizado));
@@ -44,8 +48,7 @@ public partial class SolicitudService
         {
             FechaRegistro = DateTime.Now,
             UsuarioId = ciudadano?.Id,
-            Zona = solicitud.Zona,
-            SectorOtraZona = solicitud.SectorOtraZona,
+            Zona = string.Empty,
             NombreContacto = ciudadano is null ? solicitud.NombreContacto : ciudadano.Nombre,
             TelefonoContacto = ciudadano is null ? solicitud.TelefonoContacto : ciudadano.Telefono,
             DireccionReferencia = solicitud.DireccionReferencia,
@@ -54,6 +57,7 @@ public partial class SolicitudService
             Estado = ciudadano is not null ? ElegibilidadRecogida.Pendiente : solicitud.Estado,
             PesoTotalEstimado = solicitud.PesoTotalEstimado
         };
+        solicitud.Territorio.AplicarA(nueva);
         ValidarUbicacion(nueva);
         if (ciudadano is null)
             ValidarContactoAdministrativo(nueva);
@@ -78,6 +82,9 @@ public partial class SolicitudService
         solicitud.Estado = nueva.Estado;
         solicitud.NombreContacto = nueva.NombreContacto;
         solicitud.TelefonoContacto = nueva.TelefonoContacto;
+        solicitud.Zona = nueva.Zona;
+        solicitud.SectorOtraZona = nueva.SectorOtraZona;
+        nueva.Territorio.AplicarA(solicitud);
     }
 
     public async Task<bool> ActualizarAsync(
@@ -85,6 +92,7 @@ public partial class SolicitudService
         int? numeroPersonalizado = null)
     {
         Autenticacion.Instancia.Exigir(RolUsuario.Gestor);
+        await ValidarTerritorioAsync(solicitud.Territorio, obligatorio: false);
         var db = await Database.GetConnectionAsync();
         string? codigo = numeroPersonalizado is int numero ? FormatearCodigo(numero) : null;
         bool actualizado = false;
@@ -100,8 +108,13 @@ public partial class SolicitudService
     {
         ValidarUbicacion(solicitud);
         var vigente = connection.Find<SolicitudRecoleccion>(solicitud.Id);
+        if (vigente is null)
+            return false;
+        if (vigente.TerritorioConfirmado && solicitud.Territorio.Vacia)
+            throw new TerritorioSolicitudInvalidoException();
+        bool cambiaTerritorio = solicitud.Territorio != vigente.Territorio;
         ValidarContactoAdministrativo(solicitud, vigente);
-        if (solicitud.UbicacionPendiente && vigente is { UbicacionPendiente: false } &&
+        if ((cambiaTerritorio || (solicitud.UbicacionPendiente && !vigente.UbicacionPendiente)) &&
             connection.ExecuteScalar<int>("SELECT EXISTS(SELECT 1 FROM JornadaSolicitudes WHERE SolicitudId = ? AND Activa = 1)",
                 solicitud.Id) == 1)
             throw new UbicacionAsignadaException();
@@ -110,13 +123,17 @@ public partial class SolicitudService
                 UPDATE Solicitudes
                 SET CodigoSolicitud = COALESCE(?, CodigoSolicitud),
                     Zona = ?, SectorOtraZona = ?, DireccionReferencia = ?, Latitud = ?, Longitud = ?,
+                    MunicipioTerritorialId = ?, DistritoMunicipalId = ?, SectorLocalidad = ?,
                     NombreContacto = ?, TelefonoContacto = ?,
                     PesoTotalEstimado = CASE
                         WHEN ? AND NOT EXISTS (SELECT 1 FROM Residuos WHERE SolicitudId = Solicitudes.Id)
                         THEN ? ELSE PesoTotalEstimado END
                 WHERE Id = ?
-                """, codigo, solicitud.Zona, solicitud.SectorOtraZona, solicitud.DireccionReferencia, solicitud.Latitud,
-                solicitud.Longitud, solicitud.NombreContacto, solicitud.TelefonoContacto, actualizarPesoManual, solicitud.PesoTotalEstimado, solicitud.Id));
+                """, codigo, cambiaTerritorio || vigente.TerritorioConfirmado ? vigente.Zona : solicitud.Zona,
+                cambiaTerritorio || vigente.TerritorioConfirmado ? vigente.SectorOtraZona : solicitud.SectorOtraZona,
+                solicitud.DireccionReferencia, solicitud.Latitud, solicitud.Longitud,
+                solicitud.MunicipioTerritorialId, solicitud.DistritoMunicipalId, solicitud.SectorLocalidad?.Trim(),
+                solicitud.NombreContacto, solicitud.TelefonoContacto, actualizarPesoManual, solicitud.PesoTotalEstimado, solicitud.Id));
 
         if (actualizadas == 1 && numeroPersonalizado is int numeroManual)
             ActualizarSecuencia(connection, numeroManual);
@@ -162,7 +179,7 @@ public partial class SolicitudService
         await db.RunInTransactionAsync(connection =>
         {
             var vigente = connection.Find<SolicitudRecoleccion>(original.Id);
-            if (vigente is null || !PuedeConsultar(actor, vigente) || vigente is not { Estado: ElegibilidadRecogida.Pendiente, UbicacionPendiente: true } ||
+            if (vigente is null || vigente.TerritorioConfirmado || !PuedeConsultar(actor, vigente) || vigente is not { Estado: ElegibilidadRecogida.Pendiente, UbicacionPendiente: true } ||
                 vigente.Zona != original.Zona || vigente.SectorOtraZona != original.SectorOtraZona ||
                 vigente.Latitud != original.Latitud || vigente.Longitud != original.Longitud)
                 return;
@@ -202,6 +219,7 @@ public partial class SolicitudService
     internal async Task<(SolicitudRecoleccion? Solicitud, List<ResiduoElectronico> Equipos)> ObtenerCompletaAsync(int id)
     {
         var actor = Autenticacion.Instancia.Exigir(RolUsuario.Ciudadano, RolUsuario.Gestor);
+        await ServicioTerritorial.Instancia.CargarAsync();
         var db = await Database.GetConnectionAsync();
         SolicitudRecoleccion? solicitud = null;
         List<ResiduoElectronico> equipos = new();
@@ -236,6 +254,7 @@ public partial class SolicitudService
             !double.IsFinite(borrador.Sum(e => e.PesoEstimado)))
             throw new InvalidOperationException("El borrador contiene equipos inválidos.");
 
+        await ValidarTerritorioAsync(solicitud.Territorio, obligatorio: nueva);
         var db = await Database.GetConnectionAsync();
         SolicitudRecoleccion? insertada = null;
         bool encontrado = true;
@@ -305,16 +324,16 @@ public partial class SolicitudService
     private static (int, int, string, string, int, double) ValoresEquipo(ResiduoElectronico equipo) =>
         (equipo.Id, equipo.SolicitudId, equipo.Categoria, equipo.Descripcion, equipo.Cantidad, equipo.PesoEstimado);
 
-    private static (string, string, string?, string, double?, double?, string, double, string?, string?) ValoresSolicitud(
+    private static (string, string, string?, string, double?, double?, string, double, string?, string?, DireccionTerritorial) ValoresSolicitud(
         SolicitudRecoleccion solicitud) =>
         (solicitud.CodigoSolicitud, solicitud.Zona, solicitud.SectorOtraZona, solicitud.DireccionReferencia,
             solicitud.Latitud, solicitud.Longitud, solicitud.Estado, solicitud.PesoTotalEstimado,
-            solicitud.NombreContacto, solicitud.TelefonoContacto);
+            solicitud.NombreContacto, solicitud.TelefonoContacto, solicitud.Territorio);
 
     private static void ValidarSolicitudCompleta(SolicitudRecoleccion solicitud, bool pesoManual, double? pesoActual)
     {
-        if (string.IsNullOrWhiteSpace(solicitud.Zona) || solicitud.DireccionReferencia.Trim().Length is < 5 or > 150 ||
-            (solicitud.Zona.Equals(ElegibilidadRecogida.OtraZona, StringComparison.OrdinalIgnoreCase) &&
+        if ((!solicitud.TerritorioConfirmado && string.IsNullOrWhiteSpace(solicitud.Zona)) || solicitud.DireccionReferencia.Trim().Length is < 5 or > 150 ||
+            (!solicitud.TerritorioConfirmado && solicitud.Zona.Equals(ElegibilidadRecogida.OtraZona, StringComparison.OrdinalIgnoreCase) &&
                 (string.IsNullOrWhiteSpace(solicitud.SectorOtraZona) || solicitud.SectorOtraZona.Trim().Length > 100)) ||
             (pesoManual && (!double.IsFinite(solicitud.PesoTotalEstimado) ||
                 solicitud.PesoTotalEstimado is < 0 or > 10000 ||
@@ -402,4 +421,4 @@ internal sealed class SolicitudModificadaException()
     : Exception("La solicitud cambió desde que se abrió el formulario.");
 
 internal sealed class UbicacionAsignadaException()
-    : Exception("Resuelve la jornada programada antes de quitar la ubicación.");
+    : Exception("Cancela primero la jornada activa para cambiar el territorio o quitar el punto de recogida.");

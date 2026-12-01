@@ -11,6 +11,7 @@
     <Compile Include="../../ECORUTA-RAEE/Models/*.cs" />
     <Compile Include="../../ECORUTA-RAEE/Services/*.cs" />
     <Compile Include="../../ECORUTA-RAEE/ViewModels/SolicitudFormViewModel*.cs" />
+    <Compile Include="../../ECORUTA-RAEE/ViewModels/TerritorioSolicitudViewModel.cs" />
     <Compile Include="../../ECORUTA-RAEE/ViewModels/EquipoBorradorViewModel.cs" />
     <Compile Include="../../ECORUTA-RAEE/ViewModels/OperacionBaseDatos.cs" />
     <Compile Include="../../ECORUTA-RAEE/ViewModels/PortadaDemoViewModel.cs" />

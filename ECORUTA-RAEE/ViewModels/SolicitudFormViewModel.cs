@@ -24,7 +24,18 @@ public partial class SolicitudFormViewModel : ObservableObject
     internal bool SalidaConfirmada { get; private set; }
     internal bool TelefonoCuentaRequerido { get; private set; }
 
-    public ObservableCollection<string> Zonas { get; } = new(ElegibilidadRecogida.Zonas);
+    internal TerritorioSolicitudViewModel Territorio { get; } = new();
+    private (string?, string?, string?) _territorioDelPunto;
+
+    public SolicitudFormViewModel()
+    {
+        Equipos = new(_equipos);
+        Territorio.PropertyChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(ZonaResumen));
+            OnPropertyChanged(nameof(RevisarPuntoTerritorial));
+        };
+    }
     public bool PermitirCoordenadasAvanzadas { get; init; } = true;
     public bool EsGestor => Autenticacion.Instancia.Actual?.Rol == RolUsuario.Gestor;
     public bool EsCiudadano => Autenticacion.Instancia.Actual?.Rol == RolUsuario.Ciudadano;
@@ -129,6 +140,10 @@ public partial class SolicitudFormViewModel : ObservableObject
     public bool PuedeQuitarUbicacion => TieneUbicacion && !(ZonaAsignada && solicitudOriginal is { UbicacionPendiente: false });
     public string TextoBotonMapa => TieneUbicacion ? "Ver o cambiar ubicación" : "Agregar ubicación (opcional)";
     public string EstadoUbicacion => TieneUbicacion ? "Ubicación agregada" : "Ubicación por completar";
+    public bool RevisarPuntoTerritorial => TieneUbicacion && _territorioDelPunto != Territorio.Identidad;
+    public bool EsTerritorioHistorico => EsEdicion && solicitudOriginal is { TerritorioConfirmado: false };
+    public string AvisoTerritorioHistorico => EsTerritorioHistorico
+        ? $"Zona histórica: {solicitudOriginal!.LugarRecogida}. Territorio por confirmar." : "";
 
     internal PuntoRecogida? ObtenerPuntoRecogida() =>
         TryLeerCoordenada(LatitudTexto, Coordenadas.LimiteLatitud, out double latitud) &&
@@ -137,8 +152,10 @@ public partial class SolicitudFormViewModel : ObservableObject
 
     internal void AplicarPuntoRecogida(PuntoRecogida punto)
     {
+        _territorioDelPunto = Territorio.Identidad;
         LatitudTexto = punto.Latitud.ToString("R", CultureInfo.InvariantCulture);
         LongitudTexto = punto.Longitud.ToString("R", CultureInfo.InvariantCulture);
+        OnPropertyChanged(nameof(RevisarPuntoTerritorial));
     }
 
     internal void AplicarUbicacion(SeleccionUbicacion seleccion)
@@ -161,6 +178,13 @@ public partial class SolicitudFormViewModel : ObservableObject
         LongitudTexto = string.Empty;
     }
 
+    [RelayCommand]
+    private void ConfirmarPuntoTerritorial()
+    {
+        if (PermitirCoordenadasAvanzadas && ObtenerPuntoRecogida() is { } punto)
+            AplicarPuntoRecogida(punto);
+    }
+
     partial void OnLatitudTextoChanged(string value) => ActualizarConfirmacionUbicacion();
     partial void OnLongitudTextoChanged(string value) => ActualizarConfirmacionUbicacion();
 
@@ -168,6 +192,7 @@ public partial class SolicitudFormViewModel : ObservableObject
     {
         LimpiarErroresCoordenadas();
         OnPropertyChanged(nameof(TextoBotonMapa));
+        OnPropertyChanged(nameof(RevisarPuntoTerritorial));
     }
 
     partial void OnSectorOtraZonaChanged(string value)
@@ -185,6 +210,8 @@ public partial class SolicitudFormViewModel : ObservableObject
         OnPropertyChanged(nameof(MostrarBotonEliminar));
         OnPropertyChanged(nameof(PesoEditable));
         OnPropertyChanged(nameof(PesoResumen));
+        OnPropertyChanged(nameof(AvisoTerritorioHistorico));
+        OnPropertyChanged(nameof(EsTerritorioHistorico));
     }
 
 
@@ -243,6 +270,9 @@ public partial class SolicitudFormViewModel : ObservableObject
         PesoTexto = string.Empty;
         LatitudTexto = string.Empty;
         LongitudTexto = string.Empty;
+        if (ServicioTerritorial.Instancia.CatalogoCargado is { } catalogo)
+            Territorio.Cargar(catalogo, null);
+        _territorioDelPunto = Territorio.Identidad;
 
         LimpiarErrores();
     }
@@ -275,6 +305,8 @@ public partial class SolicitudFormViewModel : ObservableObject
         SectorOtraZona = solicitud.SectorOtraZona ?? string.Empty;
         ZonaAsignada = await SolicitudService.Instancia.TieneAsignacionActivaAsync(id);
         DireccionReferencia = solicitud.DireccionReferencia;
+        Territorio.Cargar(await ServicioTerritorial.Instancia.CargarAsync(), solicitud);
+        _territorioDelPunto = Territorio.Identidad;
 
         PesoTexto = solicitud.PesoTotalEstimado.ToString(CultureInfo.InvariantCulture);
         LatitudTexto = solicitud.Latitud?.ToString("R", CultureInfo.InvariantCulture) ?? string.Empty;
@@ -328,18 +360,12 @@ public partial class SolicitudFormViewModel : ObservableObject
             }
         }
 
-        // Validar zona.
-        string? sector = EsOtraZona ? SectorOtraZona.Trim() : null;
-        if (ZonaSeleccionada is null || !Zonas.Contains(ZonaSeleccionada))
-        {
-            ErrorZona = "Selecciona la zona de recogida.";
-            valido = false;
-        }
-        else if (EsOtraZona && (string.IsNullOrWhiteSpace(sector) || sector.Length > 100))
-        {
-            ErrorZona = "Escribe el sector o comunidad (hasta 100 caracteres).";
-            valido = false;
-        }
+        // Una edición histórica puede conservar el territorio pendiente.
+        string? sector = solicitudOriginal?.SectorOtraZona;
+        bool territorioObligatorio = !EsEdicion || solicitudOriginal?.TerritorioConfirmado == true ||
+            Territorio.Sector != (sector ?? string.Empty);
+        valido &= Territorio.Validar(territorioObligatorio);
+        valido &= !RevisarPuntoTerritorial;
 
         // Validar dirección.
         string direccion = (DireccionReferencia ?? string.Empty).Trim();
@@ -447,7 +473,7 @@ public partial class SolicitudFormViewModel : ObservableObject
         {
             Id = solicitudId,
             CodigoSolicitud = codigoSolicitud,
-            Zona = ZonaSeleccionada!,
+            Zona = ZonaSeleccionada ?? string.Empty,
             SectorOtraZona = sector,
             NombreContacto = nombre, TelefonoContacto = telefono,
             DireccionReferencia = direccion,
@@ -455,6 +481,8 @@ public partial class SolicitudFormViewModel : ObservableObject
             Longitud = longitud,
             PesoTotalEstimado = peso
         };
+        if (Territorio.HaySeleccion)
+            Territorio.Direccion.AplicarA(solicitud);
 
         try
         {
@@ -469,6 +497,11 @@ public partial class SolicitudFormViewModel : ObservableObject
         catch (TelefonoCiudadanoRequeridoException)
         {
             TelefonoCuentaRequerido = true;
+            return;
+        }
+        catch (TerritorioSolicitudInvalidoException ex)
+        {
+            ErrorZona = ex.Message;
             return;
         }
         catch (EquiposSolicitudModificadosException)

@@ -12,6 +12,7 @@ public partial class SelectorUbicacionPage : ContentPage
     private readonly string _sesion = Guid.NewGuid().ToString("N");
     private readonly PuntoRecogida? _inicial;
     private readonly Action<SeleccionUbicacion> _alConfirmar;
+    private readonly Action<PuntoRecogida>? _alConfirmarPunto;
     private readonly CancellationTokenSource _vida = new();
     private bool _iniciada;
     private bool _lista;
@@ -44,6 +45,14 @@ public partial class SelectorUbicacionPage : ContentPage
         Sector.IsEnabled = Zona.IsEnabled = !bloquearZona;
         if (_conservarZonaFormulario)
             ModoManual.Text = "Usar sin sugerencia";
+    }
+
+    internal SelectorUbicacionPage(PuntoRecogida? inicial, Action<PuntoRecogida> alConfirmarPunto)
+        : this(inicial, null, null, _ => { }, requierePunto: true)
+    {
+        _alConfirmarPunto = alConfirmarPunto;
+        ModoManual.IsVisible = false;
+        EstadoBusquedaLabel.Text = "Escribe solo una dirección o lugar. La búsqueda usa un servicio externo.";
     }
 
     protected override async void OnAppearing()
@@ -225,6 +234,12 @@ public partial class SelectorUbicacionPage : ContentPage
             }
             PrepararPunto(punto);
 
+            if (_alConfirmarPunto is not null && punto is not null)
+            {
+                await CerrarAsync(null, punto);
+                return;
+            }
+
             if (!Zona.IsEnabled)
             {
                 if (await ConfirmarConZonaDelFormularioAsync(punto))
@@ -301,7 +316,10 @@ public partial class SelectorUbicacionPage : ContentPage
         catch (OperationCanceledException) when (_cerrando) { }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or TimeoutException)
         {
-            MostrarZona("Necesitamos confirmar tu zona", "Elige la zona manualmente o vuelve al formulario.");
+            if (_alConfirmarPunto is null)
+                MostrarZona("Necesitamos confirmar tu zona", "Elige la zona manualmente o vuelve al formulario.");
+            else
+                Estado.Text = "No se pudo confirmar el punto. Inténtalo de nuevo o vuelve al formulario.";
         }
         finally
         {
@@ -422,7 +440,7 @@ public partial class SelectorUbicacionPage : ContentPage
         return base.OnBackButtonPressed();
     }
 
-    private async Task CerrarAsync(SeleccionUbicacion? seleccion)
+    private async Task CerrarAsync(SeleccionUbicacion? seleccion, PuntoRecogida? punto = null)
     {
         if (_cerrando || Navigation.ModalStack.LastOrDefault() != this)
             return;
@@ -438,5 +456,7 @@ public partial class SelectorUbicacionPage : ContentPage
         _vida.Cancel();
         if (seleccion is not null)
             _alConfirmar(seleccion);
+        if (punto is not null)
+            _alConfirmarPunto?.Invoke(punto);
     }
 }
