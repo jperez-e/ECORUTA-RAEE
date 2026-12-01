@@ -10,12 +10,14 @@ namespace ECORUTA_RAEE.ViewModels;
 internal partial class EstadisticasViewModel : ObservableObject
 {
     private CancellationTokenSource? _consulta;
+    private bool _visible;
     public FiltrosTerritorialesViewModel Territorio { get; } = new();
 
     public EstadisticasViewModel() => Territorio.Cambio += () =>
     {
         Panel = null;
-        _ = ActualizarAsync();
+        if (_visible)
+            _ = ActualizarAsync();
     };
 
     [RelayCommand]
@@ -38,6 +40,8 @@ internal partial class EstadisticasViewModel : ObservableObject
     [RelayCommand]
     public async Task ActualizarAsync()
     {
+        if (!_visible)
+            return;
         _consulta?.Cancel();
         using var consulta = new CancellationTokenSource();
         _consulta = consulta;
@@ -71,5 +75,15 @@ internal partial class EstadisticasViewModel : ObservableObject
         }
     }
 
-    internal void Desactivar() => _consulta?.Cancel();
+    internal Task ActivarAsync()
+    {
+        _visible = true;
+        return ActualizarAsync();
+    }
+
+    internal void Desactivar()
+    {
+        _visible = false;
+        _consulta?.Cancel();
+    }
 }

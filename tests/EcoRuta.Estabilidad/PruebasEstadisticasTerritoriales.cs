@@ -120,6 +120,25 @@ internal static class PruebasEstadisticasTerritoriales
             !filtros.MostrarMunicipios && !filtros.MostrarDistritos, "Distrito Nacional cubre su equivalente municipal sin otro selector.");
         filtros.Restablecer();
         Comprobar(filtros.Ambito == default, "Restablecer incluye todos los territorios.");
+        filtros.Explorar("p-02");
+        filtros.Explorar("m-0204");
+        filtros.Explorar("dm-090105");
+        Comprobar(filtros.Ambito == PadreLasCasas && !filtros.PuedeExplorar(""),
+            "La exploración rechaza distritos de otro municipio y el grupo sin distrito.");
+        filtros.Explorar("dm-020402");
+        Comprobar(filtros.Ambito == LagunasAzua, "La exploración aplica el distrito válido.");
+        filtros.Subir();
+        Comprobar(filtros.Ambito == PadreLasCasas, "Subir conserva el municipio.");
+        filtros.Restablecer();
+        filtros.Explorar(null);
+        Comprobar(filtros.Ambito.Historicas, "La agrupación histórica usa el filtro aprobado.");
+
+        var portadaA = SolicitudService.LeerPortadaCiudadana(c, 1);
+        var portadaB = SolicitudService.LeerPortadaCiudadana(c, 2);
+        Comprobar(portadaA is { Total: 25, Pendientes: 25, Programadas: 2, PorCompletar: 4, Proxima.Solicitud.Id: 1 } &&
+            portadaA.RequierenAtencion.Select(r => r.Solicitud.Id).SequenceEqual([27, 26, 25]) &&
+            portadaB is { Total: 2, Pendientes: 2, Programadas: 0, PorCompletar: 0, Proxima: null },
+            "Cada portada usa su propietario, cuenta la atención más allá de las recientes y excluye jornadas canceladas de la próxima recogida.");
 
         var global = EstadisticasAmbientalesService.LeerPanel(c, default);
         var azua = EstadisticasAmbientalesService.LeerPanel(c, Azua);
@@ -129,6 +148,16 @@ internal static class PruebasEstadisticasTerritoriales
         var vacio = EstadisticasAmbientalesService.LeerPanel(c, new("p-32", "m-3202"));
         var distritoNacional = EstadisticasAmbientalesService.LeerPanel(c, new("dn-01"));
         var jornada = JornadaService.LeerDisponibilidad(c);
+        var porUnidades = ComposicionAmbiental.Crear(global.Categorias, porPeso: false);
+        var porPeso = ComposicionAmbiental.Crear(global.Categorias, porPeso: true);
+        Comprobar(porUnidades.Total == 9 &&
+            Math.Abs(porUnidades.Porciones.Sum(p => p.Proporcion) - 1) < 1e-9 &&
+            porPeso.Total == global.Categorias.Sum(c => c.Peso) && porPeso.Total < global.Indicadores.PesoVigente,
+            "El gráfico usa los equipos asociados y deja el peso histórico sin equipos en el total de solicitudes.");
+        var sinPeso = ComposicionAmbiental.Crear([new() { Categoria = "Monitor", Unidades = 3 }], porPeso: true);
+        Comprobar(sinPeso.Total == 0 && sinPeso.Porciones.Single().Proporcion == 0 &&
+            ComposicionAmbiental.Crear([], porPeso: false) is { Total: 0, Porciones.Count: 0 },
+            "Las categorías sin peso y los ámbitos vacíos no generan proporciones inválidas.");
         Comprobar(global.Indicadores is { Solicitudes: 27, Pendientes: 27, PesoVigente: 303, RegistrosResiduos: 3, UnidadesEquipos: 9 } &&
             global is { CantidadElegible: 22, PesoElegible: 260, SinCoordenadas: 3, HistoricasPendientes: 2, MunicipiosDisponibles: 2 } &&
             global.CantidadElegible == jornada.Zonas.Sum(g => g.Cantidad) &&

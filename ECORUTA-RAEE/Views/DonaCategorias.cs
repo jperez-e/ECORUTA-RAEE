@@ -1,96 +1,159 @@
 using System.Collections;
 using ECORUTA_RAEE.Models;
+using static ECORUTA_RAEE.Views.TarjetasDemo;
 
 namespace ECORUTA_RAEE.Views;
 
 public sealed class DonaCategorias : ContentView
 {
-    private static readonly string[] Colores =
-        ["StatusGreen", "StatusBlue", "StatusAmber", "StatusViolet", "PrimaryGreen", "InkBlue", "InkViolet", "StatusSlate"];
-    private readonly VerticalStackLayout _detalle = new() { Spacing = 10 };
-    private readonly GraphicsView _grafico = new() { HeightRequest = 136, HorizontalOptions = LayoutOptions.Fill };
+    private const string PorPeso = "Por peso";
+    private const string PorUnidades = "Por unidades";
+    private static readonly string[] Paleta =
+        ["AccentGreen", "SemanticBlue", "SemanticAmberTrack", "SemanticViolet", "ChartRose", "ChartTeal", "TextSecondary"];
+    private readonly VerticalStackLayout _contenido = new() { Spacing = DisenoVisual.Espacio };
+    private readonly VerticalStackLayout _leyenda = new() { Spacing = 3 };
+    private readonly Label _valor = Texto("", "MetricValue");
+    private readonly Label _unidad = Texto("", "VisualCaption");
+    private readonly VerticalStackLayout _centro = new() { Spacing = 2, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center };
+    private readonly Label _alcance = Texto("", "VisualCaption");
+    private readonly GraphicsView _grafico = new() { HeightRequest = 224 };
+    private readonly Grid _lienzo = new();
     private readonly Anillo _anillo = new();
-    private readonly VerticalStackLayout _leyenda = new() { Spacing = 6 };
+    private readonly SelectorSegmentadoVisual _selector = new() { Opciones = [PorPeso, PorUnidades], Seleccion = PorPeso };
+    private readonly List<(PorcionAmbiental Porcion, Button Boton)> _entradas = [];
+    private ComposicionAmbiental _datos = new(0, []);
+    private string? _seleccionada;
 
-    public static readonly BindableProperty CategoriasProperty =
-        BindableProperty.Create(nameof(Categorias), typeof(IEnumerable), typeof(DonaCategorias),
-            propertyChanged: (vista, _, valor) => ((DonaCategorias)vista).Actualizar(valor as IEnumerable));
-
+    public static readonly BindableProperty CategoriasProperty = DisenoVisual.Propiedad<DonaCategorias, IEnumerable?>(
+        nameof(Categorias), null, (vista, _) => vista.Actualizar());
+    public static readonly BindableProperty PesoSolicitudesProperty = DisenoVisual.Propiedad<DonaCategorias, double>(
+        nameof(PesoSolicitudes), 0, (vista, _) => vista.MostrarAlcance());
     public IEnumerable? Categorias { get => (IEnumerable?)GetValue(CategoriasProperty); set => SetValue(CategoriasProperty, value); }
+    public double PesoSolicitudes { get => (double)GetValue(PesoSolicitudesProperty); set => SetValue(PesoSolicitudesProperty, value); }
+    private bool MostrarPeso => _selector.Seleccion != PorUnidades;
 
     public DonaCategorias()
     {
         _grafico.Drawable = _anillo;
-        SemanticProperties.SetDescription(_grafico, "Distribución porcentual por unidades físicas. Los valores se detallan en la lista.");
-        var resumen = new Grid { ColumnDefinitions = { new(new GridLength(2, GridUnitType.Star)), new(new GridLength(3, GridUnitType.Star)) }, ColumnSpacing = 10 };
-        resumen.Add(_grafico, 0, 0);
-        resumen.Add(_leyenda, 1, 0);
-        Content = TarjetasDemo.Tarjeta(resumen, _detalle);
-        Actualizar(null);
+        _grafico.InputTransparent = true;
+        AutomationProperties.SetIsInAccessibleTree(_grafico, false);
+        _valor.HorizontalTextAlignment = _unidad.HorizontalTextAlignment = TextAlignment.Center;
+        _centro.Children.Add(_valor);
+        _centro.Children.Add(_unidad);
+        _lienzo.Add(_grafico);
+        _contenido.Add(new EncabezadoSeccionVisual { Titulo = "Composición de residuos" });
+        _contenido.Add(_selector);
+        _contenido.Add(_lienzo);
+        _contenido.Add(_alcance);
+        _contenido.Add(_leyenda);
+        Content = _contenido;
+        _selector.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(SelectorSegmentadoVisual.Seleccion))
+                Actualizar();
+        };
+        SizeChanged += (_, _) => AcomodarCentro();
+        AcomodarCentro();
+        Actualizar();
     }
 
-    private void Actualizar(IEnumerable? origen)
+    private void AcomodarCentro()
     {
-        var categorias = origen?.OfType<CategoriaAmbiental>().ToArray() ?? [];
-        var positivas = categorias.Where(c => c.ProporcionEquipos > 0).ToArray();
-        _detalle.Clear();
+        bool centroDebajo = DisenoVisual.TextoAmpliado || (Width > 0 && Width < 270);
+        if (centroDebajo && _centro.Parent != _contenido)
+        {
+            _lienzo.Remove(_centro);
+            _contenido.Insert(3, _centro);
+        }
+        else if (!centroDebajo && _centro.Parent != _lienzo)
+        {
+            _contenido.Remove(_centro);
+            _lienzo.Add(_centro);
+        }
+    }
+
+    private void Actualizar()
+    {
+        _datos = ComposicionAmbiental.Crear(Categorias?.OfType<CategoriaAmbiental>() ?? [], MostrarPeso);
+        if (!_datos.Porciones.Any(p => p.Categoria == _seleccionada))
+            _seleccionada = null;
+        _entradas.Clear();
         _leyenda.Clear();
-        _grafico.IsVisible = positivas.Length > 0;
-        if (positivas.Length == 0)
-            _detalle.Add(TarjetasDemo.Texto("Sin unidades físicas para graficar."));
+        if (_datos.Porciones.Count == 0)
+            _leyenda.Add(Texto("Sin equipos asociados en este ámbito."));
+        else if (_datos.Total == 0)
+            _leyenda.Add(Texto(MostrarPeso ? "Las categorías no tienen peso registrado." : "Las categorías no tienen unidades registradas."));
 
-        int visibles = positivas.Length > Colores.Length ? Colores.Length - 1 : positivas.Length;
-        var colores = positivas.Take(visibles).Select((c, i) => (c, color: TarjetasDemo.ColorRecurso(Colores[i])))
-            .ToDictionary(x => x.c, x => x.color);
-        var otros = TarjetasDemo.ColorRecurso("StatusSlate");
-        var segmentos = colores.Select(p => (p.Value, p.Key.ProporcionEquipos)).ToList();
-        if (positivas.Length > visibles)
+        foreach (var porcion in _datos.Porciones)
         {
-            double proporcion = positivas.Skip(visibles).Sum(c => c.ProporcionEquipos);
-            segmentos.Add((otros, proporcion));
-            
-        }
-        foreach (var (categoria, color) in colores)
-            AgregarLeyenda(categoria.Categoria, categoria.ProporcionEquipos, color);
-        if (positivas.Length > visibles)
-            AgregarLeyenda("Otras categorías", segmentos[^1].Item2, otros);
-
-        _anillo.Segmentos = segmentos;
-        _grafico.Invalidate();
-
-        foreach (var c in categorias)
-        {
-            var fila = new Grid { ColumnDefinitions = { new(GridLength.Auto), new(GridLength.Star) }, ColumnSpacing = 9 };
-            var muestra = new Border
+            var marca = new BoxView { Color = ColorCategoria(porcion.Categoria), WidthRequest = 12, HeightRequest = 12,
+                VerticalOptions = LayoutOptions.Center, CornerRadius = 6 };
+            AutomationProperties.SetIsInAccessibleTree(marca, false);
+            var boton = new Button { Style = Estilo("AccionVisual"), LineBreakMode = LineBreakMode.WordWrap,
+                HorizontalOptions = LayoutOptions.Fill };
+            boton.Clicked += (_, _) =>
             {
-                WidthRequest = 12, HeightRequest = 12, StrokeThickness = 0, Margin = new Thickness(0, 5, 0, 0),
-                VerticalOptions = LayoutOptions.Start, BackgroundColor = colores.GetValueOrDefault(c, otros)
+                _seleccionada = _seleccionada == porcion.Categoria ? null : porcion.Categoria;
+                PintarSeleccion();
             };
-            var etiqueta = new VerticalStackLayout { Spacing = 2, Children =
-            {
-                TarjetasDemo.Texto(c.Categoria, "TituloVisual"),
-                TarjetasDemo.Texto($"{ParadaCampo.UnidadesVisibles(c.Unidades)} · {c.ProporcionEquipos:P1}"),
-                TarjetasDemo.Texto($"{PresentacionTexto.Cantidad(c.Registros, "registro", "registros")} · {c.Peso:0.##} kg registrados")
-            } };
-            fila.Add(muestra, 0, 0);
-            fila.Add(etiqueta, 1, 0);
-            _detalle.Add(fila);
+            _entradas.Add((porcion, boton));
+            _leyenda.Add(DisenoVisual.Fila(marca, boton));
         }
+        MostrarAlcance();
+        PintarSeleccion();
     }
 
-    private void AgregarLeyenda(string categoria, double porcentaje, Color color)
+    private void MostrarAlcance()
     {
-        var nombre = TarjetasDemo.Texto($"{categoria} · {porcentaje:P1}");
-        nombre.FontSize = 12;
-        var fila = new Grid { ColumnDefinitions = { new(GridLength.Auto), new(GridLength.Star) }, ColumnSpacing = 5 };
-        fila.Add(new Border
+        _alcance.IsVisible = MostrarPeso;
+        _alcance.Text = Math.Abs(PesoSolicitudes - _datos.Total) >= .0005
+            ? $"Peso asociado a equipos: {Formato(_datos.Total)} kg. El resumen incluye {Formato(PesoSolicitudes)} kg de solicitudes y puede incluir peso histórico sin equipos asociados."
+            : "Peso asociado a los equipos registrados por categoría.";
+    }
+
+    private void PintarSeleccion()
+    {
+        var seleccion = _datos.Porciones.FirstOrDefault(p => p.Categoria == _seleccionada);
+        _lienzo.IsVisible = _centro.IsVisible = _datos.Total > 0;
+        _valor.Text = Formato(seleccion?.Valor ?? _datos.Total);
+        _unidad.Text = MostrarPeso ? "kg de equipos" : "unidades físicas";
+        SemanticProperties.SetDescription(_valor,
+            $"{seleccion?.Categoria ?? "Total de la composición"}, {_valor.Text} {_unidad.Text}");
+        AutomationProperties.SetIsInAccessibleTree(_unidad, false);
+        foreach (var (porcion, boton) in _entradas)
         {
-            WidthRequest = 8, HeightRequest = 8, VerticalOptions = LayoutOptions.Center,
-            StrokeThickness = 0, StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 4 },
-            BackgroundColor = color
-        });
-        fila.Add(nombre, 1, 0);
-        _leyenda.Add(fila);
+            bool activa = ReferenceEquals(porcion, seleccion);
+            var valor = $"{Formato(porcion.Valor)} {(MostrarPeso ? "kg" : "unid.")}";
+            var proporcion = _datos.Total <= 0 ? "Sin proporción" : porcion.Proporcion is > 0 and < .001
+                ? $"Menos de {.001:P1}" : $"{porcion.Proporcion:P1}";
+            boton.Text = $"{porcion.Categoria} · {valor} · {proporcion}{(activa ? " · Seleccionada" : "")}";
+            boton.Style = Estilo(activa ? "AccionVisual" : "QuietAction");
+            SemanticProperties.SetDescription(boton, $"{porcion.Categoria}, {Formato(porcion.Valor)} " +
+                $"{(MostrarPeso ? "kilogramos" : "unidades físicas")}, {proporcion}{(activa ? ", seleccionada" : "")}");
+            SemanticProperties.SetHint(boton, activa ? "Pulsa para volver al total" : "Pulsa para destacar esta categoría");
+        }
+        _anillo.Segmentos = _datos.Porciones.Where(p => p.Proporcion > 0)
+            .Select(p =>
+            {
+                var color = ColorCategoria(p.Categoria);
+                return (seleccion is null || ReferenceEquals(p, seleccion) ? color : color.WithAlpha(.23f), p.Proporcion);
+            }).ToArray();
+        _grafico.Invalidate();
+    }
+
+    private string Formato(double valor) => MostrarPeso && valor is > 0 and < .001
+        ? $"< {0.001:N3}" : valor.ToString(MostrarPeso ? "#,0.###" : "N0");
+
+    private static Color ColorCategoria(string categoria)
+    {
+        var nombre = categoria.Trim().ToUpperInvariant();
+        int indice = nombre switch
+        {
+            "COMPUTADORA" => 0, "MONITOR" => 1, "IMPRESORA" => 2, "OTRO" => 3,
+            "CELULAR" => 4, "TABLET" => 5, "TELEVISOR" => 6,
+            _ => (int)(nombre.Aggregate(2166136261u, (hash, letra) => unchecked((hash ^ letra) * 16777619u)) % (uint)Paleta.Length)
+        };
+        return ColorRecurso(Paleta[indice]);
     }
 
     private sealed class Anillo : IDrawable
@@ -99,25 +162,26 @@ public sealed class DonaCategorias : ContentView
 
         public void Draw(ICanvas canvas, RectF zona)
         {
-            float radio = Math.Min(zona.Width, zona.Height) * .36f;
+            float radio = Math.Min(zona.Width, zona.Height) * .39f;
             if (radio <= 0)
                 return;
-
-            canvas.StrokeSize = radio * .42f;
+            canvas.StrokeSize = radio * .35f;
             canvas.StrokeLineCap = LineCap.Butt;
             double angulo = -Math.PI / 2;
             foreach (var (color, proporcion) in Segmentos)
             {
-                double amplitud = Math.Clamp(proporcion, 0, 1) * Math.Tau;
+                double amplitud = proporcion * Math.Tau;
+                double margen = Segmentos.Count > 1 ? Math.Min(.014, amplitud * .16) : 0;
                 int pasos = Math.Max(2, (int)Math.Ceiling(amplitud * 32));
                 var arco = new PathF();
-                arco.MoveTo(zona.Center.X + radio * (float)Math.Cos(angulo),
-                    zona.Center.Y + radio * (float)Math.Sin(angulo));
-                for (int i = 1; i <= pasos; i++)
+                for (int i = 0; i <= pasos; i++)
                 {
-                    double punto = angulo + amplitud * i / pasos;
-                    arco.LineTo(zona.Center.X + radio * (float)Math.Cos(punto),
-                        zona.Center.Y + radio * (float)Math.Sin(punto));
+                    double punto = angulo + margen + (amplitud - 2 * margen) * i / pasos;
+                    float x = zona.Center.X + radio * (float)Math.Cos(punto), y = zona.Center.Y + radio * (float)Math.Sin(punto);
+                    if (i == 0)
+                        arco.MoveTo(x, y);
+                    else
+                        arco.LineTo(x, y);
                 }
                 canvas.StrokeColor = color;
                 canvas.DrawPath(arco);

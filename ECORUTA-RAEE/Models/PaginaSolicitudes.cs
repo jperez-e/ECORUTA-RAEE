@@ -14,4 +14,6 @@ internal sealed record PaginaSolicitudes<T>(IReadOnlyList<T> Registros, int Tota
     private static int CalcularTotalPaginas(int total, int tamano) => total == 0 ? 0 : (total - 1) / tamano + 1;
 }
 
-internal sealed record PortadaSolicitudesCiudadanas(int Total, double Peso, IReadOnlyList<ResumenSolicitudCiudadana> Recientes);
+internal sealed record PortadaSolicitudesCiudadanas(int Total, double Peso, int Pendientes, int Programadas,
+    int PorCompletar, IReadOnlyList<ResumenSolicitudCiudadana> Recientes,
+    IReadOnlyList<ResumenSolicitudCiudadana> RequierenAtencion, ResumenSolicitudCiudadana? Proxima);

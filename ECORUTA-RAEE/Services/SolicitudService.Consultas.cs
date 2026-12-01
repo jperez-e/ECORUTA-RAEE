@@ -133,17 +133,30 @@ public partial class SolicitudService
     internal static PortadaSolicitudesCiudadanas LeerPortadaCiudadana(SQLiteConnection c, int propietario)
     {
         const string donde = "WHERE s.UsuarioId = ?";
-        var total = c.Query<TotalesPortada>(
-            $"SELECT COUNT(*) AS Total, COALESCE(SUM(s.PesoTotalEstimado), 0) AS Peso FROM Solicitudes s {donde}",
-            propietario).Single();
-        return new(total.Total, total.Peso, total.Total == 0 ? []
-            : LeerResumenesCiudadanos(c, donde, [propietario], 3, 0));
+        string porCompletar = $"""
+            s.Estado = 'Pendiente' AND
+            (NOT ({JornadaService.PuntoValidoSql}) OR (j.FechaProgramada IS NULL AND s.MunicipioTerritorialId IS NULL))
+            """;
+        var total = c.Query<TotalesPortada>($"""
+            SELECT COUNT(*) AS Total, COALESCE(SUM(s.PesoTotalEstimado), 0) AS Peso,
+                   COUNT(CASE WHEN s.Estado = 'Pendiente' THEN 1 END) AS Pendientes,
+                   COUNT(j.FechaProgramada) AS Programadas,
+                   COUNT(CASE WHEN {porCompletar} THEN 1 END) AS PorCompletar
+            {OrigenConFecha} {donde}
+            """, JornadaRecoleccion.Programada, propietario).Single();
+        var proxima = total.Programadas == 0 ? null
+            : LeerResumenesCiudadanos(c, $"{donde} AND j.FechaProgramada >= ?", [propietario, DateTime.Today], 1, 0,
+                orden: "ORDER BY j.FechaProgramada, s.Id LIMIT ? OFFSET ?").FirstOrDefault();
+        return new(total.Total, total.Peso, total.Pendientes, total.Programadas, total.PorCompletar,
+            total.Total == 0 ? [] : LeerResumenesCiudadanos(c, donde, [propietario], 3, 0),
+            total.PorCompletar == 0 ? [] : LeerResumenesCiudadanos(c, $"{donde} AND ({porCompletar})", [propietario], 3, 0),
+            proxima);
     }
 
     private static IReadOnlyList<ResumenSolicitudCiudadana> LeerResumenesCiudadanos(SQLiteConnection c,
-        string donde, object[] argumentos, int limite, long desplazamiento)
+        string donde, object[] argumentos, int limite, long desplazamiento, string orden = OrdenPagina)
     {
-        var filas = c.Query<FilaCiudadana>($"SELECT {CamposResumen}, j.FechaProgramada {OrigenConFecha} {donde} {OrdenPagina}",
+        var filas = c.Query<FilaCiudadana>($"SELECT {CamposResumen}, j.FechaProgramada {OrigenConFecha} {donde} {orden}",
             [JornadaRecoleccion.Programada, .. argumentos, limite, desplazamiento]);
         var equipos = LeerTotalesEquipos(c, filas);
         return filas.Select(fila =>
@@ -244,5 +257,8 @@ public partial class SolicitudService
     {
         public int Total { get; set; }
         public double Peso { get; set; }
+        public int Pendientes { get; set; }
+        public int Programadas { get; set; }
+        public int PorCompletar { get; set; }
     }
 }

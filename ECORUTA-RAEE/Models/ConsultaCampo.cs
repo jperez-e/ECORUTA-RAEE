@@ -2,6 +2,8 @@ namespace ECORUTA_RAEE.Models;
 
 internal enum EstadoOrdenCampo { Pendiente, Vigente, Desactualizado }
 
+internal sealed record PortadaRecolector(int Jornadas, int Paradas, ResumenJornadaCampo? Proxima);
+
 internal sealed record ResumenJornadaCampo(int Id, string Zona, DateTime Fecha, int Paradas,
     long Unidades, double Peso, EstadoOrdenCampo Orden, int UbicacionesIncompletas, int SinTelefono,
     string? MunicipioId = null)

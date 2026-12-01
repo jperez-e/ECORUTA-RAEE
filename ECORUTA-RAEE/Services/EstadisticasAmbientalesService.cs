@@ -65,6 +65,7 @@ internal sealed class EstadisticasAmbientalesService
             }, t.Solicitudes, t.Peso, peso > 0 ? Math.Clamp(t.Peso / peso, 0, 1) : 0))
             .OrderByDescending(t => t.Peso).ThenBy(t => t.Nombre).ToArray();
         string nivel = territorio.Historicas ? "Registros históricos"
+            : territorio.Distrito is not null ? "Distrito municipal"
             : porDistrito ? "Distritos municipales"
             : territorio.Municipio is not null ? "Municipio"
             : territorio.Provincia is not null ? "Municipios" : "Provincias y Distrito Nacional";

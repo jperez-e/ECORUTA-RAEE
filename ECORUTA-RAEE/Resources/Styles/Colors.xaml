@@ -107,4 +107,6 @@
     <Color x:Key="VisualIconSurface">#E7F1EB</Color>
     <Color x:Key="NightIconSurface">#C5DED0</Color>
     <Color x:Key="SheetBackdrop">#990C1711</Color>
+    <Color x:Key="ChartRose">#B33E63</Color>
+    <Color x:Key="ChartTeal">#187B87</Color>
 </ResourceDictionary>

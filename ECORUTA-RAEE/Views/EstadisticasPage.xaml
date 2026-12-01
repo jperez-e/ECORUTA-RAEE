@@ -3,112 +3,20 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:views="clr-namespace:ECORUTA_RAEE.Views"
              xmlns:vm="clr-namespace:ECORUTA_RAEE.ViewModels"
-             xmlns:models="clr-namespace:ECORUTA_RAEE.Models"
              x:Class="ECORUTA_RAEE.Views.EstadisticasPage" x:DataType="vm:EstadisticasViewModel"
              Title="Estadísticas" Style="{StaticResource CanvasVisual}">
     <ScrollView>
-        <VerticalStackLayout Padding="{StaticResource ScreenInsets}" Spacing="12">
-            <Border Style="{StaticResource CabeceraVisual}">
-                <VerticalStackLayout Spacing="5">
-                    <Label Text="Estadísticas territoriales" Style="{StaticResource HeroTitle}" SemanticProperties.HeadingLevel="Level1" />
-                    <Label Text="Consulta los registros del dispositivo y la disponibilidad de recogida." Style="{StaticResource HeroSupporting}" />
-                </VerticalStackLayout>
-            </Border>
-
-            <views:FiltrosTerritorialesView x:Name="FiltroTerritorio" Colapsable="False" />
-            <Button Text="Actualizar estadísticas" Style="{StaticResource AccionVisual}" Command="{Binding ActualizarCommand}" />
-            <HorizontalStackLayout IsVisible="{Binding Cargando}" Spacing="8">
-                <ActivityIndicator IsRunning="{Binding Cargando}" Color="{StaticResource PrimaryGreen}" AutomationProperties.IsInAccessibleTree="False" />
-                <Label Text="Cargando estadísticas…" VerticalOptions="Center" Style="{StaticResource TextoVisual}" />
-            </HorizontalStackLayout>
-            <Border IsVisible="{Binding TieneError}" Style="{StaticResource PanelVisual}"
-                    BackgroundColor="{AppThemeBinding Light={StaticResource ErrorBackground}, Dark={StaticResource NightErrorSurface}}">
-                <Label Text="{Binding Error}" TextColor="{AppThemeBinding Light={StaticResource ErrorColor}, Dark={StaticResource NightError}}" />
-            </Border>
-
-            <VerticalStackLayout IsVisible="{Binding TienePanel}" Spacing="12">
-                <Border IsVisible="{Binding Panel.SinSolicitudes}" Style="{StaticResource PanelVisual}">
-                    <Label Text="No hay solicitudes ni jornadas para el territorio seleccionado." Style="{StaticResource TextoVisual}" />
-                </Border>
-                <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="8">
-                    <views:MetricaVisual Etiqueta="Solicitudes registradas" Icono="panel" Valor="{Binding Panel.Indicadores.Solicitudes}" />
-                    <views:MetricaVisual Grid.Column="1" Etiqueta="Peso estimado registrado" Icono="peso" Tono="azul"
-                                         Valor="{Binding Panel.Indicadores.PesoVigente, StringFormat='{0:0.##} kg'}" />
-                    <views:MetricaVisual Grid.Row="1" Etiqueta="Registros de equipos" Icono="equipo" Tono="violeta"
-                                         Valor="{Binding Panel.Indicadores.RegistrosResiduos}" />
-                    <views:MetricaVisual Grid.Row="1" Grid.Column="1" Etiqueta="Jornadas programadas" Icono="calendario" Tono="ambar"
-                                         Valor="{Binding Panel.Jornadas.Programadas}" />
-                </Grid>
-
-                <Label Text="Distribución territorial del peso" Style="{StaticResource TituloVisual}" SemanticProperties.HeadingLevel="Level2" />
-                <Label Text="{Binding Panel.NivelDistribucion}" Style="{StaticResource TextoVisual}" />
-                <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Panel.Distribucion}">
-                    <BindableLayout.EmptyView>
-                        <Label Text="No hay peso registrado para este filtro." Style="{StaticResource TextoVisual}" />
-                    </BindableLayout.EmptyView>
-                    <BindableLayout.ItemTemplate>
-                        <DataTemplate x:DataType="models:PesoTerritorial">
-                            <VerticalStackLayout Spacing="3">
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                    <Label Text="{Binding Nombre}" Style="{StaticResource TextoVisual}" />
-                                    <Label Grid.Column="1" Text="{Binding Peso, StringFormat='{0:0.##} kg'}" Style="{StaticResource TextoVisual}" />
-                                </Grid>
-                                <Label Text="{Binding SolicitudesVisibles}" Style="{StaticResource TextoVisual}" />
-                                <ProgressBar Progress="{Binding Proporcion}" Style="{StaticResource ProgressTrack}"
-                                             SemanticProperties.Description="{Binding Proporcion, StringFormat='{0:P1} del peso del ámbito'}" />
-                            </VerticalStackLayout>
-                        </DataTemplate>
-                    </BindableLayout.ItemTemplate>
-                </VerticalStackLayout>
-                <Label Text="El peso corresponde a los equipos registrados." Style="{StaticResource TextoVisual}" />
-
-                <Border Style="{StaticResource TarjetaVisual}">
-                    <VerticalStackLayout Spacing="6">
-                        <Label Text="Distribución por categoría" Style="{StaticResource TituloVisual}" SemanticProperties.HeadingLevel="Level2" />
-                        <Label Text="{Binding Panel.Indicadores.UnidadesVisibles}" Style="{StaticResource TextoVisual}" />
-                        <views:DonaCategorias Categorias="{Binding Panel.Categorias}" />
-                    </VerticalStackLayout>
-                </Border>
-
-                <Border Style="{StaticResource TarjetaVisual}">
-                    <VerticalStackLayout Spacing="6">
-                        <Label Text="Disponibilidad y jornadas" Style="{StaticResource TituloVisual}" SemanticProperties.HeadingLevel="Level2" />
-                        <Label Text="{Binding Panel.PendientesVisibles}" Style="{StaticResource TextoVisual}" />
-                        <Label Text="{Binding Panel.ProgramadasVisibles}" Style="{StaticResource TextoVisual}" />
-                        <Label Text="Una solicitud puede seguir en estado Pendiente y tener una recogida programada." Style="{StaticResource TextoVisual}" />
-                        <Label Text="{Binding Panel.ElegiblesVisibles}" Style="{StaticResource TextoVisual}" />
-                        <Label Text="{Binding Panel.PesoElegible, StringFormat='{0:0.##} kg elegibles'}" Style="{StaticResource TextoVisual}" />
-                        <Label Text="{Binding Panel.MunicipiosVisibles}" Style="{StaticResource TextoVisual}" />
-                        <Label Text="{Binding Panel.SinCoordenadasVisibles}" Style="{StaticResource TextoVisual}" />
-                        <Label Text="{Binding Panel.HistoricasVisibles}" Style="{StaticResource TextoVisual}" />
-                        <Label Text="{Binding Panel.CanceladasVisibles}" Style="{StaticResource TextoVisual}" />
-                        <Label Text="Al filtrar por distrito, se cuentan las jornadas con alguna parada de ese distrito. Los umbrales siguen siendo municipales." Style="{StaticResource TextoVisual}"
-                               IsVisible="{Binding Territorio.MostrarNotaDistrito}" />
-                    </VerticalStackLayout>
-                </Border>
-
-                <Label Text="Alertas de recogida" Style="{StaticResource TituloVisual}" SemanticProperties.HeadingLevel="Level2" />
-                <Label Text="Los grupos se acercan al umbral al alcanzar el 75 % por cantidad o peso." Style="{StaticResource TextoVisual}" />
-                <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Panel.Alertas}">
-                    <BindableLayout.EmptyView>
-                        <Label Text="Ningún grupo está listo o próximo al umbral para este filtro." Style="{StaticResource TextoVisual}" />
-                    </BindableLayout.EmptyView>
-                    <BindableLayout.ItemTemplate>
-                        <DataTemplate x:DataType="models:ZonaAmbiental">
-                            <Border Style="{StaticResource TarjetaVisual}">
-                                <VerticalStackLayout Spacing="4">
-                                    <Label Text="{Binding ZonaVisible}" Style="{StaticResource TituloVisual}" />
-                                    <Label Text="{Binding Disponibilidad.TipoAgrupacion}" Style="{StaticResource TextoVisual}" />
-                                    <Label Text="{Binding EstadoAlerta}" Style="{StaticResource FieldLabel}" />
-                                    <Label Text="{Binding DetalleAlerta}" Style="{StaticResource TextoVisual}" />
-                                    <ProgressBar Progress="{Binding Avance}" Style="{StaticResource ProgressTrack}"
-                                                 SemanticProperties.Description="{Binding Avance, StringFormat='{0:P0} del umbral más cercano'}" />
-                                </VerticalStackLayout>
-                            </Border>
-                        </DataTemplate>
-                    </BindableLayout.ItemTemplate>
-                </VerticalStackLayout>
+        <VerticalStackLayout Padding="{StaticResource ScreenInsets}" Spacing="{StaticResource SpaceGroup}">
+            <ContentView x:Name="Resumen"/>
+            <views:FiltrosTerritorialesView x:Name="FiltroTerritorio" />
+            <ContentView x:Name="NavegacionTerritorial" />
+            <views:IndicadorCargaVisual Ocupado="{Binding Cargando}" Mensaje="Cargando estadísticas…" />
+            <VerticalStackLayout IsVisible="{Binding TieneError}" Spacing="{StaticResource SpaceInline}">
+                <views:MensajeVisual Titulo="No se pudieron cargar las estadísticas"
+                                     Descripcion="{Binding Error}" Tono="Error" />
+                <Button Text="Reintentar" Command="{Binding ActualizarCommand}" Style="{StaticResource AccionVisual}" />
             </VerticalStackLayout>
+            <VerticalStackLayout x:Name="Detalle" IsVisible="{Binding TienePanel}" Spacing="{StaticResource SpaceGroup}" />
         </VerticalStackLayout>
     </ScrollView>
 </ContentPage>

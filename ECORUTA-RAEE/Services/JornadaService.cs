@@ -152,6 +152,30 @@ internal sealed partial class JornadaService
         return resultado;
     }
 
+    internal async Task<PortadaRecolector> ObtenerResumenPortadaCampoAsync()
+    {
+        Autenticacion.Instancia.Exigir(RolUsuario.Recolector, RolUsuario.Gestor);
+        var db = await EcoRutaDatabase.Instance.GetConnectionAsync();
+        PortadaRecolector resultado = null!;
+        var fecha = DateTime.Today;
+        await db.RunInTransactionAsync(connection =>
+        {
+            var totales = connection.Query<TotalesPortadaCampo>("""
+                SELECT COUNT(DISTINCT j.Id) AS Jornadas, COUNT(js.SolicitudId) AS Paradas
+                FROM Jornadas j LEFT JOIN JornadaSolicitudes js ON js.JornadaId = j.Id AND js.Activa = 1
+                WHERE j.Estado = ?
+                """, JornadaRecoleccion.Programada).Single();
+            var proxima = connection.Query<JornadaCampoFila>("""
+                SELECT Id, Zona, MunicipioTerritorialId, FechaProgramada, HuellaRuta, MetodoRuta
+                FROM Jornadas WHERE Estado = ? AND FechaProgramada >= ?
+                ORDER BY FechaProgramada, Id LIMIT 1
+                """, JornadaRecoleccion.Programada, fecha).SingleOrDefault();
+            resultado = new(totales.Jornadas, totales.Paradas,
+                proxima is null ? null : PrepararCampo(proxima, LeerParadasCampo(connection, proxima.Id)).Resumen);
+        });
+        return resultado;
+    }
+
     internal static IReadOnlyList<ResumenJornadaCampo> LeerPortadaCampo(SQLiteConnection connection)
     {
         var jornadas = connection.Query<JornadaCampoFila>("""
@@ -243,6 +267,12 @@ internal sealed partial class JornadaService
         public DateTime FechaProgramada { get; set; }
         public string? HuellaRuta { get; set; }
         public int? MetodoRuta { get; set; }
+    }
+
+    private sealed class TotalesPortadaCampo
+    {
+        public int Jornadas { get; set; }
+        public int Paradas { get; set; }
     }
 
     private sealed class ParadaCampoFila : SolicitudRecoleccion

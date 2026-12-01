@@ -58,6 +58,40 @@ internal static class DisenoVisual
         return fila;
     }
 
+    internal static Grid Distribuir(params View[] vistas)
+    {
+        var grid = new Grid { ColumnSpacing = Espacio, RowSpacing = Espacio };
+        int columnas = 0;
+        Colocar(TextoAmpliado ? 1 : 2);
+        grid.SizeChanged += (_, _) => Colocar(TextoAmpliado || grid.Width < 300 ? 1 : 2);
+        return grid;
+
+        void Colocar(int nuevasColumnas)
+        {
+            if (nuevasColumnas == columnas)
+                return;
+            columnas = nuevasColumnas;
+            grid.ColumnDefinitions.Clear();
+            grid.RowDefinitions.Clear();
+            for (int col = 0; col < columnas; col++)
+                grid.ColumnDefinitions.Add(new(GridLength.Star));
+            for (int fila = 0; fila < (vistas.Length + columnas - 1) / columnas; fila++)
+                grid.RowDefinitions.Add(new(GridLength.Auto));
+            for (int i = 0; i < vistas.Length; i++)
+            {
+                if (!grid.Children.Contains(vistas[i]))
+                    grid.Add(vistas[i]);
+                Grid.SetRow(vistas[i], i / columnas);
+                Grid.SetColumn(vistas[i], i % columnas);
+            }
+        }
+    }
+
+    internal static MetricaVisual Metrica(string titulo, string icono, object valor, string tono = "verde", string descripcion = "") => new()
+    {
+        Etiqueta = titulo, Icono = icono, Valor = valor, Tono = tono, Descripcion = descripcion, IconoEnmarcado = true
+    };
+
     internal static bool TextoAmpliado
     {
         get

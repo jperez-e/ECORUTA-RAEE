@@ -41,6 +41,39 @@ public sealed partial class FiltrosTerritorialesViewModel : ObservableObject
 
     internal void Restablecer() => Provincia = Todas;
 
+    internal bool PuedeExplorar(string? id)
+    {
+        if (Ambito.Historicas || Ambito.Distrito is not null)
+            return false;
+        if (Ambito.Provincia is null)
+            return Provincias.Any(o => id is null ? o.Historicas : o.Id == id);
+        if (Ambito.Municipio is null)
+            return MostrarMunicipios && id is not null && Municipios.Any(o => o.Id == id);
+        return id is not null && Distritos.Any(o => o.Id == id);
+    }
+
+    internal void Explorar(string? id)
+    {
+        if (!PuedeExplorar(id))
+            return;
+        if (Ambito.Provincia is null)
+            Provincia = Provincias.First(o => id is null ? o.Historicas : o.Id == id);
+        else if (Ambito.Municipio is null)
+            Municipio = Municipios.First(o => o.Id == id);
+        else
+            Distrito = Distritos.First(o => o.Id == id);
+    }
+
+    internal void Subir()
+    {
+        if (Ambito.Distrito is not null)
+            Distrito = TodosDistritos;
+        else if (Ambito.Municipio is not null)
+            Municipio = TodosMunicipios;
+        else
+            Restablecer();
+    }
+
     partial void OnProvinciaChanged(OpcionFiltroTerritorial? value)
     {
         if (_actualizando || value is null)

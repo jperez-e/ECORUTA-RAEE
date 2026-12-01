@@ -152,8 +152,8 @@ await alta.GuardarCommand.ExecuteAsync(null);
 var ciudadano = new PortadaDemoViewModel(RolUsuario.Ciudadano);
 var gestor = new PortadaDemoViewModel(RolUsuario.Gestor);
 if (!await ciudadano.CargarAsync() ||
-    ciudadano.VistaCiudadana.Single() is not { Solicitud: { MunicipioTerritorialId: "m-3206", PesoTotalEstimado: 50 }, Registros: 1, Unidades: 2 } reciente ||
-    ciudadano.TotalSolicitudes != 1 || ciudadano.PesoSolicitudes != 50)
+    ciudadano.PortadaCiudadana is not { Total: 1, Peso: 50, Pendientes: 1, Programadas: 0, Proxima: null } portada ||
+    portada.Recientes.Single() is not { Solicitud: { MunicipioTerritorialId: "m-3206", PesoTotalEstimado: 50 }, Registros: 1, Unidades: 2 } reciente)
     throw new InvalidOperationException("El gestor y el ciudadano deben leer los mismos datos persistidos.");
 var registrada = reciente.Solicitud;
 
@@ -170,10 +170,11 @@ if (jornada is null || await jornadas.GenerarRutaAsync(jornada.Id) is null)
     throw new InvalidOperationException("El flujo gestor debe programar y guardar la ruta.");
 var recolector = new PortadaDemoViewModel(RolUsuario.Recolector);
 if (!await recolector.CargarAsync() ||
-    recolector.PortadaCampo.Single() is not { Paradas: 1, Peso: 50 } disponible ||
+    recolector.PortadaCampo is not { Jornadas: 1, Paradas: 1, Proxima: { Paradas: 1, Peso: 50 } disponible } ||
     (await jornadas.ObtenerDetalleAsync(disponible.Id))?.Ruta?.Paradas.Single().Solicitud.Id != historicaPantoja.Id)
     throw new InvalidOperationException("La consulta de campo debe conservar la jornada, el peso y el orden.");
-if (!await jornadas.CancelarAsync(jornada.Id) || !await recolector.CargarAsync() || recolector.PortadaCampo.Count != 0)
+if (!await jornadas.CancelarAsync(jornada.Id) || !await recolector.CargarAsync() ||
+    recolector.PortadaCampo is not { Jornadas: 0, Paradas: 0, Proxima: null })
     throw new InvalidOperationException("La portada de campo solo incluye jornadas programadas.");
 Console.WriteLine("APROBADO: ciudadano registra, gestor programa y recolector consulta la misma base local.");
 
@@ -243,6 +244,11 @@ Verificar((await jornadas.ObtenerPortadaCampoAsync()).Any(j => j.Id == programad
     "La portada debe leer paradas de jornadas activas.");
 await jornadas.GenerarRutaAsync(programada.Id);
 var vistaOrdenada = (await jornadas.ObtenerConsultaCampoAsync(programada.Id))!;
+var resumenCampo = await jornadas.ObtenerResumenPortadaCampoAsync();
+var listaCampo = await jornadas.ObtenerPortadaCampoAsync();
+Verificar(resumenCampo.Jornadas == listaCampo.Count && resumenCampo.Paradas == listaCampo.Sum(j => j.Paradas) &&
+    resumenCampo.Proxima == listaCampo.FirstOrDefault(j => j.Fecha.Date >= DateTime.Today),
+    "La portada de campo agrega sus cifras y usa el orden persistido de la próxima jornada vigente.");
 var ordenGuardado = (await jornadas.ObtenerDetalleAsync(programada.Id))!.Ruta!.Paradas.Select(p => p.Solicitud.Id);
 Verificar(vistaOrdenada.OrdenVigente && vistaOrdenada.Paradas.Select(p => p.Solicitud.Id).SequenceEqual(ordenGuardado),
     "El orden de consulta debe ser idéntico al persistido.");
