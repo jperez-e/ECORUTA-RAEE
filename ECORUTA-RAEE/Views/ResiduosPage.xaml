@@ -1,376 +1,45 @@
 <?xml version="1.0" encoding="utf-8" ?>
-
-<ContentPage Style="{StaticResource CanvasVisual}"
-    x:Class="ECORUTA_RAEE.Views.ResiduosPage"
-    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
-    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-    xmlns:vm="clr-namespace:ECORUTA_RAEE.ViewModels"
-    xmlns:views="clr-namespace:ECORUTA_RAEE.Views"
-    Title="Residuos electrónicos"
-    BackgroundColor="{AppThemeBinding Light={StaticResource PageBackground}, Dark={StaticResource NightCanvas}}">
-
-    <Grid RowDefinitions="Auto,*">
-
-        <!-- ENCABEZADO COMPACTO -->
-        <VerticalStackLayout
-            Grid.Row="0"
-            Padding="{StaticResource ScreenInsets}"
-            Spacing="11">
-
-            <Label
-                Text="GESTIÓN DE RESIDUOS"
-                FontSize="10"
-                FontAttributes="Bold"
-                CharacterSpacing="1.2"
-                TextColor="{AppThemeBinding Light={StaticResource PrimaryGreen}, Dark={StaticResource NightGreen}}"/>
-
-            <Grid ColumnDefinitions="*,Auto">
-
-                <VerticalStackLayout Spacing="3">
-
-                    <Label
-                        Text="Residuos electrónicos"
-                        SemanticProperties.HeadingLevel="Level1"
-                        FontSize="24"
-                        FontAttributes="Bold"
-                        TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource NightInk}}"/>
-
-                    <Label
-                        Text="Administra los equipos registrados"
-                        FontSize="12"
-                        TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource NightMuted}}"/>
-
-                </VerticalStackLayout>
-
-                <Border
-                    Grid.Column="1"
-                    WidthRequest="44"
-                    HeightRequest="44"
-                    BackgroundColor="{AppThemeBinding Light={StaticResource SuccessBackground}, Dark={StaticResource NightRaised}}"
-                    StrokeThickness="0"
-                    StrokeShape="RoundRectangle 13">
-
-                    <Image Source="ui_equipo.png" WidthRequest="28" HeightRequest="28" />
-
-                </Border>
-
-            </Grid>
-
-            <!-- CONTADOR -->
-            <Border
-                Padding="14,11"
-                BackgroundColor="{AppThemeBinding Light={StaticResource ForestGreen}, Dark={StaticResource NightHero}}"
-                StrokeThickness="0"
-                StrokeShape="RoundRectangle 15">
-
-                <Grid ColumnDefinitions="*,Auto">
-
-                    <VerticalStackLayout
-                        VerticalOptions="Center"
-                        Spacing="3">
-
-                        <Label
-                            Text="RESIDUOS REGISTRADOS"
-                            FontSize="10"
-                            FontAttributes="Bold"
-                            TextColor="{StaticResource FlyoutSubtitle}"/>
-
-                        <Label
-                            Text="Equipos de tus solicitudes"
-                            FontSize="12"
-                            TextColor="White"/>
-
-                    </VerticalStackLayout>
-
-                    <Border
-                        Grid.Column="1"
-                        Padding="13,6"
-                        BackgroundColor="#B7F36B"
-                        StrokeThickness="0"
-                        StrokeShape="RoundRectangle 11"
-                        VerticalOptions="Center">
-
-                        <Label
-                            Text="{Binding TotalResiduos}"
-                            FontSize="23"
-                            FontAttributes="Bold"
-                            TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource NightInk}}"/>
-
-                    </Border>
-
-                </Grid>
-
-            </Border>
-
-            <!-- CREAR -->
-            <Button
-                Text="+  Nuevo residuo"
-                Command="{Binding NuevoResiduoCommand}"
-                BackgroundColor="{StaticResource PrimaryGreen}"
-                TextColor="White"
-                FontSize="14"
-                FontAttributes="Bold"
-                CornerRadius="12"
-                HeightRequest="46"/>
-
-            <!-- BUSCADOR -->
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:views="clr-namespace:ECORUTA_RAEE.Views"
+             xmlns:vm="clr-namespace:ECORUTA_RAEE.ViewModels"
+             xmlns:models="clr-namespace:ECORUTA_RAEE.Models"
+             x:Class="ECORUTA_RAEE.Views.ResiduosPage" x:DataType="vm:ResiduosViewModel"
+             Title="Residuos electrónicos" Style="{StaticResource CanvasVisual}">
+    <Grid Padding="{StaticResource ScreenInsets}" RowDefinitions="Auto,*" RowSpacing="{StaticResource SpaceInline}">
+        <VerticalStackLayout Spacing="{StaticResource SpaceInline}">
+            <views:MensajeVisual Titulo="{Binding TotalVisible}" Icono="equipo" />
+            <Button Text="Agregar equipo" Command="{Binding NuevoResiduoCommand}" Style="{StaticResource PrincipalVisual}" />
             <views:MarcoCampo>
-                <SearchBar
-                Placeholder="Buscar equipo, categoría o solicitud"
-                SemanticProperties.Description="Buscar registros de equipos"
-                Text="{Binding TextoBusqueda, Mode=TwoWay}"
-                BackgroundColor="{AppThemeBinding Light={StaticResource CardBackground}, Dark={StaticResource NightSurface}}"
-                TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource NightInk}}"
-                PlaceholderColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource NightMuted}}"
-                FontSize="13"
-                HeightRequest="46"/>
+                <SearchBar Placeholder="Buscar equipo" Text="{Binding TextoBusqueda, Mode=TwoWay}"
+                           SemanticProperties.Description="Buscar registros de equipos" />
             </views:MarcoCampo>
-
-            <Grid ColumnDefinitions="*,Auto">
-
-                <Label
-                    Text="LISTADO DE EQUIPOS"
-                    FontSize="10"
-                    FontAttributes="Bold"
-                    CharacterSpacing="1"
-                    TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource NightMuted}}"
-                    VerticalTextAlignment="Center"/>
-
-                <Label
-                    Grid.Column="1"
-                    Text="{Binding ResumenBusqueda}"
-                    IsVisible="{Binding HayBusqueda}"
-                    FontSize="11"
-                    TextColor="{AppThemeBinding Light={StaticResource PrimaryGreen}, Dark={StaticResource NightGreen}}"
-                    VerticalTextAlignment="Center"/>
-
-            </Grid>
-
+            <Label Text="{Binding ResumenBusqueda}" IsVisible="{Binding HayBusqueda}" Style="{StaticResource VisualCaption}" />
         </VerticalStackLayout>
-
-        <!-- LISTADO -->
-        <CollectionView x:Name="Listado" Scrolled="Listado_Scrolled"
-            Grid.Row="1"
-            Margin="18,0,18,10"
-            ItemsSource="{Binding Residuos}"
-            SelectionMode="None">
-
+        <CollectionView Grid.Row="1" x:Name="Listado" Scrolled="Listado_Scrolled" ItemsSource="{Binding Residuos}"
+                        SelectionMode="None" ItemSizingStrategy="MeasureAllItems" ItemsUpdatingScrollMode="KeepScrollOffset">
             <CollectionView.EmptyView>
-
-                <VerticalStackLayout
-                    Padding="{StaticResource CardPadding}"
-                    Spacing="10"
-                    VerticalOptions="Center"
-                    HorizontalOptions="Center">
-
-                    <Image Source="ui_equipo.png" WidthRequest="28" HeightRequest="28" />
-
-                    <Label
-                        Text="{Binding TituloListaVacia}"
-                        FontSize="17"
-                        FontAttributes="Bold"
-                        TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource NightInk}}"
-                        HorizontalTextAlignment="Center"/>
-
-                    <Label
-                        Text="{Binding DescripcionListaVacia}"
-                        FontSize="12"
-                        TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource NightMuted}}"
-                        HorizontalTextAlignment="Center"
-                        MaximumWidthRequest="290"/>
-
-                </VerticalStackLayout>
-
+                <views:MensajeVisual Titulo="{Binding TituloListaVacia}" Descripcion="{Binding DescripcionListaVacia}" Icono="equipo" />
             </CollectionView.EmptyView>
-
             <CollectionView.ItemTemplate>
-
-                <DataTemplate>
-
-                    <!-- TARJETA COMPACTA -->
-                    <Border
-                        Margin="0,0,0,11"
-                        Padding="14"
-                        BackgroundColor="{AppThemeBinding Light={StaticResource CardBackground}, Dark={StaticResource NightSurface}}"
-                        Stroke="{AppThemeBinding Light={StaticResource BorderColor}, Dark={StaticResource NightBorder}}"
-                        StrokeThickness="1"
-                        StrokeShape="RoundRectangle 16">
-
-                        <VerticalStackLayout Spacing="11">
-
-                            <!-- ÁREA QUE ABRE EDICIÓN -->
-                            <Grid
-                                ColumnDefinitions="48,*"
-                                ColumnSpacing="11">
-
-                                <Grid.GestureRecognizers>
-
-                                    <TapGestureRecognizer
+                <DataTemplate x:DataType="models:ResiduoElectronico">
+                    <Border Style="{StaticResource TarjetaVisual}" Margin="0,0,0,8">
+                        <VerticalStackLayout Spacing="{StaticResource SpaceInline}">
+                            <views:FilaEquipoVisual Categoria="{Binding Categoria}" Titulo="{Binding Categoria}"
+                                                   Descripcion="{Binding Descripcion}" Medidas="{Binding MedidasVisibles}" />
+                            <Label Text="{Binding CodigoSolicitudVisible}" Style="{StaticResource VisualCaption}" />
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="{StaticResource SpaceInline}">
+                                <Button Text="Editar" ImageSource="ui_editar.png" Style="{StaticResource AccionVisual}"
                                         Command="{Binding Path=EditarCommand, Source={RelativeSource Mode=FindAncestorBindingContext, AncestorType={x:Type vm:ResiduosViewModel}}, x:DataType=vm:ResiduosViewModel}"
-                                        CommandParameter="{Binding .}"/>
-
-                                </Grid.GestureRecognizers>
-
-                                <!-- ICONO -->
-                                <Border
-                                    Grid.Column="0"
-                                    WidthRequest="48"
-                                    HeightRequest="48"
-                                    BackgroundColor="{AppThemeBinding Light={StaticResource SuccessBackground}, Dark={StaticResource NightRaised}}"
-                                    StrokeThickness="0"
-                                    StrokeShape="RoundRectangle 13"
-                                    VerticalOptions="Start">
-
-                                    <Label
-                                        Text="▣"
-                                        FontSize="27"
-                                        TextColor="{AppThemeBinding Light={StaticResource PrimaryGreen}, Dark={StaticResource NightGreen}}"
-                                        HorizontalTextAlignment="Center"
-                                        VerticalTextAlignment="Center"/>
-
-                                </Border>
-
-                                <!-- DATOS DEL EQUIPO -->
-                                <VerticalStackLayout
-                                    Grid.Column="1"
-                                    Spacing="4">
-
-                                    <Label
-                                        Text="{Binding Categoria}"
-                                        FontSize="12"
-                                        FontAttributes="Bold"
-                                        TextColor="{AppThemeBinding Light={StaticResource PrimaryGreen}, Dark={StaticResource NightGreen}}"/>
-
-                                    <Label
-                                        Text="{Binding Descripcion}"
-                                        FontSize="14"
-                                        FontAttributes="Bold"
-                                        TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource NightInk}}"
-                                        LineBreakMode="WordWrap"/>
-
-                                    <Label
-                                        Text="{Binding SolicitudId, StringFormat='Solicitud #{0}'}"
-                                        FontSize="11"
-                                        TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource NightMuted}}"/>
-
-                                </VerticalStackLayout>
-
+                                        CommandParameter="{Binding .}" />
+                                <Button Grid.Column="1" Text="Eliminar" ImageSource="ui_eliminar.png" Style="{StaticResource DangerButton}"
+                                        Command="{Binding Path=EliminarCommand, Source={RelativeSource Mode=FindAncestorBindingContext, AncestorType={x:Type vm:ResiduosViewModel}}, x:DataType=vm:ResiduosViewModel}"
+                                        CommandParameter="{Binding .}" />
                             </Grid>
-
-                            <!-- CANTIDAD Y PESO -->
-                            <Grid
-                                ColumnDefinitions="*,*"
-                                ColumnSpacing="8">
-
-                                <!-- CANTIDAD -->
-                                <Border
-                                    Grid.Column="0"
-                                    Padding="11,9"
-                                    BackgroundColor="{AppThemeBinding Light={StaticResource EntryBackground}, Dark={StaticResource NightRaised}}"
-                                    StrokeThickness="0"
-                                    StrokeShape="RoundRectangle 11">
-
-                                    <VerticalStackLayout Spacing="4">
-
-                                        <Label
-                                            Text="CANTIDAD"
-                                            FontSize="9"
-                                            FontAttributes="Bold"
-                                            TextColor="{AppThemeBinding Light={StaticResource TextMuted}, Dark={StaticResource NightMuted}}"/>
-
-                                        <HorizontalStackLayout Spacing="4">
-
-                                            <Label
-                                                Text="{Binding Cantidad}"
-                                                FontSize="16"
-                                                FontAttributes="Bold"
-                                                TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource NightInk}}"/>
-
-                                            <Label
-                                                Text="unidades"
-                                                FontSize="11"
-                                                TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource NightMuted}}"
-                                                VerticalTextAlignment="Center"/>
-
-                                        </HorizontalStackLayout>
-
-                                    </VerticalStackLayout>
-
-                                </Border>
-
-                                <!-- PESO -->
-                                <Border
-                                    Grid.Column="1"
-                                    Padding="11,9"
-                                    BackgroundColor="{AppThemeBinding Light={StaticResource EntryBackground}, Dark={StaticResource NightRaised}}"
-                                    StrokeThickness="0"
-                                    StrokeShape="RoundRectangle 11">
-
-                                    <VerticalStackLayout Spacing="4">
-
-                                        <Label
-                                            Text="PESO ESTIMADO"
-                                            FontSize="9"
-                                            FontAttributes="Bold"
-                                            TextColor="{AppThemeBinding Light={StaticResource TextMuted}, Dark={StaticResource NightMuted}}"/>
-
-                                        <Label
-                                            Text="{Binding PesoEstimado, StringFormat='{0:F2} kg'}"
-                                            FontSize="16"
-                                            FontAttributes="Bold"
-                                            TextColor="{AppThemeBinding Light={StaticResource PrimaryGreen}, Dark={StaticResource NightGreen}}"/>
-
-                                    </VerticalStackLayout>
-
-                                </Border>
-
-                            </Grid>
-
-                            <!-- ACCIONES -->
-                            <Grid
-                                ColumnDefinitions="*,*"
-                                ColumnSpacing="8">
-
-                                <Button
-                                    Grid.Column="0"
-                                    Text="Editar equipo"
-                                    Command="{Binding Path=EditarCommand, Source={RelativeSource Mode=FindAncestorBindingContext, AncestorType={x:Type vm:ResiduosViewModel}}, x:DataType=vm:ResiduosViewModel}"
-                                    CommandParameter="{Binding .}"
-                                    BackgroundColor="{AppThemeBinding Light={StaticResource SuccessBackground}, Dark={StaticResource NightRaised}}"
-                                    TextColor="{AppThemeBinding Light={StaticResource PrimaryGreen}, Dark={StaticResource NightGreen}}"
-                                    FontSize="12"
-                                    FontAttributes="Bold"
-                                    CornerRadius="10"
-                                    MinimumHeightRequest="{StaticResource TouchMin}"
-                                    LineBreakMode="WordWrap"
-                                    Padding="8,0"/>
-
-                                <Button
-                                    Grid.Column="1"
-                                    Text="Eliminar"
-                                    Command="{Binding Path=EliminarCommand, Source={RelativeSource Mode=FindAncestorBindingContext, AncestorType={x:Type vm:ResiduosViewModel}}, x:DataType=vm:ResiduosViewModel}"
-                                    CommandParameter="{Binding .}"
-                                    BackgroundColor="{AppThemeBinding Light={StaticResource ErrorBackground}, Dark={StaticResource NightErrorSurface}}"
-                                    TextColor="{AppThemeBinding Light={StaticResource ErrorColor}, Dark={StaticResource NightError}}"
-                                    FontSize="12"
-                                    FontAttributes="Bold"
-                                    CornerRadius="10"
-                                    MinimumHeightRequest="{StaticResource TouchMin}"
-                                    LineBreakMode="WordWrap"
-                                    Padding="8,0"/>
-
-                            </Grid>
-
                         </VerticalStackLayout>
-
                     </Border>
-
                 </DataTemplate>
-
             </CollectionView.ItemTemplate>
-
         </CollectionView>
-
     </Grid>
-
 </ContentPage>

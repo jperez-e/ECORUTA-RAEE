@@ -69,74 +69,61 @@ internal sealed class ConsultaCiudadanaPage : ContentPage
         if (filas.FirstOrDefault() is { } fila)
         {
             var solicitud = fila.Solicitud;
-            _contenido.Add(Cabecera(_confirmacion ? "¡Solicitud registrada!" : solicitud.CodigoSolicitud,
-                $"{solicitud.CodigoSolicitud} · {fila.ZonaConSector}"));
-            _contenido.Add(Tarjeta(Texto(fila.ResumenEquipos, "TituloVisual"),
-                EstadoVisual(fila.EstadoVisual, Tono(fila)), Texto(fila.ProximoPaso)));
-            _contenido.Add(Tarjeta(ConIcono("listo", Texto("Solicitud registrada")),
-                ConIcono(solicitud.UbicacionPendiente ? "punto" : "listo",
-                    Texto(solicitud.UbicacionPendiente ? "Ubicación por completar" : "Punto de recogida confirmado")),
-                ConIcono("calendario", Texto(fila.FechaProgramada is { } fecha
-                    ? $"Jornada programada · {fecha:d 'de' MMMM 'de' yyyy}"
-                    : "Sin jornada programada"))));
+            string estado = _esGestion ? SolicitudGestion.EstadoDe(solicitud, fila.FechaProgramada.HasValue) : fila.EstadoVisual;
+            _contenido.Add(new MensajeVisual { Titulo = solicitud.CodigoSolicitud,
+                Descripcion = _confirmacion ? "Tu solicitud se guardó correctamente." : fila.ProximoPaso,
+                Icono = _confirmacion ? "listo" : "panel", Tono = _confirmacion ? TonoVisual.Verde : TonoVisual.Neutro });
+            _contenido.Add(Tarjeta(TarjetaSolicitudVisual.Estado(estado), new ResumenEquiposVisual
+            {
+                Registros = fila.Registros, Unidades = fila.Unidades, Peso = solicitud.PesoTotalEstimado
+            }));
+            if (fila.FechaProgramada is { } fecha)
+                _contenido.Add(Tarjeta(DisenoVisual.Fila(new BloqueFechaVisual { Fecha = fecha },
+                    new FilaInformacionVisual { Titulo = "Recogida programada", Descripcion = fila.ZonaConSector, Icono = "calendario" })));
             if (!_esGestion && fila.PuedeGestionarUbicacion)
                 _contenido.Add(Boton(AccionUbicacion(fila), () => Navigation.PushModalAsync(new CompletarUbicacionPage(solicitud.Id)), true));
             if (_confirmacion)
             {
+                _contenido.Add(new FilaInformacionVisual { Titulo = fila.ZonaConSector, Icono = "punto",
+                    Descripcion = solicitud.UbicacionPendiente ? "Ubicación por completar" : "Punto de recogida confirmado" });
+                _contenido.Add(Texto(fila.ProximoPaso));
                 _contenido.Add(Boton("Ver solicitud", () => Navigation.PushModalAsync(new ConsultaCiudadanaPage(fila)), true));
                 _contenido.Add(Boton("Volver al inicio", () => Navigation.PopModalAsync()));
                 return;
             }
-            _contenido.Add(Tarjeta(Texto("Contacto", "TituloVisual"),
-                Texto(solicitud.NombreContacto ?? "Sin nombre registrado"),
-                Texto(solicitud.TelefonoContacto ?? "Sin teléfono registrado")));
+            _contenido.Add(Tarjeta(new EncabezadoSeccionVisual { Titulo = "Contacto" },
+                new FilaInformacionVisual { Titulo = solicitud.NombreContacto ?? "Sin nombre registrado",
+                    Descripcion = solicitud.TelefonoContacto ?? "Sin teléfono registrado", Icono = "persona" }));
             var ubicacion = new List<View>
             {
-                Texto("Ubicación", "TituloVisual"), Texto(fila.ZonaConSector), Texto(solicitud.DireccionReferencia)
+                new EncabezadoSeccionVisual { Titulo = "Ubicación de recogida" },
+                new FilaInformacionVisual { Titulo = fila.ZonaConSector, Descripcion = solicitud.DireccionReferencia, Icono = "punto" },
+                new MensajeVisual
+                {
+                    Titulo = solicitud.UbicacionPendiente ? "Ubicación por completar" : "Punto de recogida confirmado",
+                    Icono = solicitud.UbicacionPendiente ? "sin_ubicacion" : "listo",
+                    Tono = solicitud.UbicacionPendiente ? TonoVisual.Ambar : TonoVisual.Verde
+                }
             };
-            if (solicitud.MostrarAvisoTerritorio && solicitud.AvisoTerritorio != fila.EstadoVisual)
+            if (solicitud.MostrarAvisoTerritorio && solicitud.AvisoTerritorio != estado)
                 ubicacion.Add(Texto(solicitud.AvisoTerritorio));
             else if (solicitud.ZonaHistorica.Length != 0)
                 ubicacion.Add(Texto($"Zona histórica: {solicitud.ZonaHistorica}"));
+            if (Coordenadas.SonValidas(solicitud))
+                ubicacion.Add(Boton("Ver ubicación", () => Navigation.PushModalAsync(MapaJornadaPage.ParaSolicitud(solicitud.Id))));
             _contenido.Add(Tarjeta(ubicacion.ToArray()));
-            var equipos = new List<View> { Texto("Equipos electrónicos", "TituloVisual") };
+            var equipos = new List<View> { new EncabezadoSeccionVisual { Titulo = "Equipos electrónicos" } };
             foreach (var equipo in fila.Equipos)
-                equipos.Add(Texto($"{equipo.Categoria} · {equipo.Cantidad} {(equipo.Cantidad == 1 ? "unidad" : "unidades")} · {equipo.PesoEstimado:0.##} kg"));
+                equipos.Add(FilaEquipoVisual.Crear(equipo));
             if (fila.Equipos.Count == 0)
                 equipos.Add(Texto("Sin equipos asociados."));
             _contenido.Add(Tarjeta(equipos.ToArray()));
-            if (Coordenadas.SonValidas(solicitud))
-            {
-                _contenido.Add(Boton("Ver ubicación", () => Navigation.PushModalAsync(MapaJornadaPage.ParaSolicitud(solicitud.Id))));
-            }
         }
         if (filas.Count == 0)
-            _contenido.Add(Tarjeta(Texto("La solicitud ya no está disponible.")));
+            _contenido.Add(new MensajeVisual { Titulo = "La solicitud ya no está disponible", Tono = TonoVisual.Ambar });
     }
-
-    private static string Tono(ResumenSolicitudCiudadana fila) => fila.FechaProgramada.HasValue ? "azul"
-        : fila.Solicitud.UbicacionPendiente ? "ambar"
-        : !fila.Solicitud.TerritorioConfirmado && ElegibilidadRecogida.ZonaAdmitida(fila.Solicitud.Zona) ? "verde" : "gris";
 
     private static string AccionUbicacion(ResumenSolicitudCiudadana fila) =>
         fila.PuedeCompletarPunto ? "Completar ubicación" : "Confirmar territorio";
 
-    internal static Border TarjetaSolicitud(ResumenSolicitudCiudadana fila, INavigation navegacion)
-    {
-        var solicitud = fila.Solicitud;
-        var contenido = new List<View>
-        {
-            Texto(solicitud.CodigoSolicitud, "TituloVisual"), EstadoVisual(fila.EstadoVisual, Tono(fila)),
-            Texto(fila.ZonaConSector), Texto(solicitud.DireccionReferencia), Texto(fila.ResumenEquipos)
-        };
-        if (fila.FechaProgramada is { } fecha)
-            contenido.Add(ConIcono("calendario", EstadoVisual($"Fecha programada · {fecha:d 'de' MMMM 'de' yyyy}", "azul")));
-        if (solicitud.MostrarAvisoTerritorio && solicitud.AvisoTerritorio != fila.EstadoVisual)
-            contenido.Add(Texto(solicitud.AvisoTerritorio));
-        contenido.Add(Texto(fila.ProximoPaso));
-        contenido.Add(Boton("Ver detalles", () => navegacion.PushModalAsync(new ConsultaCiudadanaPage(fila))));
-        if (fila.PuedeGestionarUbicacion)
-            contenido.Add(Boton(AccionUbicacion(fila), () => navegacion.PushModalAsync(new CompletarUbicacionPage(solicitud.Id))));
-        return Tarjeta(contenido.ToArray());
-    }
 }

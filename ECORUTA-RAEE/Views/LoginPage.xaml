@@ -9,12 +9,10 @@
     <views:FondoAcceso>
         <views:FondoAcceso.Formulario>
                 <VerticalStackLayout Spacing="10">
-                    <Label Text="Bienvenido" Style="{StaticResource PageTitle}" SemanticProperties.HeadingLevel="Level1" />
+                    <Label Text="Iniciar sesión" Style="{StaticResource PageTitle}" SemanticProperties.HeadingLevel="Level1" />
                     <Label x:Name="AvisoInicial" Text="Configura la primera cuenta de gestión de esta instalación."
                         Style="{StaticResource TextoVisual}" IsVisible="False" />
                     <VerticalStackLayout x:Name="Campos" Spacing="8" IsVisible="False">
-                        <Label Text="Inicia sesión en tu cuenta."
-                               Style="{StaticResource TextoVisual}" />
                         <Label Text="Correo electrónico" Style="{StaticResource FieldLabel}" />
                         <views:MarcoCampo Error="{Binding ErrorCorreo}">
                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
@@ -37,11 +35,12 @@
                         <Label x:Name="ErrorClave" Text="{Binding ErrorClave}" />
                         <HorizontalStackLayout Spacing="6">
                             <CheckBox IsChecked="{Binding Recordar}" SemanticProperties.Description="Recordar sesión" />
-                            <Label Text="Recordar sesión" Style="{StaticResource TextoVisual}" VerticalOptions="Center" />
+                            <Label Text="Recordar sesión" Style="{StaticResource TextoVisual}" VerticalOptions="Center"
+                                   AutomationProperties.IsInAccessibleTree="False" />
                         </HorizontalStackLayout>
                         <Button Text="Iniciar sesión" Command="{Binding IniciarSesionCommand}" Style="{StaticResource PrincipalVisual}" />
                     </VerticalStackLayout>
-                    <ActivityIndicator IsRunning="{Binding Ocupado}" IsVisible="{Binding Ocupado}" SemanticProperties.Description="Preparando acceso" />
+                    <views:IndicadorCargaVisual Ocupado="{Binding Ocupado}" Mensaje="Preparando el acceso…" />
                     <Label x:Name="Mensaje" Text="{Binding MensajeError}" />
                     <Button x:Name="Registro" Text="Crear cuenta ciudadana" IsVisible="False" Clicked="Registro_Clicked"
                             Style="{StaticResource QuietAction}" LineBreakMode="WordWrap" />

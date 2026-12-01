@@ -18,14 +18,13 @@ internal sealed class SolicitudesCiudadanasPage : ContentPage
         var buscar = new SearchBar { Placeholder = "Buscar código, territorio o dirección" };
         var filtros = new FiltrosTerritorialesView { BindingContext = _vm.Territorio,
             RestablecerCommand = _vm.RestablecerFiltrosCommand, AlturaMaximaCampos = 192 };
+        filtros.Destacar();
         SemanticProperties.SetDescription(buscar, "Buscar mis solicitudes");
         buscar.SetBinding(SearchBar.TextProperty, nameof(_vm.TextoBusqueda), BindingMode.TwoWay);
         var rango = Texto("");
         rango.SetBinding(Label.TextProperty, nameof(_vm.ResumenBusqueda));
-        var carga = new ActivityIndicator { HeightRequest = 23 };
-        SemanticProperties.SetDescription(carga, "Cargando solicitudes");
-        carga.SetBinding(ActivityIndicator.IsRunningProperty, nameof(_vm.Cargando));
-        carga.SetBinding(IsVisibleProperty, nameof(_vm.Cargando));
+        var carga = new IndicadorCargaVisual { Mensaje = "Cargando solicitudes…" };
+        carga.SetBinding(IndicadorCargaVisual.OcupadoProperty, nameof(_vm.Cargando));
         var aviso = Texto("");
         aviso.SetBinding(Label.TextProperty, nameof(_vm.Aviso));
         var reintentar = new Button { Text = "Reintentar", Style = Estilo("CompactAction"), Command = _vm.ReintentarCommand };
@@ -34,11 +33,9 @@ internal sealed class SolicitudesCiudadanasPage : ContentPage
         error.Add(reintentar, 1);
         error.SetBinding(IsVisibleProperty, nameof(_vm.HayAviso));
 
-        var tituloVacio = Texto("", "TituloVisual");
-        tituloVacio.SetBinding(Label.TextProperty, nameof(_vm.TituloListaVacia));
-        var detalleVacio = Texto("");
-        detalleVacio.SetBinding(Label.TextProperty, nameof(_vm.DescripcionListaVacia));
-        var estadoVacio = new VerticalStackLayout { Padding = 20, Spacing = 8, Children = { tituloVacio, detalleVacio } };
+        var estadoVacio = new MensajeVisual { Icono = "panel" };
+        estadoVacio.SetBinding(MensajeVisual.TituloProperty, nameof(_vm.TituloListaVacia));
+        estadoVacio.SetBinding(MensajeVisual.DescripcionProperty, nameof(_vm.DescripcionListaVacia));
         estadoVacio.BindingContext = _vm;
         estadoVacio.SetBinding(IsVisibleProperty, nameof(_vm.MostrarVacio));
         _listado = new CollectionView
@@ -98,8 +95,7 @@ internal sealed class SolicitudesCiudadanasPage : ContentPage
         protected override void OnBindingContextChanged()
         {
             base.OnBindingContextChanged();
-            Content = BindingContext is ResumenSolicitudCiudadana fila ? ConsultaCiudadanaPage.TarjetaSolicitud(fila, navegacion) : null;
-            Margin = new Thickness(0, 0, 0, 8);
+            Content = BindingContext is ResumenSolicitudCiudadana fila ? TarjetaSolicitudVisual.Ciudadana(fila, navegacion) : null;
         }
     }
 }

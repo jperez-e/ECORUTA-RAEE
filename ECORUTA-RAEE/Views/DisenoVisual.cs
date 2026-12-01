@@ -58,12 +58,14 @@ internal static class DisenoVisual
         return fila;
     }
 
-    internal static Grid Distribuir(params View[] vistas)
+    internal static Grid Distribuir(params View[] vistas) => Distribuir(2, vistas);
+
+    internal static Grid Distribuir(int maximoColumnas, params View[] vistas)
     {
         var grid = new Grid { ColumnSpacing = Espacio, RowSpacing = Espacio };
         int columnas = 0;
-        Colocar(TextoAmpliado ? 1 : 2);
-        grid.SizeChanged += (_, _) => Colocar(TextoAmpliado || grid.Width < 300 ? 1 : 2);
+        Colocar(TextoAmpliado ? 1 : maximoColumnas);
+        grid.SizeChanged += (_, _) => Colocar(TextoAmpliado || grid.Width < 300 ? 1 : maximoColumnas);
         return grid;
 
         void Colocar(int nuevasColumnas)

@@ -1,22 +1,34 @@
 using ECORUTA_RAEE.Services;
 using ECORUTA_RAEE.ViewModels;
+using ECORUTA_RAEE.Models;
 using static ECORUTA_RAEE.Views.TarjetasDemo;
 
 namespace ECORUTA_RAEE.Views;
 
 internal sealed class RecolectoresPage : ContentPage
 {
-    private readonly VerticalStackLayout _lista = new() { Spacing = 10 };
+    private readonly CollectionView _lista = new() { SelectionMode = SelectionMode.None, ItemSizingStrategy = ItemSizingStrategy.MeasureAllItems };
+    private readonly IndicadorCargaVisual _carga = new() { Mensaje = "Cargando cuentas…" };
     private bool _cargando;
 
     internal RecolectoresPage()
     {
         Title = "Recolectores";
         Style = Estilo("CanvasVisual");
-        Content = new ScrollView { Content = new VerticalStackLayout { Padding = MargenPantalla, Spacing = EspacioGrupo,
-            Children = { Encabezado("Recolectores", "Administra las cuentas de trabajo de campo.", "camion"),
+        _lista.ItemTemplate = new DataTemplate(() => new Ficha(this));
+        var estructura = new Grid { Padding = MargenPantalla, RowSpacing = EspacioGrupo,
+            RowDefinitions = { new(GridLength.Auto), new(GridLength.Star) } };
+        estructura.Add(new VerticalStackLayout
+        {
+            Spacing = EspacioGrupo, Children =
+            {
+                new FilaInformacionVisual { Titulo = "Cuentas de trabajo de campo", Icono = "camion" },
                 Boton("Nuevo recolector", () => Navigation.PushModalAsync(new CuentaFormPage(ModoCuenta.CrearRecolector)), true),
-                _lista } } };
+                _carga
+            }
+        });
+        estructura.Add(_lista, row: 1);
+        Content = estructura;
     }
 
     protected override async void OnAppearing()
@@ -30,32 +42,54 @@ internal sealed class RecolectoresPage : ContentPage
         if (_cargando)
             return;
         _cargando = true;
+        _carga.Ocupado = true;
         try
         {
             await OperacionBaseDatos.EjecutarAsync(async () =>
             {
                 var cuentas = await Autenticacion.Instancia.RecolectoresAsync();
-                _lista.Clear();
-                if (cuentas.Count == 0)
-                    _lista.Add(Tarjeta(Texto("Todavía no hay recolectores registrados.")));
-                foreach (var cuenta in cuentas)
-                    _lista.Add(Tarjeta(Texto(cuenta.Nombre, "TituloVisual"), Texto(cuenta.Correo),
-                        Texto(cuenta.Telefono ?? "Sin teléfono registrado"),
-                        EstadoVisual(cuenta.Activo ? "Cuenta activa" : "Cuenta desactivada", cuenta.Activo ? "verde" : "gris"),
-                        Boton("Editar datos", () => Navigation.PushModalAsync(new CuentaFormPage(ModoCuenta.EditarRecolector, cuenta))),
-                        Boton("Restablecer contraseña", () => Navigation.PushModalAsync(new CuentaFormPage(ModoCuenta.RestablecerRecolector, cuenta))),
-                        Boton(cuenta.Activo ? "Desactivar cuenta" : "Activar cuenta", async () =>
-                        {
-                            if (!await DisplayAlertAsync(cuenta.Activo ? "Desactivar cuenta" : "Activar cuenta",
-                                cuenta.Activo ? "Se revocarán las sesiones recordadas de la cuenta." : "Podrá volver a iniciar sesión.",
-                                "Confirmar", "Volver"))
-                                return;
-                            if (await OperacionBaseDatos.EjecutarAsync(() =>
-                                Autenticacion.Instancia.EstadoRecolectorAsync(cuenta.Id, !cuenta.Activo)))
-                                await CargarAsync();
-                        })));
+                _lista.EmptyView = new MensajeVisual { Titulo = "Aún no hay recolectores",
+                    Descripcion = "Usa Nuevo recolector para crear una cuenta.", Icono = "camion" };
+                _lista.ItemsSource = cuentas;
             });
         }
-        finally { _cargando = false; }
+        finally { _cargando = _carga.Ocupado = false; }
+    }
+
+    private Border TarjetaCuenta(IdentidadUsuario cuenta)
+    {
+        var accion = cuenta.Activo ? "Desactivar cuenta" : "Activar cuenta";
+        var cambiarEstado = Boton(accion, async () =>
+        {
+            if (!await DisplayAlertAsync(accion,
+                cuenta.Activo ? "Se revocarán las sesiones recordadas de la cuenta." : "Podrá volver a iniciar sesión.",
+                "Confirmar", "Volver"))
+                return;
+            if (await OperacionBaseDatos.EjecutarAsync(() => Autenticacion.Instancia.EstadoRecolectorAsync(cuenta.Id, !cuenta.Activo)))
+                await CargarAsync();
+        });
+        cambiarEstado.Style = Estilo(cuenta.Activo ? "DangerButton" : "AccionVisual");
+        var editar = Boton("Editar datos", () => Navigation.PushModalAsync(new CuentaFormPage(ModoCuenta.EditarRecolector, cuenta)));
+        editar.ImageSource = "ui_editar.png";
+        var restablecer = Boton("Restablecer contraseña", () => Navigation.PushModalAsync(new CuentaFormPage(ModoCuenta.RestablecerRecolector, cuenta)));
+        restablecer.ImageSource = "ui_seguridad.png";
+        var tarjeta = Tarjeta(
+            new FilaInformacionVisual { Titulo = cuenta.Nombre, Descripcion = cuenta.Correo, Icono = "persona" },
+            MensajeVisual.Crear(cuenta.Activo ? "Cuenta activa" : "Cuenta desactivada", "",
+                cuenta.Activo ? "listo" : "cancelada", cuenta.Activo ? TonoVisual.Verde : TonoVisual.Neutro, compacto: true),
+            new FilaInformacionVisual { Titulo = "Teléfono", Descripcion = cuenta.Telefono ?? "Sin teléfono registrado", Icono = "telefono" },
+            DisenoVisual.Distribuir(editar, restablecer),
+            cambiarEstado);
+        tarjeta.Margin = new Thickness(0, 0, 0, DisenoVisual.Espacio);
+        return tarjeta;
+    }
+
+    private sealed class Ficha(RecolectoresPage pagina) : ContentView
+    {
+        protected override void OnBindingContextChanged()
+        {
+            base.OnBindingContextChanged();
+            Content = BindingContext is IdentidadUsuario cuenta ? pagina.TarjetaCuenta(cuenta) : null;
+        }
     }
 }

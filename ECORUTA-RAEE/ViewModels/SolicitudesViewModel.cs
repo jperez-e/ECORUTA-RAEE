@@ -8,7 +8,8 @@ namespace ECORUTA_RAEE.ViewModels;
 
 public partial class SolicitudesViewModel : ListadoPaginadoViewModel<SolicitudGestion>
 {
-    [ObservableProperty] private int filtroSeleccionado;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(FiltroActivo), nameof(TieneFiltroActivo))]
+    private int filtroSeleccionado;
 
     public IReadOnlyList<string> Filtros { get; } =
     [
@@ -17,6 +18,8 @@ public partial class SolicitudesViewModel : ListadoPaginadoViewModel<SolicitudGe
     ];
 
     protected override bool HayFiltros => FiltroSeleccionado > 0;
+    public bool TieneFiltroActivo => FiltroSeleccionado > 0 && FiltroSeleccionado < Filtros.Count;
+    public string FiltroActivo => TieneFiltroActivo ? Filtros[FiltroSeleccionado] : "";
 
     internal void AbrirFiltro(FiltroGestion filtro) => RestablecerCriterios(() => FiltroSeleccionado = (int)filtro);
 
@@ -40,7 +43,7 @@ public partial class SolicitudesViewModel : ListadoPaginadoViewModel<SolicitudGe
 
     private static object ValoresVisibles(SolicitudGestion s) =>
         (s.Id, s.CodigoSolicitud, s.ZonaVisible, s.DireccionReferencia, s.EstadoGestion, s.Unidades,
-            s.PesoTotalEstimado, s.TieneTelefono, s.FechaProgramada);
+            s.PesoTotalEstimado, s.TieneTelefono, s.FechaProgramada, s.RegistrosEquipos, s.AvisoTerritorio, s.UbicacionPendiente);
 
     // CREATE: navegar al formulario vacío.
     [RelayCommand]
@@ -53,9 +56,9 @@ public partial class SolicitudesViewModel : ListadoPaginadoViewModel<SolicitudGe
 
     // UPDATE: abrir el formulario con los datos seleccionados.
     [RelayCommand]
-    private async Task Editar(SolicitudRecoleccion solicitud)
+    private Task Editar(SolicitudRecoleccion solicitud) => OperacionBaseDatos.EjecutarAsync(async () =>
     {
-        if (solicitud == null)
+        if (solicitud is null || !await VerificarParaNavegarAsync(solicitud.Id))
             return;
 
         var parametros = new Dictionary<string, object>
@@ -67,7 +70,7 @@ public partial class SolicitudesViewModel : ListadoPaginadoViewModel<SolicitudGe
         await Shell.Current.GoToAsync(
             nameof(ECORUTA_RAEE.Views.SolicitudFormPage),
             parametros);
-    }
+    });
 
     // DELETE: eliminar directamente desde la lista, con advertencia
     // de eliminación en cascada cuando existan residuos asociados.
@@ -94,10 +97,10 @@ public partial class SolicitudesViewModel : ListadoPaginadoViewModel<SolicitudGe
             .ContarPorSolicitudIdAsync(solicitud.Id);
 
         string mensaje = cantidadResiduos > 0
-            ? $"¿Deseas eliminar la solicitud {solicitud.CodigoSolicitud}?\n\n" +
+            ? $"¿Deseas eliminar la solicitud {existente.CodigoSolicitud}?\n\n" +
               $"También se eliminarán sus {cantidadResiduos} residuos electrónicos asociados.\n\n" +
               "Esta acción no se puede deshacer."
-            : $"¿Deseas eliminar la solicitud {solicitud.CodigoSolicitud}?\n\n" +
+            : $"¿Deseas eliminar la solicitud {existente.CodigoSolicitud}?\n\n" +
               "Esta acción no se puede deshacer.";
 
         if (await JornadaService.Instancia.TieneJornadasAsync(solicitud.Id))
@@ -136,9 +139,9 @@ public partial class SolicitudesViewModel : ListadoPaginadoViewModel<SolicitudGe
 
     // Consultar los residuos asociados a una solicitud.
     [RelayCommand]
-    private async Task VerResiduos(SolicitudRecoleccion solicitud)
+    private Task VerResiduos(SolicitudRecoleccion solicitud) => OperacionBaseDatos.EjecutarAsync(async () =>
     {
-        if (solicitud == null)
+        if (solicitud is null || !await VerificarParaNavegarAsync(solicitud.Id))
             return;
 
         var parametros = new Dictionary<string, object>
@@ -149,5 +152,14 @@ public partial class SolicitudesViewModel : ListadoPaginadoViewModel<SolicitudGe
         await Shell.Current.GoToAsync(
             nameof(ECORUTA_RAEE.Views.ResiduosSolicitudPage),
             parametros);
+    });
+
+    private async Task<bool> VerificarParaNavegarAsync(int id)
+    {
+        if (await SolicitudService.Instancia.ObtenerPorIdAsync(id) is not null)
+            return true;
+        await Shell.Current.DisplayAlertAsync("Solicitud no disponible", "La solicitud ya no existe.", "Aceptar");
+        await CargarSolicitudesAsync();
+        return false;
     }
 }

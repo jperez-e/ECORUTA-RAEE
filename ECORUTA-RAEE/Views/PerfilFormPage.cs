@@ -50,10 +50,8 @@ internal sealed class PerfilFormPage : ContentPage
         campos.Add(guardar);
         campos.Add(cancelar);
 
-        var carga = new ActivityIndicator();
-        SemanticProperties.SetDescription(carga, "Guardando cambios");
-        carga.SetBinding(ActivityIndicator.IsRunningProperty, nameof(_vm.Ocupado));
-        carga.SetBinding(IsVisibleProperty, nameof(_vm.Ocupado));
+        var carga = new IndicadorCargaVisual { Mensaje = "Guardando cambios…" };
+        carga.SetBinding(IndicadorCargaVisual.OcupadoProperty, nameof(_vm.Ocupado));
         var aviso = new Label();
         aviso.SetBinding(Label.TextProperty, nameof(_vm.Aviso));
         CamposCuenta.PrepararError(aviso);

@@ -120,7 +120,7 @@ internal static class PruebasPaginacion
         Verificar(portada.Total == cantidad && portada.Peso == 20d * cantidad &&
             portada.Recientes.Select(fila => fila.Solicitud.Id).SequenceEqual(esperados.Take(3)) &&
             primeraCiudadana.Registros.All(fila => fila is { Registros: 2, Unidades: 3, Solicitud.PesoTotalEstimado: 20 }) &&
-            primeraGestion.Registros.All(fila => fila.Unidades == 3 && fila.PesoTotalEstimado == 20),
+            primeraGestion.Registros.All(fila => fila is { RegistrosEquipos: 2, Unidades: 3, PesoTotalEstimado: 20 }),
             "El peso vigente se suma una vez y los equipos se distinguen de las unidades.");
 
         if (cantidad > 20)

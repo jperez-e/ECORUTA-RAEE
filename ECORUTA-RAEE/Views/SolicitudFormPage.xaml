@@ -11,19 +11,13 @@
 
     <ScrollView x:Name="FormularioScroll">
         <VerticalStackLayout Padding="{StaticResource ScreenInsets}" Spacing="{StaticResource SpaceGroup}">
-            <Border Style="{StaticResource CabeceraVisual}">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                    <Label Text="{Binding TituloFormulario}" Style="{StaticResource HeroTitle}"
-                           SemanticProperties.HeadingLevel="Level1" />
-                    <Image Grid.Column="1" Source="ui_equipo.png" WidthRequest="32" HeightRequest="32"
-                           VerticalOptions="Center" InputTransparent="True" />
-                </Grid>
-            </Border>
+            <views:MensajeVisual Titulo="Equipos para recogida" Descripcion="Indica qué deseas entregar y dónde podemos recogerlo."
+                                 Icono="equipo" Tono="Verde" IsVisible="{Binding EsCiudadano}" />
 
             <VerticalStackLayout IsEnabled="{Binding PuedeEditarFormulario}" Spacing="{StaticResource SpaceGroup}">
                 <Border Style="{StaticResource TarjetaVisual}" IsVisible="{Binding EsGestor}">
                     <VerticalStackLayout Spacing="7">
-                        <Label Text="Datos de contacto" Style="{StaticResource TituloVisual}" SemanticProperties.HeadingLevel="Level2" />
+                        <views:EncabezadoSeccionVisual Titulo="Datos de contacto" />
                         <Label Text="Nombre (opcional)" Style="{StaticResource FieldLabel}" />
                         <views:MarcoCampo Error="{Binding ErrorNombreContacto}">
                             <Entry x:Name="CampoNombre" Text="{Binding NombreContacto}" MaxLength="120"
@@ -47,7 +41,7 @@
 
                 <Border Style="{StaticResource TarjetaVisual}">
                     <VerticalStackLayout Spacing="8">
-                        <Label Text="Lugar de recogida" Style="{StaticResource TituloVisual}" SemanticProperties.HeadingLevel="Level2" />
+                        <views:EncabezadoSeccionVisual Titulo="Ubicación de recogida" />
                         <Label Text="{Binding AvisoTerritorioHistorico}" IsVisible="{Binding EsTerritorioHistorico}"
                                Style="{StaticResource TextoVisual}" LineBreakMode="WordWrap" />
                         <views:EditorTerritorio x:Name="CamposTerritorio" IsEnabled="{Binding PuedeCambiarZona}" />
@@ -67,8 +61,8 @@
                         <Label Text="Indica cómo encontrar la entrada. Evita datos personales innecesarios."
                                Style="{StaticResource TextoVisual}" FontSize="12" />
 
-                        <Label Text="{Binding EstadoUbicacion}" Style="{StaticResource FieldLabel}" />
-                        <Label Text="Puedes agregar el punto después de guardar." Style="{StaticResource TextoVisual}">
+                        <Label Text="{Binding EstadoUbicacion}" Style="{StaticResource VisualLabelStrong}" />
+                        <Label Text="Mapa opcional. Puedes agregar el punto después de guardar." Style="{StaticResource TextoVisual}">
                             <Label.Triggers>
                                 <DataTrigger TargetType="Label" Binding="{Binding TieneUbicacion}" Value="True">
                                     <Setter Property="IsVisible" Value="False" />
@@ -115,17 +109,20 @@
                 </Border>
 
                 <VerticalStackLayout x:Name="SeccionEquipos" Spacing="8">
-                    <Label Text="Equipos electrónicos" Style="{StaticResource TituloVisual}" SemanticProperties.HeadingLevel="Level2" />
+                    <views:EncabezadoSeccionVisual Titulo="Equipos electrónicos" />
+                    <views:MensajeVisual Titulo="Agrega el primer equipo" Descripcion="Puedes agrupar equipos de la misma categoría en un registro."
+                                         Icono="equipo" IsVisible="{Binding SinEquipos}" />
                     <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Equipos}">
                         <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="vm:EquipoBorradorViewModel">
                                 <Border Style="{StaticResource TarjetaVisual}">
                                     <VerticalStackLayout Spacing="8">
-                                        <Label Text="{Binding Titulo}" Style="{StaticResource TituloVisual}" />
-                                        <Label Text="{Binding Resumen}" Style="{StaticResource TextoVisual}" />
+                                        <views:FilaEquipoVisual Categoria="{Binding Categoria}" Titulo="{Binding Titulo}"
+                                                               Medidas="{Binding Resumen}" />
                                         <Grid ColumnDefinitions="*,*" ColumnSpacing="8" IsVisible="{Binding EditorCerrado}">
-                                            <Button Text="Editar" Command="{Binding EditarCommand}" Style="{StaticResource AccionVisual}" />
-                                            <Button Grid.Column="1" Text="Quitar" Command="{Binding QuitarCommand}" Style="{StaticResource DangerButton}" />
+                                            <Button Text="Editar" ImageSource="ui_editar.png" Command="{Binding EditarCommand}" Style="{StaticResource AccionVisual}" />
+                                            <Button Grid.Column="1" Text="Quitar" ImageSource="ui_eliminar.png"
+                                                    Command="{Binding QuitarCommand}" Style="{StaticResource DangerButton}" />
                                         </Grid>
                                         <VerticalStackLayout Spacing="6" IsVisible="{Binding MostrandoEditor}">
                                             <Label Text="Categoría *" Style="{StaticResource FieldLabel}" />
@@ -177,19 +174,11 @@
                     <Label Text="{Binding ErrorEquipos}" Style="{StaticResource FieldError}" />
                 </VerticalStackLayout>
 
-                <Border Style="{StaticResource TarjetaVisual}">
+                <Border Style="{StaticResource ElevatedCard}">
                     <VerticalStackLayout Spacing="8">
-                        <Label Text="Resumen" Style="{StaticResource TituloVisual}" SemanticProperties.HeadingLevel="Level2" />
-                        <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
-                            <VerticalStackLayout Spacing="2">
-                                <Label Text="Unidades físicas" Style="{StaticResource FieldLabel}" />
-                                <Label Text="{Binding UnidadesEquipos}" Style="{StaticResource TituloVisual}" />
-                            </VerticalStackLayout>
-                            <VerticalStackLayout Grid.Column="1" Spacing="2">
-                                <Label Text="Peso total estimado" Style="{StaticResource FieldLabel}" />
-                                <Label Text="{Binding PesoResumen, StringFormat='{0:0.##} kg'}" Style="{StaticResource TituloVisual}" />
-                            </VerticalStackLayout>
-                        </Grid>
+                        <views:EncabezadoSeccionVisual Titulo="Resumen de la solicitud" />
+                        <views:ResumenEquiposVisual Registros="{Binding RegistrosEquipos}" Unidades="{Binding UnidadesEquipos}"
+                                                    Peso="{Binding PesoResumen}" />
                         <Label Text="{Binding ZonaResumen}" Style="{StaticResource FieldLabel}" />
                         <Label Text="{Binding EstadoUbicacion}" Style="{StaticResource TextoVisual}" />
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
@@ -229,17 +218,22 @@
                 </Border>
                 <Label Text="Usaremos el contacto de tu cuenta para coordinar la recogida en esta instalación."
                        IsVisible="{Binding EsCiudadano}" Style="{StaticResource TextoVisual}" FontSize="12" />
-                <Grid>
-                    <Button Text="{Binding TextoBotonGuardar}" Clicked="Guardar_Clicked" Style="{StaticResource PrincipalVisual}" />
-                    <ActivityIndicator IsRunning="{Binding Guardando}" IsVisible="{Binding Guardando}"
-                                       HorizontalOptions="End" Margin="0,0,14,0" InputTransparent="True"
-                                       Color="{AppThemeBinding Light={StaticResource PrimaryGreen}, Dark={StaticResource NightGreen}}"
-                                       SemanticProperties.Description="Guardando solicitud" />
-                </Grid>
+                <Button Text="{Binding TextoBotonGuardar}" Clicked="Guardar_Clicked" Style="{StaticResource PrincipalVisual}">
+                    <Button.Triggers>
+                        <DataTrigger TargetType="Button" Binding="{Binding Guardando}" Value="True">
+                            <Setter Property="Text" Value="Guardando…" />
+                        </DataTrigger>
+                    </Button.Triggers>
+                </Button>
                 <Button Text="Cancelar" Command="{Binding CancelarCommand}" Style="{StaticResource AccionVisual}" />
-                <Button Text="Eliminar solicitud" Command="{Binding EliminarCommand}" IsVisible="{Binding MostrarBotonEliminar}"
-                        Style="{StaticResource DangerButton}" />
+                <views:PanelExpandibleVisual Titulo="Opciones de eliminación" IsVisible="{Binding MostrarBotonEliminar}">
+                    <views:PanelExpandibleVisual.Cuerpo>
+                        <Button Text="Eliminar solicitud" ImageSource="ui_eliminar.png" Command="{Binding EliminarCommand}"
+                                Style="{StaticResource DangerButton}" />
+                    </views:PanelExpandibleVisual.Cuerpo>
+                </views:PanelExpandibleVisual>
             </VerticalStackLayout>
+            <views:IndicadorCargaVisual Ocupado="{Binding Guardando}" Mensaje="Guardando solicitud…" />
 
         </VerticalStackLayout>
     </ScrollView>

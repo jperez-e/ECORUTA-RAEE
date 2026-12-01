@@ -37,26 +37,24 @@ internal sealed class PerfilUsuarioPage : ContentPage
             iniciales.VerticalTextAlignment = TextAlignment.Center;
             var avatar = new Border
             {
-                WidthRequest = 72, HeightRequest = 72, StrokeThickness = 0, HorizontalOptions = LayoutOptions.Center,
-                StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 36 },
+                MinimumWidthRequest = 56, MinimumHeightRequest = 56, Padding = new Thickness(8),
+                StrokeThickness = 0, VerticalOptions = LayoutOptions.Center,
+                StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 18 },
                 Content = iniciales
             };
-            avatar.SetAppThemeColor(BackgroundColorProperty, ColorRecurso("SuccessBackground"), ColorRecurso("NightSurface"));
-            var nombre = Texto(usuario.Nombre, "HeroTitle");
-            nombre.HorizontalTextAlignment = TextAlignment.Center;
+            AutomationProperties.SetIsInAccessibleTree(avatar, false);
+            avatar.SetAppThemeColor(BackgroundColorProperty, ColorRecurso("SuccessBackground"), ColorRecurso("NightRaised"));
+            var nombre = Texto(usuario.Nombre, "PageTitle");
             SemanticProperties.SetHeadingLevel(nombre, SemanticHeadingLevel.Level1);
-            var rol = Texto(usuario.Rol.ToString(), "HeroSupporting");
-            rol.HorizontalTextAlignment = TextAlignment.Center;
-            _contenido.Add(new Border
-            {
-                Style = Estilo("CabeceraVisual"),
-                Content = new VerticalStackLayout { Spacing = 8, Children = { avatar, nombre, rol } }
-            });
+            var identidad = new VerticalStackLayout { Spacing = 4, Children = { nombre, Texto(usuario.Rol.ToString(), "VisualCaption") } };
+            var resumen = Tarjeta(DisenoVisual.Fila(avatar, identidad));
+            resumen.Style = Estilo("ElevatedCard");
+            _contenido.Add(resumen);
 
             var editar = Boton("Editar información personal", () => AbrirAsync());
-            editar.ImageSource = "ui_persona.png";
+            editar.ImageSource = "ui_editar.png";
             editar.LineBreakMode = LineBreakMode.WordWrap;
-            _contenido.Add(Tarjeta(Texto("Información personal", "TituloVisual"),
+            _contenido.Add(Tarjeta(new EncabezadoSeccionVisual { Titulo = "Información de contacto" },
                 Fila("persona", "Nombre completo", usuario.Nombre),
                 Fila("correo", "Correo electrónico", usuario.Correo),
                 Fila("telefono", "Teléfono", Autenticacion.TieneTelefonoValido(usuario.Telefono)
@@ -64,9 +62,11 @@ internal sealed class PerfilUsuarioPage : ContentPage
 
             var cambiar = Boton("Cambiar contraseña", () => AbrirAsync(cambiarClave: true));
             cambiar.ImageSource = "ui_seguridad.png";
-            _contenido.Add(Tarjeta(Texto("Seguridad", "TituloVisual"), cambiar));
+            _contenido.Add(Tarjeta(new EncabezadoSeccionVisual { Titulo = "Seguridad de la cuenta" }, cambiar));
         }
-        _contenido.Add(Boton("Acerca de EcoRuta-RAEE", () => Navigation.PushModalAsync(new AcercaDePage())));
+        var acerca = Boton("Acerca de EcoRuta-RAEE", () => Navigation.PushModalAsync(new AcercaDePage()));
+        acerca.ImageSource = "ui_informacion.png";
+        _contenido.Add(Tarjeta(acerca));
         var salir = Boton("Cerrar sesión", _salir);
         salir.Style = Estilo("DangerButton");
         _contenido.Add(salir);
@@ -76,16 +76,10 @@ internal sealed class PerfilUsuarioPage : ContentPage
         Autenticacion.Instancia.Actual is { } vigente && vigente.Id == _mostrada?.Id
             ? Navigation.PushModalAsync(new PerfilFormPage(vigente, cambiarClave)) : Task.CompletedTask;
 
-    private static Grid Fila(string icono, string etiqueta, string valor)
+    private static FilaInformacionVisual Fila(string icono, string etiqueta, string valor) => new()
     {
-        var fila = new Grid { ColumnDefinitions = { new(GridLength.Auto), new(GridLength.Star) },
-            ColumnSpacing = 12, Padding = new Thickness(0, 6) };
-        var imagen = Icono(icono, 20);
-        imagen.VerticalOptions = LayoutOptions.Center;
-        fila.Add(imagen);
-        fila.Add(new VerticalStackLayout { Spacing = 3, Children = { Texto(etiqueta, "FieldLabel"), Texto(valor) } }, 1);
-        return fila;
-    }
+        Icono = icono, Titulo = etiqueta, Descripcion = valor
+    };
 
     private static string Iniciales(string nombre)
     {

@@ -152,6 +152,6 @@ public partial class SelectorUbicacionPage
         BindableLayout.SetItemsSource(ListaResultados, null);
     }
 
-    private async void Geoapify_Tapped(object? sender, TappedEventArgs e) =>
+    private async void Geoapify_Clicked(object? sender, EventArgs e) =>
         await AbrirEnNavegadorAsync("https://www.geoapify.com/");
 }

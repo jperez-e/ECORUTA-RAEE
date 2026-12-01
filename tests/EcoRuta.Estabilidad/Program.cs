@@ -482,20 +482,25 @@ filaConfirmacion.Categoria = "Monitor";
 filaConfirmacion.Descripcion = "Equipo del borrador";
 filaConfirmacion.CantidadTexto = "2";
 filaConfirmacion.PesoTexto = "8";
-Verificar(confirmacion.UnidadesEquipos == 2 && confirmacion.PesoResumen == 8 &&
+Verificar(confirmacion.RegistrosEquipos == 1 && confirmacion.UnidadesEquipos == 2 && confirmacion.PesoResumen == 8 &&
     filaConfirmacion.PesoPromedio.Contains('4'),
     "El resumen debe usar el mismo borrador y distinguir el peso conjunto del promedio.");
 filaConfirmacion.AplicarCommand.Execute(null);
 filaConfirmacion.EditarCommand.Execute(null);
 filaConfirmacion.CantidadTexto = "5";
 filaConfirmacion.PesoTexto = "21";
-Verificar(confirmacion.UnidadesEquipos == 5 && confirmacion.PesoResumen == 21,
+Verificar(confirmacion.RegistrosEquipos == 1 && confirmacion.UnidadesEquipos == 5 && confirmacion.PesoResumen == 21,
     "El resumen refleja inmediatamente la edición del borrador.");
 filaConfirmacion.CancelarEdicionCommand.Execute(null);
 confirmacion.AgregarEquipoCommand.Execute(null);
-confirmacion.Equipos.Last().CancelarEdicionCommand.Execute(null);
+var otroEquipoResumen = confirmacion.Equipos.Last();
+otroEquipoResumen.CantidadTexto = "3";
+otroEquipoResumen.PesoTexto = "12";
+Verificar(confirmacion.RegistrosEquipos == 2 && confirmacion.UnidadesEquipos == 5 && confirmacion.PesoResumen == 20,
+    "Los tres indicadores se actualizan con la segunda fila y suman sus pesos conjuntos.");
+otroEquipoResumen.CancelarEdicionCommand.Execute(null);
 Verificar(confirmacion.Equipos.Single() == filaConfirmacion && !filaConfirmacion.MostrandoEditor &&
-    confirmacion.UnidadesEquipos == 2 && confirmacion.PesoResumen == 8,
+    confirmacion.RegistrosEquipos == 1 && confirmacion.UnidadesEquipos == 2 && confirmacion.PesoResumen == 8,
     "Cancelar restaura el equipo previo y descarta una fila nueva sin aplicar.");
 int confirmaciones = 0;
 confirmacion.MostrarConfirmacionCiudadana = async ficha =>

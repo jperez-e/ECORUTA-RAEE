@@ -103,7 +103,9 @@ public partial class SolicitudService
         foreach (var fila in filas)
         {
             fila.EnJornadaActiva = fila.TieneFecha;
-            fila.Unidades = equipos.GetValueOrDefault(fila.Id)?.Unidades ?? 0;
+            var totales = equipos.GetValueOrDefault(fila.Id);
+            fila.Unidades = totales?.Unidades ?? 0;
+            fila.RegistrosEquipos = totales?.Registros ?? 0;
         }
         return datos with { Registros = filas };
     }

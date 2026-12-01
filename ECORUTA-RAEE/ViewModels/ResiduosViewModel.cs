@@ -19,8 +19,10 @@ public partial class ResiduosViewModel : ObservableObject
     [ObservableProperty]
     private bool hayResiduos;
 
-    [ObservableProperty]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(TotalVisible))]
     private int totalResiduos;
+
+    public string TotalVisible => PresentacionTexto.Cantidad(TotalResiduos, "registro de equipo", "registros de equipos");
 
     // BUSCADOR
     [ObservableProperty]
@@ -49,6 +51,8 @@ public partial class ResiduosViewModel : ObservableObject
         try
         {
             (_todos, _codigos) = await ResiduoElectronicoService.Instancia.ObtenerListadoAsync();
+            foreach (var registro in _todos)
+                registro.CodigoSolicitudVisible = _codigos.GetValueOrDefault(registro.SolicitudId, "");
             AplicarFiltro();
         }
         finally

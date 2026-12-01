@@ -14,6 +14,7 @@ public partial class SolicitudFormViewModel
 
     public ReadOnlyObservableCollection<EquipoBorradorViewModel> Equipos { get; }
     public long UnidadesEquipos => _equipos.Sum(e => (long)e.Unidades);
+    public int RegistrosEquipos => _equipos.Count;
     public bool SinEquipos => _equipos.Count == 0;
     public double PesoResumen => PesoEditable ? PesoManualParaResumen() : _equipos.Sum(e => e.Peso);
     public string ZonaResumen => Territorio.Resumen.Length != 0 ? Territorio.Resumen
@@ -73,6 +74,7 @@ public partial class SolicitudFormViewModel
     {
         ErrorEquipos = string.Empty;
         OnPropertyChanged(nameof(UnidadesEquipos));
+        OnPropertyChanged(nameof(RegistrosEquipos));
         OnPropertyChanged(nameof(SinEquipos));
         OnPropertyChanged(nameof(PesoEditable));
         OnPropertyChanged(nameof(PesoResumen));

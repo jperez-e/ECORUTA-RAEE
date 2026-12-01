@@ -7,6 +7,7 @@ internal enum FiltroGestion { Todas, Disponibles, Programadas, SinUbicacion, Otr
 public sealed class SolicitudGestion : SolicitudRecoleccion
 {
     public long Unidades { get; set; }
+    [SQLite.Ignore] public int RegistrosEquipos { get; internal set; }
     public DateTime? FechaProgramada { get; set; }
     public bool TieneTelefono { get; set; }
     public bool TieneFecha => FechaProgramada.HasValue;
@@ -14,10 +15,13 @@ public sealed class SolicitudGestion : SolicitudRecoleccion
     public string ZonaVisible => LugarRecogida;
     public string UnidadesVisibles => PresentacionTexto.Cantidad(Unidades, "unidad física", "unidades físicas");
     public bool MostrarAvisoTerritorioAdicional => MostrarAvisoTerritorio && AvisoTerritorio != EstadoGestion;
-    public string EstadoGestion => EnJornadaActiva ? "Programada" : UbicacionPendiente ? "Ubicación pendiente"
-        : TerritorioConfirmado && !ElegibilidadRecogida.TerritorioValido(this) ? "Territorio por revisar"
-        : !TerritorioConfirmado && Zona == ElegibilidadRecogida.OtraZona ? "Territorio por confirmar"
-        : ElegibilidadRecogida.EsElegible(this) ? "Disponible para jornada" : Estado;
+    public string EstadoGestion => EstadoDe(this, EnJornadaActiva);
+
+    internal static string EstadoDe(SolicitudRecoleccion solicitud, bool programada) =>
+        programada ? "Programada" : solicitud.UbicacionPendiente ? "Ubicación pendiente"
+        : solicitud.TerritorioConfirmado && !ElegibilidadRecogida.TerritorioValido(solicitud) ? "Territorio por revisar"
+        : !solicitud.TerritorioConfirmado && solicitud.Zona == ElegibilidadRecogida.OtraZona ? "Territorio por confirmar"
+        : ElegibilidadRecogida.EsElegible(solicitud) ? "Disponible para jornada" : solicitud.Estado;
 
     internal bool Coincide(FiltroGestion filtro) => filtro switch
     {

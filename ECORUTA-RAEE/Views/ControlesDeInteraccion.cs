@@ -91,7 +91,13 @@ public sealed class PanelExpandibleVisual : ContentView
 
     private readonly Button _boton = new() { Style = Estilo("AccionVisual") };
     private readonly ContentView _panel = new();
-    private readonly bool _decorado;
+    private bool _decorado;
+
+    internal void Destacar()
+    {
+        _decorado = true;
+        Actualizar();
+    }
 
     public PanelExpandibleVisual() : this(decorado: true) { }
 

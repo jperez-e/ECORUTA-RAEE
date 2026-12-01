@@ -59,7 +59,8 @@ internal sealed class CuentaFormPage : ContentPage
         if (modo == ModoCuenta.RestablecerRecolector)
             campos.Add(Texto("La contraseña nueva cerrará las sesiones recordadas de esta cuenta. Compártela con el recolector de forma privada."));
 
-        var guardar = new Button { Text = "Guardar cuenta", Style = Estilo("PrincipalVisual"), Command = _vm.GuardarCommand };
+        var guardar = new Button { Text = modo == ModoCuenta.Ciudadano ? "Crear mi cuenta" : "Guardar cuenta",
+            Style = Estilo("PrincipalVisual"), Command = _vm.GuardarCommand };
         campos.Add(guardar);
         var encabezado = new EncabezadoSecundario(Title, async () =>
         {
@@ -71,16 +72,16 @@ internal sealed class CuentaFormPage : ContentPage
         var aviso = Texto("");
         CamposCuenta.PrepararError(aviso);
         aviso.SetBinding(Label.TextProperty, nameof(_vm.Aviso));
-        var carga = new ActivityIndicator();
-        SemanticProperties.SetDescription(carga, "Guardando cuenta");
-        carga.SetBinding(ActivityIndicator.IsRunningProperty, nameof(_vm.Ocupado));
-        carga.SetBinding(IsVisibleProperty, nameof(_vm.Ocupado));
+        var carga = new IndicadorCargaVisual { Mensaje = "Guardando cuenta…" };
+        carga.SetBinding(IndicadorCargaVisual.OcupadoProperty, nameof(_vm.Ocupado));
         _vm.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(_vm.Ocupado))
                 campos.IsEnabled = !_vm.Ocupado;
         };
         pila.Add(encabezado);
+        if (modo == ModoCuenta.Ciudadano)
+            pila.Add(Texto("Registra y consulta tus solicitudes de recogida."));
         pila.Add(carga);
         pila.Add(aviso);
         if (modo == ModoCuenta.Ciudadano)
@@ -97,8 +98,7 @@ internal sealed class CuentaFormPage : ContentPage
 
         void Agregar(string etiqueta, string propiedad, string errorPropiedad, Keyboard teclado, int limite, bool secreta = false)
         {
-            string? icono = modo != ModoCuenta.Ciudadano ? null
-                : secreta ? "ui_seguridad.png" : teclado == Keyboard.Email ? "ui_correo.png"
+            string icono = secreta ? "ui_seguridad.png" : teclado == Keyboard.Email ? "ui_correo.png"
                 : teclado == Keyboard.Telephone ? "ui_telefono.png" : "ui_persona.png";
             CamposCuenta.Agregar(campos, etiqueta, propiedad, errorPropiedad, teclado, limite, secreta, icono);
         }

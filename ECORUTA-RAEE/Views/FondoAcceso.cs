@@ -28,9 +28,10 @@ public sealed class FondoAcceso : ContentView
             Content = new Image { Source = "appiconfg.png", WidthRequest = 66, HeightRequest = 66,
                 Aspect = Aspect.AspectFit, InputTransparent = true }
         };
+        AutomationProperties.SetIsInAccessibleTree(contrasteLogo, false);
         var marca = new VerticalStackLayout
         {
-            Padding = new Thickness(16, 28, 16, 24), Spacing = 6,
+            Padding = new Thickness(16, 16, 16, 12), Spacing = 6,
             Children =
             {
                 contrasteLogo,
@@ -42,27 +43,18 @@ public sealed class FondoAcceso : ContentView
         {
             Children =
             {
-                new Image { Source = "acceso_circuitos.png", Aspect = Aspect.AspectFill, HeightRequest = 192,
-                    InputTransparent = true },
+                new Image { Source = "acceso_circuitos.png", Aspect = Aspect.AspectFill, InputTransparent = true,
+                    MaximumHeightRequest = 145 },
                 marca
             }
         };
-        var pie = TextoCentrado("Reciclaje de equipos electrónicos", "OnGreen");
-        pie.FontSize = 12;
-        var franja = new Border
-        {
-            BackgroundColor = Color.FromArgb("#154731"), StrokeThickness = 0,
-            StrokeShape = new RoundRectangle { CornerRadius = 14 },
-            Padding = new Thickness(12, 8), Margin = new Thickness(0, 16, 0, 8),
-            HorizontalOptions = LayoutOptions.Center, Content = pie
-        };
-
         Content = new ScrollView
         {
+            SafeAreaEdges = SafeAreaEdges.All,
             Content = new VerticalStackLayout
             {
                 Padding = MargenPantalla, MaximumWidthRequest = 540, HorizontalOptions = LayoutOptions.Center,
-                Children = { cabecera, _tarjeta, franja }
+                Children = { cabecera, _tarjeta }
             }
         };
         this.SetAppTheme<Brush>(BackgroundProperty, Degradado("#176B3A", "#28945A"), Degradado("#124831", "#176B3A"));

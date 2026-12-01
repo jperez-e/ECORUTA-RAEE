@@ -1,0 +1,66 @@
+using ECORUTA_RAEE.Models;
+using static ECORUTA_RAEE.Views.DisenoVisual;
+using static ECORUTA_RAEE.Views.TarjetasDemo;
+
+namespace ECORUTA_RAEE.Views;
+
+internal static class TarjetaSolicitudVisual
+{
+    internal static Border Ciudadana(ResumenSolicitudCiudadana fila, INavigation navegacion)
+    {
+        var acciones = new List<View>
+        {
+            Boton("Ver detalles", () => navegacion.PushModalAsync(new ConsultaCiudadanaPage(fila)))
+        };
+        if (fila.PuedeGestionarUbicacion)
+            acciones.Add(Boton(fila.PuedeCompletarPunto ? "Completar ubicación" : "Confirmar territorio",
+                () => navegacion.PushModalAsync(new CompletarUbicacionPage(fila.Solicitud.Id)), true));
+        return Crear(fila.Solicitud, fila.EstadoVisual, fila.Unidades, null, fila.FechaProgramada, acciones);
+    }
+
+    internal static Border Gestion(SolicitudGestion fila, Func<Task> detalle, Func<VisualElement, Task> opciones)
+    {
+        var mas = new Button { Text = "Más", Style = Estilo("CompactAction"), ImageSource = "ui_mas.png" };
+        SemanticProperties.SetDescription(mas, $"Más acciones de {fila.CodigoSolicitud}");
+        mas.Clicked += async (_, _) => await opciones(mas);
+        return Crear(fila, fila.EstadoGestion, fila.Unidades, fila.RegistrosEquipos, fila.FechaProgramada,
+            [Boton("Ver detalles", detalle), mas], fila.ContactoVisible);
+    }
+
+    private static Border Crear(SolicitudRecoleccion solicitud, string estado, long unidades, int? registros,
+        DateTime? fecha, IReadOnlyList<View> acciones, string? contacto = null)
+    {
+        var codigo = Texto(solicitud.CodigoSolicitud, "TituloVisual");
+        SemanticProperties.SetHeadingLevel(codigo, SemanticHeadingLevel.Level2);
+        var textos = Distribuir(codigo, Estado(estado));
+        var tarjeta = new VerticalStackLayout { Spacing = Espacio, Children = { textos } };
+        var direccion = string.Join(" · ", new[] { solicitud.DireccionReferencia, contacto }.Where(s => !string.IsNullOrWhiteSpace(s)));
+        tarjeta.Add(new FilaInformacionVisual { Titulo = solicitud.LugarRecogida, Descripcion = direccion, Icono = "punto" });
+        tarjeta.Add(Distribuir(
+            MensajeVisual.Crear(ParadaCampo.UnidadesVisibles(unidades),
+                registros is int cantidad ? PresentacionTexto.Cantidad(cantidad, "registro de equipo", "registros de equipos") : "",
+                "equipo", TonoVisual.Neutro, compacto: true),
+            MensajeVisual.Crear($"{solicitud.PesoTotalEstimado:0.##} kg", "Peso estimado", "peso", TonoVisual.Neutro, compacto: true)));
+        if (fecha is { } programada)
+            tarjeta.Add(MensajeVisual.Crear($"Recogida · {programada:dd/MM/yyyy}", "", "calendario", TonoVisual.Azul, compacto: true));
+        if (solicitud.UbicacionPendiente && estado != "Ubicación pendiente")
+            tarjeta.Add(MensajeVisual.Crear("Ubicación por completar", "", "sin_ubicacion", TonoVisual.Ambar, compacto: true));
+        if (solicitud.MostrarAvisoTerritorio && solicitud.AvisoTerritorio != estado)
+            tarjeta.Add(MensajeVisual.Crear(solicitud.AvisoTerritorio, "", "punto", TonoVisual.Ambar, compacto: true));
+        tarjeta.Add(acciones.Count == 1 ? acciones[0] : Distribuir(acciones.ToArray()));
+        var borde = Tarjeta(tarjeta);
+        borde.Margin = new Thickness(0, 0, 0, Espacio);
+        return borde;
+    }
+
+    internal static View Estado(string estado) => estado switch
+    {
+        "Programada" => new EtiquetaEstadoVisual { Estado = EstadoOperativoVisual.Programada },
+        "Disponible para jornada" => new EtiquetaEstadoVisual { Estado = EstadoOperativoVisual.Disponible },
+        "Territorio por confirmar" => new EtiquetaEstadoVisual { Estado = EstadoOperativoVisual.TerritorioPorConfirmar },
+        "Ubicación pendiente" => new EtiquetaEstadoVisual { Estado = EstadoOperativoVisual.SinUbicacion },
+        "Pendiente" => new EtiquetaEstadoVisual { Estado = EstadoOperativoVisual.Pendiente },
+        _ => MensajeVisual.Crear(estado, "", estado == "Territorio por revisar" ? "advertencia" : "reloj",
+            estado == "Territorio por revisar" ? TonoVisual.Ambar : TonoVisual.Neutro, compacto: true)
+    };
+}

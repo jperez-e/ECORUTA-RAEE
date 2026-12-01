@@ -16,6 +16,14 @@ public sealed class FiltrosTerritorialesView : ContentView
     }
 
     private readonly PanelExpandibleVisual _panel = new(decorado: false);
+    private readonly VerticalStackLayout _campos = new() { Spacing = 6 };
+
+    internal void Destacar(View? campoAdicional = null)
+    {
+        _panel.Destacar();
+        if (campoAdicional is not null)
+            _campos.Insert(0, campoAdicional);
+    }
 
     public double AlturaMaximaCampos
     {
@@ -43,17 +51,16 @@ public sealed class FiltrosTerritorialesView : ContentView
     {
         _panel.SetBinding(PanelExpandibleVisual.TituloProperty, nameof(FiltrosTerritorialesViewModel.Resumen),
             stringFormat: "Filtros territoriales · {0}");
-        var campos = new VerticalStackLayout { Spacing = 6 };
-        campos.Add(Campo("Provincia o Distrito Nacional", nameof(FiltrosTerritorialesViewModel.Provincias),
+        _campos.Add(Campo("Provincia o Distrito Nacional", nameof(FiltrosTerritorialesViewModel.Provincias),
             nameof(FiltrosTerritorialesViewModel.Provincia)));
-        campos.Add(Campo("Municipio", nameof(FiltrosTerritorialesViewModel.Municipios),
+        _campos.Add(Campo("Municipio", nameof(FiltrosTerritorialesViewModel.Municipios),
             nameof(FiltrosTerritorialesViewModel.Municipio), nameof(FiltrosTerritorialesViewModel.MostrarMunicipios)));
-        campos.Add(Campo("Distrito municipal", nameof(FiltrosTerritorialesViewModel.Distritos),
+        _campos.Add(Campo("Distrito municipal", nameof(FiltrosTerritorialesViewModel.Distritos),
             nameof(FiltrosTerritorialesViewModel.Distrito), nameof(FiltrosTerritorialesViewModel.MostrarDistritos)));
         var restablecer = new Button { Text = "Restablecer filtros", Style = Estilo("QuietAction") };
         restablecer.SetBinding(Button.CommandProperty, new Binding(nameof(RestablecerCommand), source: this));
-        campos.Add(restablecer);
-        _panel.Cuerpo = campos;
+        _campos.Add(restablecer);
+        _panel.Cuerpo = _campos;
         Content = _panel;
     }
 

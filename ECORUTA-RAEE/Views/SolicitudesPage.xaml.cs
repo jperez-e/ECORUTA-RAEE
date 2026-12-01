@@ -1,5 +1,6 @@
 using ECORUTA_RAEE.Models;
 using ECORUTA_RAEE.ViewModels;
+using static ECORUTA_RAEE.Views.TarjetasDemo;
 
 namespace ECORUTA_RAEE.Views;
 
@@ -15,6 +16,11 @@ public partial class SolicitudesPage : ContentPage, IQueryAttributable
         BindingContext = _viewModel = new SolicitudesViewModel();
         FiltroTerritorio.BindingContext = _viewModel.Territorio;
         FiltroTerritorio.RestablecerCommand = _viewModel.RestablecerFiltrosCommand;
+        var estado = new Picker { Title = "Estado operativo", ItemsSource = _viewModel.Filtros.ToArray(), BindingContext = _viewModel };
+        SemanticProperties.SetDescription(estado, "Estado operativo de las solicitudes");
+        estado.SetBinding(Picker.SelectedIndexProperty, nameof(SolicitudesViewModel.FiltroSeleccionado), BindingMode.TwoWay);
+        FiltroTerritorio.Destacar(new MarcoCampo { Content = estado });
+        Listado.ItemTemplate = new DataTemplate(() => new FilaGestion(this));
         _viewModel.PaginaCargada += RestaurarPosicion;
     }
 
@@ -54,33 +60,40 @@ public partial class SolicitudesPage : ContentPage, IQueryAttributable
             _inicioVisible = _viewModel.Solicitudes[e.FirstVisibleItemIndex].Id;
     }
 
-    private async void Detalle_Clicked(object? sender, EventArgs e)
-    {
-        if (sender is Button { BindingContext: SolicitudGestion fila })
-            await EjecutarAsync(() => Navigation.PushModalAsync(new ConsultaCiudadanaPage(fila.Id)));
-    }
-
-    private async void Editar_Clicked(object? sender, EventArgs e)
-    {
-        if (sender is Button { BindingContext: SolicitudGestion fila })
-            await EjecutarAsync(() => _viewModel.EditarCommand.ExecuteAsync(fila));
-    }
-
-    private async void Opciones_Clicked(object? sender, EventArgs e)
-    {
-        if (sender is not Button { BindingContext: SolicitudGestion fila })
-            return;
-
-        await EjecutarAsync(async () =>
+    private Task MostrarAccionesAsync(SolicitudGestion fila, VisualElement origen, ContentView tarjeta) =>
+        EjecutarAsync(() =>
         {
-            const string residuos = "Ver equipos asociados";
-            const string eliminar = "Eliminar solicitud";
-            var opcion = await DisplayActionSheetAsync(fila.CodigoSolicitud, "Volver", eliminar, residuos);
-            if (opcion == residuos)
-                await _viewModel.VerResiduosCommand.ExecuteAsync(fila);
-            else if (opcion == eliminar)
-                await _viewModel.EliminarCommand.ExecuteAsync(fila);
+            if (Navigation.ModalStack.Count > 0)
+                return Task.CompletedTask;
+            return Navigation.PushModalAsync(new PanelAccionesVisual
+            {
+                Title = $"Acciones · {fila.CodigoSolicitud}",
+                Descripcion = fila.EstadoGestion,
+                Acciones =
+                [
+                    new("Editar solicitud", "editar", _viewModel.EditarCommand, fila),
+                    new("Ver equipos asociados", "equipo", _viewModel.VerResiduosCommand, fila),
+                    new("Eliminar solicitud", "eliminar", _viewModel.EliminarCommand, fila, Destructiva: true)
+                ],
+                RestaurarFoco = () => Dispatcher.Dispatch(() =>
+                {
+                    if (ReferenceEquals(tarjeta.BindingContext, fila) && origen.Handler is not null)
+                        origen.Focus();
+                })
+            }, animated: false);
         });
+
+    private sealed class FilaGestion(SolicitudesPage pagina) : ContentView
+    {
+        protected override void OnBindingContextChanged()
+        {
+            base.OnBindingContextChanged();
+            Content = BindingContext is SolicitudGestion fila
+                ? TarjetaSolicitudVisual.Gestion(fila,
+                    () => pagina.EjecutarAsync(() => pagina.Navigation.PushModalAsync(new ConsultaCiudadanaPage(fila.Id))),
+                    origen => pagina.MostrarAccionesAsync(fila, origen, this))
+                : null;
+        }
     }
 
     private async Task EjecutarAsync(Func<Task> accion)

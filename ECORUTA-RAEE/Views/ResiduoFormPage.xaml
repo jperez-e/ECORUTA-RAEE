@@ -1,237 +1,58 @@
 <?xml version="1.0" encoding="utf-8" ?>
-
-<ContentPage Style="{StaticResource CanvasVisual}"
-    x:Class="ECORUTA_RAEE.Views.ResiduoFormPage"
-    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
-    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-    xmlns:views="clr-namespace:ECORUTA_RAEE.Views"
-    Shell.TabBarIsVisible="False"
-    Shell.FlyoutBehavior="Disabled"
-    Title="{Binding TituloFormulario}"
-    BackgroundColor="{AppThemeBinding Light={StaticResource PageBackground}, Dark={StaticResource NightCanvas}}">
-
-    <ScrollView>
-
-        <VerticalStackLayout
-            Padding="{StaticResource ScreenInsets}"
-            Spacing="18">
-
-            <!-- ENCABEZADO -->
-            <Label
-                Text="REGISTRO DE EQUIPOS"
-                FontSize="11"
-                FontAttributes="Bold"
-                CharacterSpacing="1.5"
-                TextColor="{AppThemeBinding Light={StaticResource PrimaryGreen}, Dark={StaticResource NightGreen}}"/>
-
-            <Label
-                Text="{Binding TituloFormulario}"
-                FontSize="28"
-                FontAttributes="Bold"
-                TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource NightInk}}"/>
-
-            <Label
-                Text="Completa la información del residuo electrónico."
-                FontSize="13"
-                TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource NightMuted}}"/>
-
-            <!-- FORMULARIO -->
-            <Border
-                Padding="{StaticResource CardPadding}"
-                BackgroundColor="{AppThemeBinding Light={StaticResource CardBackground}, Dark={StaticResource NightSurface}}"
-                Stroke="{AppThemeBinding Light={StaticResource BorderColor}, Dark={StaticResource NightBorder}}"
-                StrokeThickness="1"
-                StrokeShape="RoundRectangle 20">
-
-                <VerticalStackLayout Spacing="17">
-
-                    <!-- SOLICITUD -->
-                    <VerticalStackLayout Spacing="7">
-
-                        <Label
-                            Text="Solicitud de recogida *"
-                            FontSize="14"
-                            FontAttributes="Bold"
-                            TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource NightInk}}"/>
-
-                        <views:MarcoCampo Error="{Binding ErrorSolicitud}">
-                            <Picker
-                            Title="Selecciona una solicitud"
-                            ItemsSource="{Binding SolicitudesDisponibles}"
-                            ItemDisplayBinding="{Binding CodigoSolicitud}"
-                            SelectedItem="{Binding SolicitudSeleccionada, Mode=TwoWay}"
-                            BackgroundColor="{AppThemeBinding Light={StaticResource EntryBackground}, Dark={StaticResource NightRaised}}"
-                            TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource NightInk}}"
-                            HeightRequest="50"/>
-                        </views:MarcoCampo>
-
-                        <Label
-                            Text="{Binding ErrorSolicitud}"
-                            IsVisible="{Binding TieneErrorSolicitud}"
-                            FontSize="12"
-                            TextColor="{AppThemeBinding Light={StaticResource ErrorColor}, Dark={StaticResource NightError}}"/>
-
-                    </VerticalStackLayout>
-
-                    <!-- CATEGORÍA -->
-                    <VerticalStackLayout Spacing="7">
-
-                        <Label
-                            Text="Categoría del equipo *"
-                            FontSize="14"
-                            FontAttributes="Bold"
-                            TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource NightInk}}"/>
-
-                        <views:MarcoCampo Error="{Binding ErrorCategoria}">
-                            <Picker
-                            Title="Selecciona una categoría"
-                            ItemsSource="{Binding Categorias}"
-                            SelectedItem="{Binding Categoria, Mode=TwoWay}"
-                            BackgroundColor="{AppThemeBinding Light={StaticResource EntryBackground}, Dark={StaticResource NightRaised}}"
-                            TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource NightInk}}"
-                            HeightRequest="50"/>
-                        </views:MarcoCampo>
-
-                        <Label
-                            Text="{Binding ErrorCategoria}"
-                            IsVisible="{Binding TieneErrorCategoria}"
-                            FontSize="12"
-                            TextColor="{AppThemeBinding Light={StaticResource ErrorColor}, Dark={StaticResource NightError}}"/>
-
-                    </VerticalStackLayout>
-
-                    <!-- DESCRIPCIÓN -->
-                    <VerticalStackLayout Spacing="7">
-
-                        <Label
-                            Text="Descripción del equipo *"
-                            FontSize="14"
-                            FontAttributes="Bold"
-                            TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource NightInk}}"/>
-
-                        <views:MarcoCampo Error="{Binding ErrorDescripcion}">
-
-                            <Editor
-                                Text="{Binding Descripcion, Mode=TwoWay}"
-                                Placeholder="Ej.: Monitor Samsung de 24 pulgadas"
-                                PlaceholderColor="{AppThemeBinding Light={StaticResource TextMuted}, Dark={StaticResource NightMuted}}"
-                                TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource NightInk}}"
-                                BackgroundColor="Transparent"
-                                AutoSize="TextChanges"
-                                MinimumHeightRequest="85"
-                                MaxLength="150"/>
-
-                        </views:MarcoCampo>
-
-                        <Label
-                            Text="{Binding ErrorDescripcion}"
-                            IsVisible="{Binding TieneErrorDescripcion}"
-                            FontSize="12"
-                            TextColor="{AppThemeBinding Light={StaticResource ErrorColor}, Dark={StaticResource NightError}}"/>
-
-                    </VerticalStackLayout>
-
-                    <!-- CANTIDAD -->
-                    <VerticalStackLayout Spacing="7">
-
-                        <Label
-                            Text="Cantidad de equipos *"
-                            FontSize="14"
-                            FontAttributes="Bold"
-                            TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource NightInk}}"/>
-
-                        <views:MarcoCampo Error="{Binding ErrorCantidad}">
-
-                            <Entry
-                                Text="{Binding CantidadTexto, Mode=TwoWay}"
-                                Placeholder="Ej.: 2"
-                                Keyboard="Numeric"
-                                TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource NightInk}}"
-                                BackgroundColor="Transparent"
-                                HeightRequest="50"/>
-
-                        </views:MarcoCampo>
-
-                        <Label
-                            Text="{Binding ErrorCantidad}"
-                            IsVisible="{Binding TieneErrorCantidad}"
-                            FontSize="12"
-                            TextColor="{AppThemeBinding Light={StaticResource ErrorColor}, Dark={StaticResource NightError}}"/>
-
-                    </VerticalStackLayout>
-
-                    <!-- PESO -->
-                    <VerticalStackLayout Spacing="7">
-
-                        <Label
-                            Text="Peso estimado total (kg) *"
-                            FontSize="14"
-                            FontAttributes="Bold"
-                            TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource NightInk}}"/>
-
-                        <views:MarcoCampo Error="{Binding ErrorPeso}">
-
-                            <Entry
-                                Text="{Binding PesoTexto, Mode=TwoWay}"
-                                Placeholder="Ej.: 5.5"
-                                Keyboard="Numeric"
-                                TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource NightInk}}"
-                                BackgroundColor="Transparent"
-                                HeightRequest="50"/>
-
-                        </views:MarcoCampo>
-
-                        <Label
-                            Text="Indica el peso total de los equipos de esta categoría."
-                            FontSize="11"
-                            TextColor="{AppThemeBinding Light={StaticResource TextMuted}, Dark={StaticResource NightMuted}}"/>
-
-                        <Label
-                            Text="{Binding ErrorPeso}"
-                            IsVisible="{Binding TieneErrorPeso}"
-                            FontSize="12"
-                            TextColor="{AppThemeBinding Light={StaticResource ErrorColor}, Dark={StaticResource NightError}}"/>
-
-                    </VerticalStackLayout>
-
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:views="clr-namespace:ECORUTA_RAEE.Views"
+             x:Class="ECORUTA_RAEE.Views.ResiduoFormPage" Title="{Binding TituloFormulario}"
+             Shell.TabBarIsVisible="False" Shell.FlyoutBehavior="Disabled" Style="{StaticResource CanvasVisual}">
+    <ScrollView x:Name="Formulario">
+        <VerticalStackLayout Padding="{StaticResource ScreenInsets}" Spacing="{StaticResource SpaceGroup}">
+            <views:EncabezadoSeccionVisual Titulo="Datos del equipo" />
+            <Border Style="{StaticResource TarjetaVisual}">
+                <VerticalStackLayout Spacing="{StaticResource SpaceInline}" IsEnabled="{Binding FormularioDisponible}">
+                    <Label Text="Solicitud de recogida *" Style="{StaticResource FieldLabel}" />
+                    <views:MarcoCampo Error="{Binding ErrorSolicitud}">
+                        <Picker x:Name="CampoSolicitud" Title="Selecciona una solicitud" ItemsSource="{Binding SolicitudesDisponibles}"
+                                ItemDisplayBinding="{Binding CodigoSolicitud}" SelectedItem="{Binding SolicitudSeleccionada, Mode=TwoWay}"
+                                SemanticProperties.Description="Solicitud de recogida" />
+                    </views:MarcoCampo>
+                    <Label Text="{Binding ErrorSolicitud}" Style="{StaticResource FieldError}" />
+                    <Label Text="Categoría *" Style="{StaticResource FieldLabel}" />
+                    <views:MarcoCampo Error="{Binding ErrorCategoria}">
+                        <Picker x:Name="CampoCategoria" Title="Selecciona una categoría" ItemsSource="{Binding Categorias}"
+                                SelectedItem="{Binding Categoria, Mode=TwoWay}" SemanticProperties.Description="Categoría del equipo" />
+                    </views:MarcoCampo>
+                    <Label Text="{Binding ErrorCategoria}" Style="{StaticResource FieldError}" />
+                    <Label Text="Descripción *" Style="{StaticResource FieldLabel}" />
+                    <views:MarcoCampo Error="{Binding ErrorDescripcion}">
+                        <Entry x:Name="CampoDescripcion" Text="{Binding Descripcion, Mode=TwoWay}" Placeholder="Tipo o modelo" MaxLength="150"
+                               SemanticProperties.Description="Descripción del equipo" />
+                    </views:MarcoCampo>
+                    <Label Text="{Binding ErrorDescripcion}" Style="{StaticResource FieldError}" />
+                    <Label Text="Cantidad *" Style="{StaticResource FieldLabel}" />
+                    <views:MarcoCampo Error="{Binding ErrorCantidad}">
+                        <Entry x:Name="CampoCantidad" Text="{Binding CantidadTexto, Mode=TwoWay}" Keyboard="Numeric" SemanticProperties.Description="Cantidad de equipos" />
+                    </views:MarcoCampo>
+                    <Label Text="{Binding ErrorCantidad}" Style="{StaticResource FieldError}" />
+                    <Label Text="Peso estimado total (kg) *" Style="{StaticResource FieldLabel}" />
+                    <views:MarcoCampo Error="{Binding ErrorPeso}">
+                        <Entry x:Name="CampoPeso" Text="{Binding PesoTexto, Mode=TwoWay}" Keyboard="Numeric" SemanticProperties.Description="Peso conjunto en kilogramos" />
+                    </views:MarcoCampo>
+                    <Label Text="Indica el peso conjunto de los equipos de este registro." Style="{StaticResource VisualCaption}" />
+                    <Label Text="{Binding ErrorPeso}" Style="{StaticResource FieldError}" />
                 </VerticalStackLayout>
-
             </Border>
-
-            <!-- BOTONES -->
-            <Button
-                Text="{Binding TextoBotonGuardar}"
-                Command="{Binding GuardarCommand}"
-                BackgroundColor="{StaticResource PrimaryGreen}"
-                TextColor="White"
-                FontSize="15"
-                FontAttributes="Bold"
-                CornerRadius="14"
-                HeightRequest="52"/>
-
-            <Button
-                Text="Eliminar residuo"
-                Command="{Binding EliminarCommand}"
-                IsVisible="{Binding MostrarBotonEliminar}"
-                BackgroundColor="{AppThemeBinding Light={StaticResource ErrorBackground}, Dark={StaticResource NightErrorSurface}}"
-                TextColor="{AppThemeBinding Light={StaticResource ErrorColor}, Dark={StaticResource NightError}}"
-                FontSize="14"
-                FontAttributes="Bold"
-                CornerRadius="12"
-                HeightRequest="48"/>
-
-            <Button
-                Text="Cancelar"
-                Command="{Binding CancelarCommand}"
-                BackgroundColor="{AppThemeBinding Light={StaticResource DisabledBackground}, Dark={StaticResource NightRaised}}"
-                TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource NightInk}}"
-                FontSize="14"
-                FontAttributes="Bold"
-                CornerRadius="12"
-                HeightRequest="48"/>
-
+            <Button Text="{Binding TextoBotonGuardar}" Clicked="Guardar_Clicked" Style="{StaticResource PrincipalVisual}" IsEnabled="{Binding FormularioDisponible}">
+                <Button.Triggers>
+                    <DataTrigger TargetType="Button" Binding="{Binding GuardarCommand.IsRunning}" Value="True">
+                        <Setter Property="IsEnabled" Value="False" />
+                        <Setter Property="Text" Value="Guardando…" />
+                    </DataTrigger>
+                </Button.Triggers>
+            </Button>
+            <views:IndicadorCargaVisual Ocupado="{Binding GuardarCommand.IsRunning}" Mensaje="Guardando equipo…" />
+            <Button Text="Cancelar" Command="{Binding CancelarCommand}" Style="{StaticResource AccionVisual}" />
+            <Button Text="Eliminar equipo" Command="{Binding EliminarCommand}" IsVisible="{Binding MostrarBotonEliminar}"
+                    Style="{StaticResource DangerButton}" />
         </VerticalStackLayout>
-
     </ScrollView>
-
 </ContentPage>

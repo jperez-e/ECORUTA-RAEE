@@ -22,6 +22,7 @@ public sealed class PanelAccionesVisual : ContentPage
     private readonly VerticalStackLayout _acciones = new() { Spacing = Espacio };
     private readonly Border _superficie;
     private bool _procesando;
+    internal Action? RestaurarFoco { get; init; }
 
     public PanelAccionesVisual()
     {
@@ -84,7 +85,9 @@ public sealed class PanelAccionesVisual : ContentPage
         try
         {
             await Navigation.PopModalAsync(animated: false);
-            if (accion is not null && accion.Comando.CanExecute(accion.Parametro))
+            if (accion is null)
+                RestaurarFoco?.Invoke();
+            else if (accion.Comando.CanExecute(accion.Parametro))
             {
                 if (accion.Comando is IAsyncRelayCommand asincrono)
                     await asincrono.ExecuteAsync(accion.Parametro);

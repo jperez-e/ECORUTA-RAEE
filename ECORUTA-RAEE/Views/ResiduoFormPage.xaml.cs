@@ -54,4 +54,24 @@ public partial class ResiduoFormPage : ContentPage, IQueryAttributable, IFormula
     private (int?, string, string, string, string) Capturar() =>
         (_viewModel.SolicitudSeleccionada?.Id, _viewModel.Categoria, _viewModel.Descripcion,
             _viewModel.CantidadTexto, _viewModel.PesoTexto);
+
+    private async void Guardar_Clicked(object? sender, EventArgs e)
+    {
+        var guardar = _viewModel.GuardarCommand;
+        if (guardar.IsRunning || _viewModel.EliminarCommand.IsRunning || !guardar.CanExecute(null))
+            return;
+        await guardar.ExecuteAsync(null);
+        if (_viewModel.SalidaConfirmada)
+            return;
+        VisualElement? campo = _viewModel.TieneErrorSolicitud ? CampoSolicitud
+            : _viewModel.TieneErrorCategoria ? CampoCategoria
+            : _viewModel.TieneErrorDescripcion ? CampoDescripcion
+            : _viewModel.TieneErrorCantidad ? CampoCantidad
+            : _viewModel.TieneErrorPeso ? CampoPeso : null;
+        if (campo is not null)
+        {
+            await Formulario.ScrollToAsync(campo, ScrollToPosition.MakeVisible, true);
+            campo.Focus();
+        }
+    }
 }

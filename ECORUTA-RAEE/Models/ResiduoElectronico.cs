@@ -19,4 +19,6 @@ public
     public int Cantidad { get; set; }
 
     public double PesoEstimado { get; set; }
+    [Ignore] public string MedidasVisibles => $"{ParadaCampo.UnidadesVisibles(Cantidad)} · {PesoEstimado:0.##} kg estimados";
+    [Ignore] public string CodigoSolicitudVisible { get; internal set; } = "";
 }

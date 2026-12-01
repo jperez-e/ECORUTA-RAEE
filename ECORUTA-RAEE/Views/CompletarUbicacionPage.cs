@@ -60,17 +60,16 @@ internal sealed class CompletarUbicacionPage : ContentPage
         var estado = Texto(solicitud.UbicacionPendiente ? "Ubicación por completar" : "La solicitud ya tiene un punto de recogida.");
         var contenido = new VerticalStackLayout { Padding = MargenPantalla, Spacing = EspacioGrupo };
         contenido.Add(new EncabezadoSecundario(Title, ConfirmarSalidaAsync));
-        contenido.Add(Tarjeta(Texto(solicitud.CodigoSolicitud, "TituloVisual"),
-            Texto(solicitud.LugarRecogida), Texto(solicitud.DireccionReferencia)));
+        contenido.Add(Tarjeta(new FilaInformacionVisual { Titulo = solicitud.CodigoSolicitud, Icono = "punto",
+            Descripcion = $"{solicitud.LugarRecogida} · {solicitud.DireccionReferencia}" }));
         var editor = new EditorTerritorio();
         if (fila.PuedeConfirmarTerritorio)
         {
             editor.Usar(_territorio);
-            contenido.Add(Texto("Territorio por confirmar", "TituloVisual"));
-            contenido.Add(Texto("Selecciona el territorio y verifica que corresponda a la referencia y al punto de recogida."));
-            contenido.Add(editor);
+            contenido.Add(Tarjeta(new EncabezadoSeccionVisual { Titulo = "Territorio por confirmar",
+                Descripcion = "Selecciona el territorio que corresponde a la referencia y al punto de recogida." }, editor));
         }
-        contenido.Add(estado);
+        contenido.Add(Tarjeta(ConIcono("punto", estado)));
         if (fila.PuedeCompletarPunto)
         {
             contenido.Add(Boton("Elegir en el mapa", () => OperacionBaseDatos.EjecutarAsync(async () =>

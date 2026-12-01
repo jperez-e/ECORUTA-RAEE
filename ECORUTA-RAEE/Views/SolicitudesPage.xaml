@@ -1,86 +1,36 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-    xmlns:views="clr-namespace:ECORUTA_RAEE.Views"
-             xmlns:models="clr-namespace:ECORUTA_RAEE.Models"
+             xmlns:views="clr-namespace:ECORUTA_RAEE.Views"
              xmlns:vm="clr-namespace:ECORUTA_RAEE.ViewModels"
              x:Class="ECORUTA_RAEE.Views.SolicitudesPage" x:DataType="vm:SolicitudesViewModel"
              Title="Solicitudes" Style="{StaticResource CanvasVisual}">
     <Grid RowDefinitions="Auto,*,Auto" Padding="16,8,16,0">
-        <VerticalStackLayout Spacing="8" Margin="0,0,0,8">
+        <VerticalStackLayout Spacing="{StaticResource SpaceInline}" Margin="0,0,0,8">
             <views:MarcoCampo>
-                <SearchBar Placeholder="Buscar código, territorio o dirección" Text="{Binding TextoBusqueda, Mode=TwoWay}"
-                       MinimumHeightRequest="48" SemanticProperties.Description="Buscar solicitudes"
-                       BackgroundColor="{AppThemeBinding Light={StaticResource CardBackground}, Dark={StaticResource NightSurface}}"
-                       TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource NightInk}}"
-                       PlaceholderColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource NightMuted}}" />
-            </views:MarcoCampo>
-            <views:MarcoCampo>
-                <Picker Title="Filtrar solicitudes" ItemsSource="{Binding Filtros}" SelectedIndex="{Binding FiltroSeleccionado, Mode=TwoWay}"
-                    TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource NightInk}}"
-                    MinimumHeightRequest="48" SemanticProperties.Description="Filtro de disponibilidad" />
+                <SearchBar Placeholder="Buscar por código, territorio o dirección" Text="{Binding TextoBusqueda, Mode=TwoWay}"
+                           SemanticProperties.Description="Buscar solicitudes" />
             </views:MarcoCampo>
             <views:FiltrosTerritorialesView x:Name="FiltroTerritorio" AlturaMaximaCampos="192" />
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                <Label Text="{Binding ResumenBusqueda}" Style="{StaticResource TextoVisual}" VerticalOptions="Center" />
+            <Label Text="{Binding FiltroActivo}" IsVisible="{Binding TieneFiltroActivo}"
+                   Style="{StaticResource VisualLabelStrong}" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource SpaceInline}">
+                <Label Text="{Binding ResumenBusqueda}" Style="{StaticResource VisualCaption}" VerticalOptions="Center" />
                 <Button Grid.Column="1" Text="Nueva solicitud" Command="{Binding NuevaSolicitudCommand}" Style="{StaticResource PrincipalVisual}" />
             </Grid>
-            <ActivityIndicator IsVisible="{Binding Cargando}" IsRunning="{Binding Cargando}"
-                               HeightRequest="23" SemanticProperties.Description="Cargando solicitudes" />
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding HayAviso}">
-                <Label Text="{Binding Aviso}" Style="{StaticResource TextoVisual}" />
-                <Button Grid.Column="1" Text="Reintentar" Command="{Binding ReintentarCommand}" Style="{StaticResource CompactAction}" />
-            </Grid>
+            <views:IndicadorCargaVisual Ocupado="{Binding Cargando}" Mensaje="Cargando solicitudes…" />
+            <VerticalStackLayout Spacing="4" IsVisible="{Binding HayAviso}">
+                <views:MensajeVisual Titulo="Solicitudes no disponibles" Descripcion="{Binding Aviso}" Tono="Error" />
+                <Button Text="Reintentar" Command="{Binding ReintentarCommand}" Style="{StaticResource CompactAction}" />
+            </VerticalStackLayout>
         </VerticalStackLayout>
         <CollectionView Grid.Row="1" x:Name="Listado" ItemsSource="{Binding Solicitudes}"
                         SelectionMode="None" ItemSizingStrategy="MeasureAllItems" VerticalOptions="Fill"
                         ItemsUpdatingScrollMode="KeepScrollOffset" Scrolled="Listado_Scrolled">
             <CollectionView.EmptyView>
-                <VerticalStackLayout Padding="20" Spacing="8" IsVisible="{Binding MostrarVacio}">
-                    <Label Text="{Binding TituloListaVacia}" Style="{StaticResource TituloVisual}" />
-                    <Label Text="{Binding DescripcionListaVacia}" Style="{StaticResource TextoVisual}" />
-                </VerticalStackLayout>
+                <views:MensajeVisual IsVisible="{Binding MostrarVacio}" Icono="panel"
+                                     Titulo="{Binding TituloListaVacia}" Descripcion="{Binding DescripcionListaVacia}" />
             </CollectionView.EmptyView>
-            <CollectionView.ItemTemplate>
-                <DataTemplate x:DataType="models:SolicitudGestion">
-                    <Border Style="{StaticResource TarjetaVisual}" Margin="0,0,0,10">
-                        <VerticalStackLayout Spacing="6">
-                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                                <Label Text="{Binding CodigoSolicitud}" Style="{StaticResource TituloVisual}" VerticalOptions="Center" />
-                                <Button Grid.Column="1" Text="Más" Clicked="Opciones_Clicked" Style="{StaticResource CompactAction}"
-                                        SemanticProperties.Description="{Binding CodigoSolicitud, StringFormat='Más acciones para {0}'}" />
-                            </Grid>
-                            <Label Text="{Binding EstadoGestion}" FontAttributes="Bold" Style="{StaticResource TextoVisual}">
-                                <Label.Triggers>
-                                    <DataTrigger TargetType="Label" Binding="{Binding EnJornadaActiva}" Value="True">
-                                        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource InkBlue}, Dark={StaticResource NightBlue}}" />
-                                    </DataTrigger>
-                                    <DataTrigger TargetType="Label" Binding="{Binding EstadoGestion}" Value="Ubicación pendiente">
-                                        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource WarningText}, Dark={StaticResource NightAmber}}" />
-                                    </DataTrigger>
-                                    <DataTrigger TargetType="Label" Binding="{Binding EstadoGestion}" Value="Disponible para jornada">
-                                        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource PrimaryGreen}, Dark={StaticResource NightGreen}}" />
-                                    </DataTrigger>
-                                </Label.Triggers>
-                            </Label>
-                            <Label Text="{Binding ZonaVisible}" Style="{StaticResource TextoVisual}" />
-                            <Label Text="{Binding AvisoTerritorio}" IsVisible="{Binding MostrarAvisoTerritorioAdicional}" Style="{StaticResource TextoVisual}" />
-                            <Label Text="{Binding DireccionReferencia}" Style="{StaticResource TextoVisual}" />
-                            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                                <Label Text="{Binding UnidadesVisibles}" Style="{StaticResource TextoVisual}" />
-                                <Label Grid.Column="1" Text="{Binding PesoTotalEstimado, StringFormat='{0:0.##} kg estimados'}" Style="{StaticResource TextoVisual}" />
-                            </Grid>
-                            <Label IsVisible="{Binding TieneFecha}" Text="{Binding FechaProgramada, StringFormat='Fecha programada · {0:dd/MM/yyyy}'}"
-                                   TextColor="{AppThemeBinding Light={StaticResource InkBlue}, Dark={StaticResource NightBlue}}" />
-                            <Label Text="{Binding ContactoVisible}" Style="{StaticResource TextoVisual}" />
-                            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                                <Button Text="Ver detalles" Clicked="Detalle_Clicked" Style="{StaticResource AccionVisual}" />
-                                <Button Grid.Column="1" Text="Editar" Clicked="Editar_Clicked" Style="{StaticResource AccionVisual}" />
-                            </Grid>
-                        </VerticalStackLayout>
-                    </Border>
-                </DataTemplate>
-            </CollectionView.ItemTemplate>
         </CollectionView>
         <views:ControlesPaginacion Grid.Row="2" />
     </Grid>

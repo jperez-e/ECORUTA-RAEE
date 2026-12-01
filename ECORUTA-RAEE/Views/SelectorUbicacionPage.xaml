@@ -6,11 +6,9 @@
     xmlns:servicios="clr-namespace:ECORUTA_RAEE.Services"
     x:Class="ECORUTA_RAEE.Views.SelectorUbicacionPage"
     Title="Seleccionar ubicación">
-    <Grid Padding="{StaticResource ScreenInsets}" RowDefinitions="Auto,*,Auto" RowSpacing="7">
+    <Grid Padding="{StaticResource ScreenInsets}" RowDefinitions="Auto,*,Auto" RowSpacing="7" SafeAreaEdges="SoftInput">
         <VerticalStackLayout Spacing="6">
-            <Border Style="{StaticResource PanelVisual}" Padding="0">
-                <views:EncabezadoSecundario Titulo="Seleccionar ubicación" Volver="Volver_Clicked" />
-            </Border>
+            <views:EncabezadoSecundario Titulo="Seleccionar ubicación" Volver="Volver_Clicked" />
             <views:MarcoCampo>
                 <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6">
                     <Image Source="ui_buscar.png" WidthRequest="20" HeightRequest="20"
@@ -22,21 +20,16 @@
                     <ActivityIndicator Grid.Column="2" x:Name="BuscandoDireccion" WidthRequest="22"
                                        VerticalOptions="Center" IsVisible="False" IsRunning="False"
                                        SemanticProperties.Description="Buscando direcciones" />
-                    <Button Grid.Column="3" x:Name="LimpiarBusqueda" Text="×" Clicked="LimpiarBusqueda_Clicked"
+                    <Button Grid.Column="3" x:Name="LimpiarBusqueda" ImageSource="ui_cerrar.png" Clicked="LimpiarBusqueda_Clicked"
                             Style="{StaticResource IconAction}" IsVisible="False"
                             SemanticProperties.Description="Limpiar búsqueda" />
                 </Grid>
             </views:MarcoCampo>
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                 <Label x:Name="EstadoBusquedaLabel"
-                       Style="{StaticResource TextoVisual}" FontSize="12" />
-                <Label Grid.Column="1" Text="Geoapify" TextDecorations="Underline"
-                       VerticalOptions="Center" Style="{StaticResource TextoVisual}" FontSize="12"
-                       SemanticProperties.Description="Geocodificación proporcionada por Geoapify">
-                    <Label.GestureRecognizers>
-                        <TapGestureRecognizer Tapped="Geoapify_Tapped" />
-                    </Label.GestureRecognizers>
-                </Label>
+                       Style="{StaticResource VisualCaption}" VerticalOptions="Center" />
+                <Button Grid.Column="1" Text="Geoapify" Clicked="Geoapify_Clicked" Style="{StaticResource QuietAction}"
+                        SemanticProperties.Description="Geoapify, proveedor de búsqueda de direcciones" />
             </Grid>
         </VerticalStackLayout>
 
@@ -57,26 +50,10 @@
                     <VerticalStackLayout x:Name="ListaResultados" Spacing="4">
                         <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="servicios:DireccionEncontrada">
-                                <Grid MinimumHeightRequest="{StaticResource TouchMin}">
-                                    <Grid Padding="8,7" ColumnDefinitions="20,*,Auto" ColumnSpacing="9"
-                                          InputTransparent="True" AutomationProperties.IsInAccessibleTree="False">
-                                        <Image Source="ui_punto.png" WidthRequest="20" HeightRequest="20"
-                                               VerticalOptions="Center" />
-                                        <VerticalStackLayout Grid.Column="1" Spacing="2">
-                                            <Label Text="{Binding Nombre}" Style="{StaticResource FieldLabel}"
-                                                   LineBreakMode="WordWrap" />
-                                            <Label Text="{Binding Direccion}" Style="{StaticResource TextoVisual}"
-                                                   LineBreakMode="WordWrap" FontSize="12" />
-                                            <Label Text="{Binding Fuente}" Style="{StaticResource TextoVisual}"
-                                                   LineBreakMode="WordWrap" FontSize="11" />
-                                        </VerticalStackLayout>
-                                        <Label Grid.Column="2" Text="›" VerticalOptions="Center"
-                                               Style="{StaticResource TextoVisual}" />
-                                    </Grid>
-                                    <Button CommandParameter="{Binding .}" Clicked="Resultado_Clicked"
-                                            BackgroundColor="Transparent" BorderWidth="0"
-                                            SemanticProperties.Description="{Binding Etiqueta}" />
-                                </Grid>
+                                <Button Text="{Binding Etiqueta}" ImageSource="ui_punto.png"
+                                        CommandParameter="{Binding .}" Clicked="Resultado_Clicked"
+                                        Style="{StaticResource AccionVisual}" LineBreakMode="WordWrap"
+                                        SemanticProperties.Hint="Coloca el marcador en esta dirección" />
                             </DataTemplate>
                         </BindableLayout.ItemTemplate>
                     </VerticalStackLayout>
@@ -96,7 +73,7 @@
                         <Image Source="ui_punto.png" WidthRequest="20" HeightRequest="20"
                                VerticalOptions="Center" InputTransparent="True" />
                         <VerticalStackLayout Grid.Column="1" Spacing="3">
-                            <Label Text="Punto de recogida" Style="{StaticResource FieldLabel}" />
+                            <Label Text="Punto de recogida" Style="{StaticResource VisualLabelStrong}" SemanticProperties.HeadingLevel="Level2" />
                             <Label x:Name="TerritorioActual" Style="{StaticResource TextoVisual}" />
                             <Label x:Name="Estado" Text="Abriendo el mapa…" Style="{StaticResource TextoVisual}" />
                         </VerticalStackLayout>

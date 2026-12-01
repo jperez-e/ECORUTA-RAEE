@@ -10,11 +10,11 @@ public sealed class ControlesPaginacion : ContentView
         anterior.SetBinding(Button.CommandProperty, "AnteriorCommand");
         anterior.SetBinding(IsEnabledProperty, "PuedeAnterior");
         SemanticProperties.SetDescription(anterior, "Página anterior");
-        var siguiente = new Button { Text = "Siguiente ›", Style = Estilo("PrincipalVisual"), LineBreakMode = LineBreakMode.WordWrap };
+        var siguiente = new Button { Text = "Siguiente ›", Style = Estilo("AccionVisual"), LineBreakMode = LineBreakMode.WordWrap };
         siguiente.SetBinding(Button.CommandProperty, "SiguienteCommand");
         siguiente.SetBinding(IsEnabledProperty, "PuedeSiguiente");
         SemanticProperties.SetDescription(siguiente, "Página siguiente");
-        var pagina = Texto("");
+        var pagina = Texto("", "VisualLabelStrong");
         pagina.HorizontalTextAlignment = TextAlignment.Center;
         pagina.VerticalOptions = LayoutOptions.Center;
         pagina.SetBinding(Label.TextProperty, "ResumenPagina");
