@@ -4,6 +4,9 @@ namespace Microsoft.Maui.Storage
     {
         public static string AppDataDirectory { get; } =
             Directory.CreateTempSubdirectory("ecoruta-estabilidad-").FullName;
+
+        public static Task<Stream> OpenAppPackageFileAsync(string nombre) =>
+            Task.FromResult<Stream>(File.OpenRead(Path.Combine(AppContext.BaseDirectory, nombre)));
     }
 }
 

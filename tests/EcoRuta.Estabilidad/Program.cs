@@ -4,11 +4,17 @@ using ECORUTA_RAEE.ViewModels;
 using System.Net;
 using System.Text.Json;
 
+if (args.Contains("--territorio"))
+{
+    await PruebasTerritorio.EjecutarAsync();
+    return;
+}
 if (args.Contains("--paginacion"))
 {
     await PruebasPaginacion.EjecutarAsync(args.Contains("--medir"), args.Contains("--conservar-temporales"));
     return;
 }
+await PruebasTerritorio.EjecutarAsync();
 await PruebasPaginacion.EjecutarAsync(medir: false);
 await VerificarZonasAsync();
 await VerificarAutocompletadoAsync();
