@@ -43,10 +43,12 @@ internal partial class JornadasViewModel : ObservableObject
     private string errorUmbrales = string.Empty;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HaySolicitudesSinZona))]
+    [NotifyPropertyChangedFor(nameof(HaySolicitudesSinZona), nameof(SolicitudesSinZonaVisibles))]
     private int sinZonaEspecifica;
 
     public bool HaySolicitudesSinZona => SinZonaEspecifica > 0;
+    public string SolicitudesSinZonaVisibles => PresentacionTexto.Cantidad(SinZonaEspecifica,
+        "solicitud histórica requiere confirmar su territorio", "solicitudes históricas requieren confirmar su territorio");
     [ObservableProperty] private int ubicacionesPendientes;
     public bool HayAvisoUmbrales => AvisoUmbrales.Length > 0;
     public bool HayErrorUmbrales => ErrorUmbrales.Length > 0;
@@ -60,7 +62,7 @@ internal partial class JornadasViewModel : ObservableObject
     private async Task CargarAsync()
     {
         var panel = await JornadaService.Instancia.ObtenerPanelAsync();
-        CriteriosVigentes = $"{panel.Umbrales.Cantidad} solicitudes elegibles o {panel.Umbrales.Peso:0.##} kg elegibles.";
+        CriteriosVigentes = $"{PresentacionTexto.Cantidad(panel.Umbrales.Cantidad, "solicitud elegible", "solicitudes elegibles")} o {panel.Umbrales.Peso:0.##} kg elegibles.";
         CantidadTexto = panel.Umbrales.Cantidad.ToString(CultureInfo.InvariantCulture);
         PesoTexto = panel.Umbrales.Peso.ToString(CultureInfo.InvariantCulture);
         _grupos = panel.Zonas.Select(z => new AvanceZona(z)).OrderByDescending(z => z.Lista)
@@ -70,7 +72,7 @@ internal partial class JornadasViewModel : ObservableObject
         var vigente = FiltroTerritorial;
         var catalogo = ServicioTerritorial.Instancia.CatalogoCargado!;
         FiltrosTerritoriales = [Todos, new("Zonas históricas", SoloHistoricas: true),
-            .. catalogo.ObtenerProvincias().Select(p => new FiltroJornadas(p.Nombre, p.Id))];
+            .. catalogo.ObtenerProvincias().Select(p => new FiltroJornadas(p.NombreVisible, p.Id))];
         FiltroTerritorial = FiltrosTerritoriales.FirstOrDefault(f => f == vigente) ?? Todos;
         AplicarFiltro();
         Jornadas = panel.Jornadas;
@@ -151,7 +153,7 @@ internal sealed record AvanceZona(ZonaDisponible Datos)
     public bool MostrarFaltantes => !Lista;
     public string Faltantes => $"Por cantidad: {Datos.FaltanSolicitudes} para el mínimo. Por peso: {Datos.FaltanKilogramos:0.##} kg para el mínimo.";
     public string Estado => Lista ? "Lista para generar" : Proxima ? "Próxima al umbral" : "Por debajo del umbral";
-    public string Cantidad => $"{Datos.Cantidad} de {Datos.Umbrales.Cantidad} solicitudes";
+    public string Cantidad => $"{Datos.Cantidad} de {PresentacionTexto.Cantidad(Datos.Umbrales.Cantidad, "solicitud", "solicitudes")}";
     public string Peso => $"{Datos.Peso:0.##} de {Datos.Umbrales.Peso:0.##} kg";
     public string Accion => Lista ? "Programar jornada" : "Ver solicitudes";
 

@@ -27,26 +27,42 @@ internal static class CamposCuenta
         grupo.Add(campo, 1);
         if (secreta)
         {
-            var ojo = new ImageButton { Source = "cuenta_ojo.png", IsVisible = !string.IsNullOrEmpty(campo.Text),
-                WidthRequest = 48, HeightRequest = 48, Padding = 13, BackgroundColor = Colors.Transparent };
-            SemanticProperties.SetDescription(ojo, "Mostrar " + etiqueta.ToLowerInvariant());
-            ojo.Clicked += (_, _) => CambiarVisibilidad(!campo.IsPassword);
-            campo.TextChanged += (_, e) =>
-            {
-                ojo.IsVisible = !string.IsNullOrEmpty(e.NewTextValue);
-                if (!ojo.IsVisible)
-                    CambiarVisibilidad(false);
-            };
+            var ojo = new ImageButton();
+            ConfigurarVisibilidad(campo, ojo, etiqueta);
             grupo.Add(ojo, 2);
-
-            void CambiarVisibilidad(bool mostrar)
-            {
-                campo.IsPassword = !mostrar;
-                ojo.Source = mostrar ? "cuenta_ojo_cerrado.png" : "cuenta_ojo.png";
-                SemanticProperties.SetDescription(ojo, (mostrar ? "Ocultar " : "Mostrar ") + etiqueta.ToLowerInvariant());
-            }
         }
         return grupo;
+    }
+
+    internal static void ConfigurarVisibilidad(Entry campo, ImageButton ojo, string etiqueta = "Contraseña")
+    {
+        ojo.WidthRequest = ojo.HeightRequest = TarjetasDemo.Recurso<double>("TouchMin");
+        ojo.Padding = 13;
+        ojo.BackgroundColor = Colors.Transparent;
+        string nombreCampo = etiqueta.Split('·')[0].Trim();
+
+        AplicarEstado(oculta: true);
+        ojo.IsVisible = !string.IsNullOrEmpty(campo.Text);
+        ojo.Clicked += (_, _) =>
+        {
+            if (!string.IsNullOrEmpty(campo.Text))
+                AplicarEstado(oculta: !campo.IsPassword);
+        };
+        campo.TextChanged += (_, e) =>
+        {
+            ojo.IsVisible = !string.IsNullOrEmpty(e.NewTextValue);
+            if (!ojo.IsVisible)
+                AplicarEstado(oculta: true);
+        };
+
+        void AplicarEstado(bool oculta)
+        {
+            campo.IsPassword = oculta;
+            ojo.Source = oculta ? "cuenta_ojo.png" : "cuenta_ojo_cerrado.png";
+            var accion = oculta ? "Mostrar contraseña" : "Ocultar contraseña";
+            SemanticProperties.SetDescription(ojo, nombreCampo.Equals("Contraseña", StringComparison.OrdinalIgnoreCase)
+                ? accion : $"{accion} · {nombreCampo}");
+        }
     }
 
     internal static void PrepararError(Label error)

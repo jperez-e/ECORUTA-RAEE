@@ -54,7 +54,8 @@ internal partial class JornadaRecoleccionViewModel : ObservableObject
     [ObservableProperty]
     private string accionRuta = "Generar orden sugerido";
 
-    [ObservableProperty] private long unidadesJornada;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(UnidadesJornadaVisibles))] private long unidadesJornada;
+    public string UnidadesJornadaVisibles => ParadaCampo.UnidadesVisibles(UnidadesJornada);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TieneDistancia))]
@@ -116,7 +117,7 @@ internal partial class JornadaRecoleccionViewModel : ObservableObject
             if (vista is null)
             {
                 EsVistaPrevia = false;
-                Mensaje = "El municipio no pertenece al catálogo ONE 2021.";
+                Mensaje = "El municipio no está disponible. Selecciona otro territorio.";
                 return;
             }
             var anteriores = Candidatas.Where(c => c.Seleccionada).Select(c => c.Solicitud.Id).ToHashSet();
@@ -153,7 +154,7 @@ internal partial class JornadaRecoleccionViewModel : ObservableObject
         var fecha = FechaProgramada;
         bool confirmada = await Shell.Current.DisplayAlertAsync(
             "Confirmar jornada",
-            $"Se asignarán {ids.Length} solicitudes de {disponibilidadActual.Zona} para el {fecha:dd/MM/yyyy}.",
+            $"Solicitudes que se asignarán: {ids.Length}. {disponibilidadActual.ZonaVisible}, {fecha:dd/MM/yyyy}.",
             "Programar jornada", "Revisar");
         if (!confirmada)
             return;

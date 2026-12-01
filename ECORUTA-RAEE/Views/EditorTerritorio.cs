@@ -27,7 +27,7 @@ public sealed class EditorTerritorio : ContentView
         _campoDistrito = Campo("Distrito municipal (si corresponde)", _distrito);
         _campoSector = Campo("Sector o localidad *", _sector);
         foreach (var picker in new[] { _provincia, _municipio, _distrito })
-            picker.ItemDisplayBinding = Binding.Create(static (DivisionTerritorial division) => division.Nombre);
+            picker.ItemDisplayBinding = Binding.Create(static (DivisionTerritorial division) => division.NombreVisible);
         _provincia.SelectedIndexChanged += (_, _) => { if (!_sincronizando) _modelo?.ElegirProvincia(_provincia.SelectedItem as DivisionTerritorial); };
         _municipio.SelectedIndexChanged += (_, _) => { if (!_sincronizando) _modelo?.ElegirMunicipio(_municipio.SelectedItem as DivisionTerritorial); };
         _distrito.SelectedIndexChanged += (_, _) => { if (!_sincronizando) _modelo?.ElegirDistrito(_distrito.SelectedItem as DivisionTerritorial); };

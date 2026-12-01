@@ -121,7 +121,7 @@ internal sealed class PortadaDemoPage : ContentPage
         metricas.Add(new MetricaVisual { Etiqueta = "Jornadas programadas", Icono = "calendario", Tono = "azul", Valor = panel.Jornadas.Programadas }, 0, 1);
         metricas.Add(new MetricaVisual { Etiqueta = "Ubicaciones pendientes", Icono = "punto", Tono = "ambar", Valor = panel.UbicacionesPendientes }, 1, 1);
         _contenido.Add(metricas);
-        _contenido.Add(Texto($"{panel.CantidadElegible} solicitudes · {panel.PesoElegible:0.##} kg elegibles para jornadas"));
+        _contenido.Add(Texto($"{panel.ElegiblesVisibles} · {panel.PesoElegible:0.##} kg elegibles para jornadas"));
         _contenido.Add(Texto("Requieren atención", "TituloVisual"));
         if (_vm.AlertasGestion.Count == 0)
             _contenido.Add(Tarjeta(Texto("No hay alertas operativas.")));

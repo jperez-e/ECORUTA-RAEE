@@ -94,7 +94,7 @@ internal sealed class ConsultaCiudadanaPage : ContentPage
             {
                 Texto("Ubicación", "TituloVisual"), Texto(fila.ZonaConSector), Texto(solicitud.DireccionReferencia)
             };
-            if (!solicitud.TerritorioConfirmado)
+            if (solicitud.MostrarAvisoTerritorio && solicitud.AvisoTerritorio != fila.EstadoVisual)
                 ubicacion.Add(Texto(solicitud.AvisoTerritorio));
             else if (solicitud.ZonaHistorica.Length != 0)
                 ubicacion.Add(Texto($"Zona histórica: {solicitud.ZonaHistorica}"));
@@ -131,7 +131,7 @@ internal sealed class ConsultaCiudadanaPage : ContentPage
         };
         if (fila.FechaProgramada is { } fecha)
             contenido.Add(ConIcono("calendario", EstadoVisual($"Fecha programada · {fecha:d 'de' MMMM 'de' yyyy}", "azul")));
-        if (!solicitud.TerritorioConfirmado)
+        if (solicitud.MostrarAvisoTerritorio && solicitud.AvisoTerritorio != fila.EstadoVisual)
             contenido.Add(Texto(solicitud.AvisoTerritorio));
         contenido.Add(Texto(fila.ProximoPaso));
         contenido.Add(Boton("Ver detalles", () => navegacion.PushModalAsync(new ConsultaCiudadanaPage(fila))));

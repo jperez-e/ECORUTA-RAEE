@@ -8,7 +8,7 @@ namespace ECORUTA_RAEE.ViewModels;
 public partial class LoginViewModel : ObservableObject
 {
     [ObservableProperty] private string correo = "";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(TieneClave))] private string contrasena = "";
+    [ObservableProperty] private string contrasena = "";
     [ObservableProperty] private bool recordar;
     [ObservableProperty] private bool ocupado;
     [ObservableProperty] private bool requiereGestor;
@@ -17,7 +17,6 @@ public partial class LoginViewModel : ObservableObject
     [ObservableProperty] private string errorClave = "";
     [ObservableProperty] private string mensajeError = "";
 
-    public bool TieneClave => !string.IsNullOrEmpty(Contrasena);
 
     internal async Task PrepararAsync(bool restaurar)
     {

@@ -98,8 +98,8 @@ internal sealed class DetalleCampoPage : ContentPage
     private void MostrarJornada(ConsultaCampo consulta)
     {
         var jornada = consulta.Resumen;
-        _contenido.Add(Cabecera($"Recogida en {jornada.Zona}",
-            $"{jornada.Fecha:d 'de' MMMM 'de' yyyy} · {jornada.Paradas} paradas · {ParadaCampo.UnidadesVisibles(jornada.Unidades)} · {jornada.Peso:0.##} kg"));
+        _contenido.Add(Cabecera($"Recogida en {jornada.ZonaVisible}",
+            $"{jornada.Fecha:d 'de' MMMM 'de' yyyy} · {jornada.ParadasVisibles} · {ParadaCampo.UnidadesVisibles(jornada.Unidades)} · {jornada.Peso:0.##} kg"));
         _contenido.Add(EstadoVisual(jornada.EstadoOrden, consulta.OrdenVigente ? "verde" : "ambar"));
         _contenido.Add(Texto(consulta.OrdenVigente
             ? "Las distancias del mapa son aproximadas y en línea recta."
@@ -146,7 +146,7 @@ internal sealed class DetalleCampoPage : ContentPage
         var parada = consulta.Paradas[indice];
         var solicitud = parada.Solicitud;
         string titulo = consulta.OrdenVigente ? $"Parada {indice + 1} de {consulta.Paradas.Count}" : "Detalle de parada";
-        _contenido.Add(Cabecera(titulo, $"Jornada · {consulta.Resumen.Zona} · {solicitud.CodigoSolicitud}"));
+        _contenido.Add(Cabecera(titulo, $"Jornada · {consulta.Resumen.ZonaVisible} · {solicitud.CodigoSolicitud}"));
         if (!consulta.OrdenVigente)
             _contenido.Add(EstadoVisual("El gestor debe revisar el orden. Puedes consultar los datos de cada solicitud.", "ambar"));
 

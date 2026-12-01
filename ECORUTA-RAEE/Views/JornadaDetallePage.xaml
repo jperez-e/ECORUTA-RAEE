@@ -22,10 +22,10 @@
             <Border IsVisible="{Binding EsVistaPrevia}" Style="{StaticResource TarjetaVisual}" Padding="{StaticResource CardPadding}">
                 <VerticalStackLayout Spacing="8">
                     <Label Text="Vista previa" Style="{StaticResource TextoVisual}" />
-                    <Label Text="{Binding Disponibilidad.Zona}" Style="{StaticResource PageTitle}" SemanticProperties.HeadingLevel="Level1" />
+                    <Label Text="{Binding Disponibilidad.ZonaVisible}" Style="{StaticResource PageTitle}" SemanticProperties.HeadingLevel="Level1" />
                     <Label Text="{Binding Disponibilidad.TipoAgrupacion}" Style="{StaticResource TextoVisual}" />
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                        <Label Text="{Binding Disponibilidad.Cantidad, StringFormat='{0} solicitudes para programar'}"
+                        <Label Text="{Binding Disponibilidad.CantidadVisible}"
                                Style="{StaticResource TextoVisual}" />
                         <Label Grid.Column="1" Text="{Binding Disponibilidad.Peso, StringFormat='{0:0.##} kg para programar'}"
                                Style="{StaticResource TextoVisual}" />
@@ -42,16 +42,16 @@
                 </Border.Triggers>
                 <VerticalStackLayout Spacing="8">
                     <Label Text="{Binding Jornada.Estado}" Style="{StaticResource OnGreen}" />
-                    <Label Text="{Binding Jornada.Zona}" Style="{StaticResource OnGreen}" FontSize="25" SemanticProperties.HeadingLevel="Level1" />
+                    <Label Text="{Binding Jornada.ZonaVisible}" Style="{StaticResource OnGreen}" FontSize="25" SemanticProperties.HeadingLevel="Level1" />
                     <Label Text="{Binding Jornada.TipoAgrupacion}" Style="{StaticResource OnGreen}" />
                     <Label Text="{Binding Jornada.FechaCreacion, StringFormat='Creada el {0:dd/MM/yyyy}'}"
                            Style="{StaticResource OnGreen}" />
                     <Label Text="{Binding Jornada.FechaProgramada, StringFormat='Programada para el {0:dd/MM/yyyy}'}"
                            Style="{StaticResource OnGreen}" />
                     <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
-                        <Label Text="{Binding Jornada.CantidadSolicitudes, StringFormat='{0} paradas'}"
+                        <Label Text="{Binding Jornada.ParadasVisibles}"
                                Style="{StaticResource OnGreen}" />
-                        <Label Grid.Column="1" Text="{Binding UnidadesJornada, StringFormat='{0} unidades'}" Style="{StaticResource OnGreen}" />
+                        <Label Grid.Column="1" Text="{Binding UnidadesJornadaVisibles}" Style="{StaticResource OnGreen}" />
                         <Label Grid.Column="2" Text="{Binding Jornada.PesoTotal, StringFormat='{0:0.##} kg estimados'}"
                                Style="{StaticResource OnGreen}" />
                     </Grid>

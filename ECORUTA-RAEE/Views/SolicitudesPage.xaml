@@ -6,14 +6,8 @@
              xmlns:vm="clr-namespace:ECORUTA_RAEE.ViewModels"
              x:Class="ECORUTA_RAEE.Views.SolicitudesPage" x:DataType="vm:SolicitudesViewModel"
              Title="Solicitudes" Style="{StaticResource CanvasVisual}">
-    <Grid RowDefinitions="Auto,*,Auto" Padding="16,8,16,0" RowSpacing="8">
-        <VerticalStackLayout Spacing="8">
-            <Border Style="{StaticResource CabeceraVisual}">
-                <VerticalStackLayout Spacing="4">
-                    <Label Text="Gestión de solicitudes" Style="{StaticResource HeroTitle}" SemanticProperties.HeadingLevel="Level1" />
-                    <Label Text="Consulta, organiza y administra los registros." Style="{StaticResource HeroSupporting}" />
-                </VerticalStackLayout>
-            </Border>
+    <Grid RowDefinitions="Auto,*,Auto" Padding="16,8,16,0">
+        <VerticalStackLayout Spacing="8" Margin="0,0,0,8">
             <views:MarcoCampo>
                 <SearchBar Placeholder="Buscar código, territorio o dirección" Text="{Binding TextoBusqueda, Mode=TwoWay}"
                        MinimumHeightRequest="48" SemanticProperties.Description="Buscar solicitudes"
@@ -26,7 +20,7 @@
                     TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource NightInk}}"
                     MinimumHeightRequest="48" SemanticProperties.Description="Filtro de disponibilidad" />
             </views:MarcoCampo>
-            <views:FiltrosTerritorialesView x:Name="FiltroTerritorio" />
+            <views:FiltrosTerritorialesView x:Name="FiltroTerritorio" AlturaMaximaCampos="192" />
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                 <Label Text="{Binding ResumenBusqueda}" Style="{StaticResource TextoVisual}" VerticalOptions="Center" />
                 <Button Grid.Column="1" Text="Nueva solicitud" Command="{Binding NuevaSolicitudCommand}" Style="{StaticResource PrincipalVisual}" />
@@ -39,7 +33,8 @@
             </Grid>
         </VerticalStackLayout>
         <CollectionView Grid.Row="1" x:Name="Listado" ItemsSource="{Binding Solicitudes}"
-                        SelectionMode="None" ItemsUpdatingScrollMode="KeepScrollOffset" Scrolled="Listado_Scrolled">
+                        SelectionMode="None" ItemSizingStrategy="MeasureAllItems" VerticalOptions="Fill"
+                        ItemsUpdatingScrollMode="KeepScrollOffset" Scrolled="Listado_Scrolled">
             <CollectionView.EmptyView>
                 <VerticalStackLayout Padding="20" Spacing="8" IsVisible="{Binding MostrarVacio}">
                     <Label Text="{Binding TituloListaVacia}" Style="{StaticResource TituloVisual}" />
@@ -69,10 +64,10 @@
                                 </Label.Triggers>
                             </Label>
                             <Label Text="{Binding ZonaVisible}" Style="{StaticResource TextoVisual}" />
-                            <Label Text="{Binding AvisoTerritorio}" Style="{StaticResource TextoVisual}" />
+                            <Label Text="{Binding AvisoTerritorio}" IsVisible="{Binding MostrarAvisoTerritorioAdicional}" Style="{StaticResource TextoVisual}" />
                             <Label Text="{Binding DireccionReferencia}" Style="{StaticResource TextoVisual}" />
                             <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                                <Label Text="{Binding Unidades, StringFormat='{0} unidades físicas'}" Style="{StaticResource TextoVisual}" />
+                                <Label Text="{Binding UnidadesVisibles}" Style="{StaticResource TextoVisual}" />
                                 <Label Grid.Column="1" Text="{Binding PesoTotalEstimado, StringFormat='{0:0.##} kg estimados'}" Style="{StaticResource TextoVisual}" />
                             </Grid>
                             <Label IsVisible="{Binding TieneFecha}" Text="{Binding FechaProgramada, StringFormat='Fecha programada · {0:dd/MM/yyyy}'}"

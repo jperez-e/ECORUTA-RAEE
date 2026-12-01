@@ -16,7 +16,23 @@ public sealed class FiltrosTerritorialesView : ContentView
     }
 
     private readonly Button _alternar = new() { Style = Estilo("AccionVisual"), LineBreakMode = LineBreakMode.WordWrap };
-    private readonly VerticalStackLayout _campos = new() { IsVisible = false, Spacing = 6 };
+    private readonly ContentView _panel = new() { IsVisible = false };
+
+    public double AlturaMaximaCampos
+    {
+        get => _panel.Content is ScrollView scroll ? scroll.MaximumHeightRequest : double.PositiveInfinity;
+        set
+        {
+            if (_panel.Content is not ScrollView scroll)
+            {
+                var campos = _panel.Content;
+                _panel.Content = null;
+                scroll = new ScrollView { Content = campos };
+                _panel.Content = scroll;
+            }
+            scroll.MaximumHeightRequest = value;
+        }
+    }
 
     public bool Colapsable
     {
@@ -24,7 +40,7 @@ public sealed class FiltrosTerritorialesView : ContentView
         set
         {
             _alternar.IsVisible = value;
-            _campos.IsVisible = !value;
+            _panel.IsVisible = !value;
         }
     }
 
@@ -32,17 +48,19 @@ public sealed class FiltrosTerritorialesView : ContentView
     {
         _alternar.SetBinding(Button.TextProperty, nameof(FiltrosTerritorialesViewModel.Resumen),
             stringFormat: "Filtros territoriales · {0}");
-        _alternar.Clicked += (_, _) => _campos.IsVisible = !_campos.IsVisible;
-        _campos.Add(Campo("Provincia o Distrito Nacional", nameof(FiltrosTerritorialesViewModel.Provincias),
+        _alternar.Clicked += (_, _) => _panel.IsVisible = !_panel.IsVisible;
+        var campos = new VerticalStackLayout { Spacing = 6 };
+        campos.Add(Campo("Provincia o Distrito Nacional", nameof(FiltrosTerritorialesViewModel.Provincias),
             nameof(FiltrosTerritorialesViewModel.Provincia)));
-        _campos.Add(Campo("Municipio", nameof(FiltrosTerritorialesViewModel.Municipios),
+        campos.Add(Campo("Municipio", nameof(FiltrosTerritorialesViewModel.Municipios),
             nameof(FiltrosTerritorialesViewModel.Municipio), nameof(FiltrosTerritorialesViewModel.MostrarMunicipios)));
-        _campos.Add(Campo("Distrito municipal", nameof(FiltrosTerritorialesViewModel.Distritos),
+        campos.Add(Campo("Distrito municipal", nameof(FiltrosTerritorialesViewModel.Distritos),
             nameof(FiltrosTerritorialesViewModel.Distrito), nameof(FiltrosTerritorialesViewModel.MostrarDistritos)));
         var restablecer = new Button { Text = "Restablecer filtros", Style = Estilo("QuietAction") };
         restablecer.SetBinding(Button.CommandProperty, new Binding(nameof(RestablecerCommand), source: this));
-        _campos.Add(restablecer);
-        Content = new VerticalStackLayout { Spacing = 6, Children = { _alternar, _campos } };
+        campos.Add(restablecer);
+        _panel.Content = campos;
+        Content = new VerticalStackLayout { Spacing = 6, Children = { _alternar, _panel } };
     }
 
     private static View Campo(string titulo, string opciones, string seleccion, string? visible = null)

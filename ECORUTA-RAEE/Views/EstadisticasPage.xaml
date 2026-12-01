@@ -10,7 +10,6 @@
         <VerticalStackLayout Padding="{StaticResource ScreenInsets}" Spacing="12">
             <Border Style="{StaticResource CabeceraVisual}">
                 <VerticalStackLayout Spacing="5">
-                    <Label Text="Prototipo académico local · ONE 2021" Style="{StaticResource OnGreen}" FontSize="12" />
                     <Label Text="Estadísticas territoriales" Style="{StaticResource HeroTitle}" SemanticProperties.HeadingLevel="Level1" />
                     <Label Text="Consulta los registros del dispositivo y la disponibilidad de recogida." Style="{StaticResource HeroSupporting}" />
                 </VerticalStackLayout>
@@ -54,19 +53,19 @@
                                     <Label Text="{Binding Nombre}" Style="{StaticResource TextoVisual}" />
                                     <Label Grid.Column="1" Text="{Binding Peso, StringFormat='{0:0.##} kg'}" Style="{StaticResource TextoVisual}" />
                                 </Grid>
-                                <Label Text="{Binding Solicitudes, StringFormat='{0} solicitudes'}" Style="{StaticResource TextoVisual}" />
+                                <Label Text="{Binding SolicitudesVisibles}" Style="{StaticResource TextoVisual}" />
                                 <ProgressBar Progress="{Binding Proporcion}" Style="{StaticResource ProgressTrack}"
                                              SemanticProperties.Description="{Binding Proporcion, StringFormat='{0:P1} del peso del ámbito'}" />
                             </VerticalStackLayout>
                         </DataTemplate>
                     </BindableLayout.ItemTemplate>
                 </VerticalStackLayout>
-                <Label Text="Peso estimado de los equipos registrados y jornadas planificadas." Style="{StaticResource TextoVisual}" />
+                <Label Text="El peso corresponde a los equipos registrados." Style="{StaticResource TextoVisual}" />
 
                 <Border Style="{StaticResource TarjetaVisual}">
                     <VerticalStackLayout Spacing="6">
                         <Label Text="Distribución por categoría" Style="{StaticResource TituloVisual}" SemanticProperties.HeadingLevel="Level2" />
-                        <Label Text="{Binding Panel.Indicadores.UnidadesEquipos, StringFormat='{0} unidades físicas registradas'}" Style="{StaticResource TextoVisual}" />
+                        <Label Text="{Binding Panel.Indicadores.UnidadesVisibles}" Style="{StaticResource TextoVisual}" />
                         <views:DonaCategorias Categorias="{Binding Panel.Categorias}" />
                     </VerticalStackLayout>
                 </Border>
@@ -74,14 +73,15 @@
                 <Border Style="{StaticResource TarjetaVisual}">
                     <VerticalStackLayout Spacing="6">
                         <Label Text="Disponibilidad y jornadas" Style="{StaticResource TituloVisual}" SemanticProperties.HeadingLevel="Level2" />
-                        <Label Text="{Binding Panel.Indicadores.Pendientes, StringFormat='{0} solicitudes con estado Pendiente'}" Style="{StaticResource TextoVisual}" />
-                        <Label Text="{Binding Panel.CantidadElegible, StringFormat='{0} solicitudes elegibles'}" Style="{StaticResource TextoVisual}" />
+                        <Label Text="{Binding Panel.PendientesVisibles}" Style="{StaticResource TextoVisual}" />
+                        <Label Text="{Binding Panel.ProgramadasVisibles}" Style="{StaticResource TextoVisual}" />
+                        <Label Text="Una solicitud puede seguir en estado Pendiente y tener una recogida programada." Style="{StaticResource TextoVisual}" />
+                        <Label Text="{Binding Panel.ElegiblesVisibles}" Style="{StaticResource TextoVisual}" />
                         <Label Text="{Binding Panel.PesoElegible, StringFormat='{0:0.##} kg elegibles'}" Style="{StaticResource TextoVisual}" />
-                        <Label Text="{Binding Panel.MunicipiosDisponibles, StringFormat='{0} municipios listos para programar'}" Style="{StaticResource TextoVisual}" />
-                        <Label Text="{Binding Panel.SinCoordenadas, StringFormat='{0} solicitudes sin punto válido'}" Style="{StaticResource TextoVisual}" />
-                        <Label Text="{Binding Panel.HistoricasPendientes, StringFormat='{0} históricas sin confirmar territorio'}" Style="{StaticResource TextoVisual}" />
-                        <Label Text="{Binding Panel.Jornadas.Canceladas, StringFormat='{0} jornadas canceladas'}" Style="{StaticResource TextoVisual}" />
-                        <Label Text="{Binding Panel.Jornadas.SolicitudesAsignadas, StringFormat='{0} solicitudes asignadas a jornadas activas'}" Style="{StaticResource TextoVisual}" />
+                        <Label Text="{Binding Panel.MunicipiosVisibles}" Style="{StaticResource TextoVisual}" />
+                        <Label Text="{Binding Panel.SinCoordenadasVisibles}" Style="{StaticResource TextoVisual}" />
+                        <Label Text="{Binding Panel.HistoricasVisibles}" Style="{StaticResource TextoVisual}" />
+                        <Label Text="{Binding Panel.CanceladasVisibles}" Style="{StaticResource TextoVisual}" />
                         <Label Text="Al filtrar por distrito, se cuentan las jornadas con alguna parada de ese distrito. Los umbrales siguen siendo municipales." Style="{StaticResource TextoVisual}"
                                IsVisible="{Binding Territorio.MostrarNotaDistrito}" />
                     </VerticalStackLayout>
@@ -97,7 +97,7 @@
                         <DataTemplate x:DataType="models:ZonaAmbiental">
                             <Border Style="{StaticResource TarjetaVisual}">
                                 <VerticalStackLayout Spacing="4">
-                                    <Label Text="{Binding Zona}" Style="{StaticResource TituloVisual}" />
+                                    <Label Text="{Binding ZonaVisible}" Style="{StaticResource TituloVisual}" />
                                     <Label Text="{Binding Disponibilidad.TipoAgrupacion}" Style="{StaticResource TextoVisual}" />
                                     <Label Text="{Binding EstadoAlerta}" Style="{StaticResource FieldLabel}" />
                                     <Label Text="{Binding DetalleAlerta}" Style="{StaticResource TextoVisual}" />

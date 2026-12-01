@@ -14,13 +14,15 @@ internal sealed record ZonaDisponible(
     string Zona, int Cantidad, double Peso, UmbralesJornada Umbrales,
     string? MunicipioId = null, string? ProvinciaId = null)
 {
-    public string TipoAgrupacion => MunicipioId is null ? "Zona histórica" : "Municipio · ONE 2021";
+    public string TipoAgrupacion => MunicipioId is null ? "Zona histórica" : "Jornada municipal";
+    public string ZonaVisible => MunicipioId is null ? Zona : PresentacionTexto.NombreTerritorial(Zona);
+    public string CantidadVisible => PresentacionTexto.Cantidad(Cantidad, "solicitud para programar", "solicitudes para programar");
     public int FaltanSolicitudes => Math.Max(0, Umbrales.Cantidad - Cantidad);
     public double FaltanKilogramos => Math.Max(0, Umbrales.Peso - Peso);
     public bool AlcanzaUmbral => FaltanSolicitudes == 0 || FaltanKilogramos == 0;
     public string EstadoUmbral => AlcanzaUmbral
         ? "Alcanza el umbral"
-        : $"Faltan {FaltanSolicitudes} solicitudes o {FaltanKilogramos:0.##} kg";
+        : $"{(FaltanSolicitudes == 1 ? "Falta" : "Faltan")} {PresentacionTexto.Cantidad(FaltanSolicitudes, "solicitud", "solicitudes")} o {FaltanKilogramos:0.##} kg";
 }
 
 internal sealed record PanelJornadas(

@@ -36,7 +36,7 @@ public partial class SelectorUbicacionPage : ContentPage
         _puedeCambiarTerritorio = puedeCambiarTerritorio;
         _alConfirmar = alConfirmar;
         EstadoBusquedaLabel.Text = MensajeInicialBusqueda;
-        TerritorioActual.Text = contexto is not null ? $"Territorio seleccionado · {contexto.Nombre}"
+        TerritorioActual.Text = contexto is not null ? $"Territorio seleccionado · {PresentacionTexto.NombreTerritorial(contexto.Nombre)}"
             : !string.IsNullOrWhiteSpace(zonaHistorica) ? $"Zona histórica · {zonaHistorica}"
             : "Territorio por seleccionar en el formulario";
     }
@@ -287,10 +287,10 @@ public partial class SelectorUbicacionPage : ContentPage
             ? resultado switch
             {
                 EstadoBusqueda.Limite => "Se alcanzó el límite de consultas. Puedes conservar el punto y elegir el territorio manualmente.",
-                EstadoBusqueda.SinResultados => "El servicio no encontró una coincidencia clara con el catálogo ONE 2021.",
+                EstadoBusqueda.SinResultados => "No encontramos una coincidencia clara. Puedes confirmar el territorio manualmente.",
                 _ => "La consulta no está disponible. Puedes conservar el punto y elegir el territorio manualmente."
             }
-            : $"{sugerencia.Nombre}. " + (cambio && !_puedeCambiarTerritorio
+            : $"{PresentacionTexto.NombreTerritorial(sugerencia.Nombre)}. " + (cambio && !_puedeCambiarTerritorio
                 ? "El territorio está bloqueado en este formulario. Revisa el punto antes de continuar."
                 : "Es una sugerencia geográfica. Puedes mantener tu selección o volver a ajustar el punto.");
         AplicarTerritorio.IsVisible = _sugerencia is not null;

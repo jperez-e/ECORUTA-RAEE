@@ -40,8 +40,9 @@ public class SolicitudRecoleccion
     [Ignore] public bool UbicacionPendiente => !Coordenadas.SonValidas(this);
     [Ignore] public bool TerritorioConfirmado => MunicipioTerritorialId is not null;
     [Ignore] public string AvisoTerritorio => TerritorioConfirmado
-        ? ElegibilidadRecogida.TerritorioValido(this) ? "Territorio · ONE 2021" : "Territorio por revisar"
+        ? ElegibilidadRecogida.TerritorioValido(this) ? "" : "Territorio por revisar"
         : "Territorio por confirmar";
+    [Ignore] public bool MostrarAvisoTerritorio => AvisoTerritorio.Length > 0;
     [Ignore] internal DireccionTerritorial Territorio => new(MunicipioTerritorialId, DistritoMunicipalId, SectorLocalidad);
     [Ignore] public string LugarRecogida => TerritorioConfirmado
         ? Territorio.Formatear(ServicioTerritorial.Instancia.CatalogoCargado)

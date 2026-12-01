@@ -7,14 +7,15 @@ internal sealed record SolicitudCiudadana(SolicitudRecoleccion Solicitud,
 internal record ResumenSolicitudCiudadana(SolicitudRecoleccion Solicitud, int Registros, long Unidades,
     DateTime? FechaProgramada)
 {
-    internal string ResumenEquipos => $"{Registros} registros · {Unidades} unidades · {Solicitud.PesoTotalEstimado:0.##} kg";
+    internal string ResumenEquipos =>
+        $"{PresentacionTexto.Cantidad(Registros, "registro", "registros")} · {ParadaCampo.UnidadesVisibles(Unidades)} · {Solicitud.PesoTotalEstimado:0.##} kg";
 
     internal string EstadoVisual => FechaProgramada.HasValue ? "Programada"
         : Solicitud.UbicacionPendiente ? "Ubicación pendiente"
         : Solicitud.TerritorioConfirmado
             ? !ElegibilidadRecogida.TerritorioValido(Solicitud) ? "Territorio por revisar"
                 : Solicitud.Estado == ElegibilidadRecogida.Pendiente ? "En espera" : "Registrada"
-        : !ElegibilidadRecogida.ZonaAdmitida(Solicitud.Zona) ? "Fuera de agrupación"
+        : !ElegibilidadRecogida.ZonaAdmitida(Solicitud.Zona) ? "Territorio por confirmar"
         : Solicitud.Estado == ElegibilidadRecogida.Pendiente ? "En espera" : "Registrada";
 
     internal string ProximoPaso => FechaProgramada.HasValue
@@ -29,8 +30,8 @@ internal record ResumenSolicitudCiudadana(SolicitudRecoleccion Solicitud, int Re
                     : "Consulta aquí cuando se programe la recogida en tu municipio."
         : !ElegibilidadRecogida.ZonaAdmitida(Solicitud.Zona)
             ? Solicitud.UbicacionPendiente
-                ? "Completa el punto de recogida cuando tengas conexión. Esta zona está fuera de la agrupación automática actual."
-                : "Esta zona está fuera de la agrupación automática actual."
+                ? "Confirma el territorio y agrega el punto de recogida."
+                : "Confirma el territorio para que el gestor pueda considerar la solicitud."
             : Solicitud.UbicacionPendiente
                 ? "Completa el punto de recogida cuando tengas conexión. Se necesita para programar una jornada automática."
                 : "Tu ubicación está completa. Consulta aquí cuando se programe una jornada.";

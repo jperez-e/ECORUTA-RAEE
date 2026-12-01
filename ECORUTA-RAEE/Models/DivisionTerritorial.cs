@@ -9,7 +9,10 @@ internal enum TipoDivisionTerritorial
 }
 
 internal sealed record DivisionTerritorial(
-    string Id, string CodigoOne, string Nombre, TipoDivisionTerritorial Tipo, string? PadreId);
+    string Id, string CodigoOne, string Nombre, TipoDivisionTerritorial Tipo, string? PadreId)
+{
+    internal string NombreVisible => PresentacionTexto.NombreTerritorial(Nombre);
+}
 
 internal sealed record FuenteTerritorial(
     string Institucion, string Edicion, DateOnly FechaCorte, DateOnly FechaExtraccion,

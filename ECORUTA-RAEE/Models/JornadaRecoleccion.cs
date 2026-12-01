@@ -18,9 +18,11 @@ public class JornadaRecoleccion
     public string Estado { get; set; } = Programada;
 
     [Ignore]
-    public string Nombre => $"Jornada · {Zona}";
+    public string Nombre => $"Jornada · {ZonaVisible}";
 
-    [Ignore] public string TipoAgrupacion => MunicipioTerritorialId is null ? "Zona histórica" : "Municipio · ONE 2021";
+    [Ignore] public string TipoAgrupacion => MunicipioTerritorialId is null ? "Zona histórica" : "Jornada municipal";
+    [Ignore] public string ZonaVisible => MunicipioTerritorialId is null ? Zona : PresentacionTexto.NombreTerritorial(Zona);
+    [Ignore] public string ParadasVisibles => PresentacionTexto.Cantidad(CantidadSolicitudes, "parada", "paradas");
 
     [Ignore]
     public IReadOnlyList<SolicitudRecoleccion> Solicitudes { get; internal set; } = Array.Empty<SolicitudRecoleccion>();

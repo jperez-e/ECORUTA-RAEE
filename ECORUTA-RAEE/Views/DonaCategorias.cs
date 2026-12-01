@@ -69,8 +69,8 @@ public sealed class DonaCategorias : ContentView
             var etiqueta = new VerticalStackLayout { Spacing = 2, Children =
             {
                 TarjetasDemo.Texto(c.Categoria, "TituloVisual"),
-                TarjetasDemo.Texto($"{c.Unidades} unidades · {c.ProporcionEquipos:P1}"),
-                TarjetasDemo.Texto($"{c.Registros} registros · {c.Peso:0.##} kg registrados")
+                TarjetasDemo.Texto($"{ParadaCampo.UnidadesVisibles(c.Unidades)} · {c.ProporcionEquipos:P1}"),
+                TarjetasDemo.Texto($"{PresentacionTexto.Cantidad(c.Registros, "registro", "registros")} · {c.Peso:0.##} kg registrados")
             } };
             fila.Add(muestra, 0, 0);
             fila.Add(etiqueta, 1, 0);

@@ -42,8 +42,18 @@ public abstract partial class ListadoPaginadoViewModel<T> : ObservableObject
     public bool PuedeAnterior => !Cargando && _pagina.HayAnterior;
     public bool PuedeSiguiente => !Cargando && _pagina.HaySiguiente;
     public string ResumenPagina => _pagina.Total == 0 ? "" : $"Página {_pagina.Numero} de {_pagina.TotalPaginas}";
-    public string ResumenBusqueda => _pagina.Total == 0 ? "0 solicitudes"
-        : $"Mostrando {_pagina.Desplazamiento + 1}–{_pagina.Desplazamiento + Solicitudes.Count} de {_pagina.Total} solicitudes";
+    public string ResumenBusqueda
+    {
+        get
+        {
+            if (_pagina.Total == 0)
+                return "0 solicitudes";
+            long primera = _pagina.Desplazamiento + 1;
+            long ultima = _pagina.Desplazamiento + Solicitudes.Count;
+            string rango = primera == ultima ? primera.ToString() : $"{primera}–{ultima}";
+            return $"Mostrando {rango} de {PresentacionTexto.Cantidad(_pagina.Total, "solicitud", "solicitudes")}";
+        }
+    }
 
     partial void OnTextoBusquedaChanged(string value)
     {

@@ -15,7 +15,7 @@ internal readonly record struct DireccionTerritorial(string? MunicipioId, string
     internal string Formatear(CatalogoTerritorial? catalogo)
     {
         var jerarquia = catalogo?.ObtenerJerarquia(DistritoId ?? MunicipioId ?? "");
-        var partes = jerarquia?.Reverse().Select(d => d.Nombre) ?? [];
+        var partes = jerarquia?.Reverse().Select(d => d.NombreVisible) ?? [];
         return string.Join(", ", new[] { Sector }.Concat(partes).Where(s => !string.IsNullOrWhiteSpace(s)));
     }
 

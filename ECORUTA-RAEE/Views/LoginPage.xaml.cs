@@ -13,6 +13,7 @@ public partial class LoginPage : ContentPage
     {
         InitializeComponent();
         BindingContext = _vm;
+        CamposCuenta.ConfigurarVisibilidad(ClaveEntry, VerClave);
         CamposCuenta.PrepararError(ErrorCorreo);
         CamposCuenta.PrepararError(ErrorClave);
         CamposCuenta.PrepararError(Mensaje);
@@ -43,19 +44,10 @@ public partial class LoginPage : ContentPage
         Configurar.IsVisible = AvisoInicial.IsVisible && !_vm.Ocupado;
         Registro.IsVisible = Campos.IsVisible && !_vm.Ocupado;
         Reintentar.IsVisible = !_vm.Ocupado && !_vm.Listo && _vm.MensajeError.Length > 0;
-        if (!_vm.TieneClave)
-            MostrarClave(false);
     }
 
     private void Correo_Completed(object? sender, EventArgs e) => ClaveEntry.Focus();
     private async void Clave_Completed(object? sender, EventArgs e) => await _vm.IniciarSesionCommand.ExecuteAsync(null);
-    private void Alternar_Clicked(object? sender, EventArgs e) => MostrarClave(ClaveEntry.IsPassword);
-    private void MostrarClave(bool mostrar)
-    {
-        ClaveEntry.IsPassword = !mostrar;
-        VerClave.Source = mostrar ? "cuenta_ojo_cerrado.png" : "cuenta_ojo.png";
-        SemanticProperties.SetDescription(VerClave, mostrar ? "Ocultar contraseña" : "Mostrar contraseña");
-    }
 
     private async void Registro_Clicked(object? sender, EventArgs e) => await AbrirCuentaAsync(ModoCuenta.Ciudadano);
 

@@ -66,6 +66,7 @@ internal sealed class PerfilUsuarioPage : ContentPage
             cambiar.ImageSource = "ui_seguridad.png";
             _contenido.Add(Tarjeta(Texto("Seguridad", "TituloVisual"), cambiar));
         }
+        _contenido.Add(Boton("Acerca de EcoRuta-RAEE", () => Navigation.PushModalAsync(new AcercaDePage())));
         var salir = Boton("Cerrar sesión", _salir);
         salir.Style = Estilo("DangerButton");
         _contenido.Add(salir);

@@ -61,7 +61,7 @@ internal sealed class EstadisticasAmbientalesService
             {
                 null => "Históricas sin territorio confirmado",
                 "" => "Sin distrito municipal indicado",
-                _ => catalogo.ObtenerPorId(t.Id)?.Nombre ?? "Territorio por revisar"
+                _ => catalogo.ObtenerPorId(t.Id)?.NombreVisible ?? "Territorio por revisar"
             }, t.Solicitudes, t.Peso, peso > 0 ? Math.Clamp(t.Peso / peso, 0, 1) : 0))
             .OrderByDescending(t => t.Peso).ThenBy(t => t.Nombre).ToArray();
         string nivel = territorio.Historicas ? "Registros históricos"

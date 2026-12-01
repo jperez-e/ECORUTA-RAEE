@@ -6,7 +6,9 @@ internal sealed record ResumenJornadaCampo(int Id, string Zona, DateTime Fecha, 
     long Unidades, double Peso, EstadoOrdenCampo Orden, int UbicacionesIncompletas, int SinTelefono,
     string? MunicipioId = null)
 {
-    internal string TipoAgrupacion => MunicipioId is null ? "Zona histórica" : "Municipio · ONE 2021";
+    internal string TipoAgrupacion => MunicipioId is null ? "Zona histórica" : "Jornada municipal";
+    internal string ZonaVisible => MunicipioId is null ? Zona : PresentacionTexto.NombreTerritorial(Zona);
+    internal string ParadasVisibles => PresentacionTexto.Cantidad(Paradas, "parada", "paradas");
     internal string EstadoOrden => Orden switch
     {
         EstadoOrdenCampo.Vigente => "Orden de paradas disponible",
@@ -18,7 +20,7 @@ internal sealed record ResumenJornadaCampo(int Id, string Zona, DateTime Fecha, 
 internal sealed record ParadaCampo(SolicitudRecoleccion Solicitud, long Unidades)
 {
     internal static string UnidadesVisibles(long cantidad) =>
-        $"{cantidad} {(cantidad == 1 ? "unidad" : "unidades")}";
+        PresentacionTexto.Cantidad(cantidad, "unidad", "unidades");
 }
 
 internal sealed record ConsultaCampo(ResumenJornadaCampo Resumen, bool OrdenVigente,

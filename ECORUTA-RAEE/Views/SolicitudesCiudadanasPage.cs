@@ -16,7 +16,8 @@ internal sealed class SolicitudesCiudadanasPage : ContentPage
         Style = Estilo("CanvasVisual");
         BindingContext = _vm;
         var buscar = new SearchBar { Placeholder = "Buscar código, territorio o dirección" };
-        var filtros = new FiltrosTerritorialesView { BindingContext = _vm.Territorio, RestablecerCommand = _vm.RestablecerFiltrosCommand };
+        var filtros = new FiltrosTerritorialesView { BindingContext = _vm.Territorio,
+            RestablecerCommand = _vm.RestablecerFiltrosCommand, AlturaMaximaCampos = 192 };
         SemanticProperties.SetDescription(buscar, "Buscar mis solicitudes");
         buscar.SetBinding(SearchBar.TextProperty, nameof(_vm.TextoBusqueda), BindingMode.TwoWay);
         var rango = Texto("");
@@ -43,6 +44,7 @@ internal sealed class SolicitudesCiudadanasPage : ContentPage
         _listado = new CollectionView
         {
             SelectionMode = SelectionMode.None, EmptyView = estadoVacio,
+            ItemSizingStrategy = ItemSizingStrategy.MeasureAllItems, VerticalOptions = LayoutOptions.Fill,
             ItemsUpdatingScrollMode = ItemsUpdatingScrollMode.KeepScrollOffset,
             ItemTemplate = new DataTemplate(() => new TarjetaPaginada(Navigation))
         };
@@ -56,14 +58,14 @@ internal sealed class SolicitudesCiudadanasPage : ContentPage
 
         var contenido = new Grid
         {
-            Padding = MargenPantalla, RowSpacing = 8,
+            Padding = new Thickness(MargenPantalla.Left, 8, MargenPantalla.Right, 0),
             RowDefinitions = { new(GridLength.Auto), new(GridLength.Star), new(GridLength.Auto) }
         };
         contenido.Add(new VerticalStackLayout
         {
             Spacing = 8,
-            Children = { Cabecera("Mis solicitudes", "Consulta el estado de tus solicitudes."),
-                new MarcoCampo { Content = buscar }, filtros, rango, carga, error }
+            Margin = new Thickness(0, 0, 0, 8),
+            Children = { new MarcoCampo { Content = buscar }, filtros, rango, carga, error }
         }, 0, 0);
         contenido.Add(_listado, 0, 1);
         contenido.Add(new ControlesPaginacion(), 0, 2);

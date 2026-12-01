@@ -6,6 +6,7 @@ namespace ECORUTA_RAEE;
 
 public partial class AppShell : Shell
 {
+    internal const string TituloEstadisticas = "Estadísticas";
     private static bool _rutasRegistradas;
     private readonly IdentidadUsuario _identidad;
     private bool _confirmando;
@@ -42,7 +43,7 @@ public partial class AppShell : Shell
                     iconoBarra: "nav_solicitudes.png"));
                 principal.Items.Add(CrearPestana("Jornadas", "jornadas", "calendario", () => new JornadasPage(),
                     iconoBarra: "nav_jornadas.png"));
-                principal.Items.Add(CrearPestana("Estadísticas", "estadisticas", "estadisticas", () => new EstadisticasPage()));
+                principal.Items.Add(CrearPestana(TituloEstadisticas, "estadisticas", "estadisticas", () => new EstadisticasPage()));
                 break;
             case RolUsuario.Recolector:
                 principal.Items.Add(CrearPestana("Jornadas", "jornadas-campo", "camion", () => new JornadasCampoPage(),

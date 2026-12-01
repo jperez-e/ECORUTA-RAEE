@@ -4,6 +4,18 @@ using ECORUTA_RAEE.ViewModels;
 using System.Net;
 using System.Text.Json;
 
+Verificar(PresentacionTexto.NombreTerritorial("SANTO DOMINGO DE GUZMÁN") == "Santo Domingo de Guzmán" &&
+    PresentacionTexto.NombreTerritorial("SAN JOSÉ DE OCOA, SAN JOSÉ DE OCOA") == "San José de Ocoa, San José de Ocoa" &&
+    PresentacionTexto.NombreTerritorial("Manoguayabo") == "Manoguayabo",
+    "La presentación respeta tildes, preposiciones y etiquetas históricas.");
+Verificar(PresentacionTexto.Cantidad(0, "parada", "paradas") == "0 paradas" &&
+    PresentacionTexto.Cantidad(1, "parada", "paradas") == "1 parada" &&
+    PresentacionTexto.Cantidad(2, "parada", "paradas") == "2 paradas",
+    "La concordancia de la cantidad debe cubrir cero, uno y varios registros.");
+Verificar(new ResumenSolicitudCiudadana(new(), 1, 1, null).ResumenEquipos
+    .StartsWith("1 registro · 1 unidad ·", StringComparison.Ordinal),
+    "El resumen de la solicitud debe usar singular para un registro y una unidad.");
+
 if (args.Contains("--estadisticas-territoriales"))
 {
     await PruebasEstadisticasTerritoriales.EjecutarAsync(args.Contains("--medir"));
@@ -419,6 +431,8 @@ Verificar(panelGestion.Panel.Indicadores.Solicitudes == (await servicio.ObtenerT
 var publicada = (await servicio.ObtenerVistaCiudadanaAsync(primera.Id)).Single();
 Verificar(publicada.FechaProgramada == DateTime.Today && publicada.EstadoVisual == "Programada",
     "La vista ciudadana debe consultar la fecha de la jornada activa.");
+Verificar(publicada.Solicitud.Estado == ElegibilidadRecogida.Pendiente,
+    "El estado operativo Programada no altera el estado persistido.");
 Verificar(await jornadas.CancelarAsync(programada.Id), "Se debe poder cancelar la jornada de prueba.");
 Verificar(await jornadas.ObtenerConsultaCampoAsync(programada.Id, primera.Id) is null &&
     (await jornadas.ObtenerPortadaCampoAsync()).All(j => j.Id != programada.Id),
@@ -437,8 +451,9 @@ var otra = await CrearPrueba("Pantoja", 1, puntoValido);
 otra.Zona = "Otra zona";
 otra.SectorOtraZona = "Sector de prueba";
 await servicio.ActualizarAsync(otra);
-Verificar((await servicio.ObtenerVistaCiudadanaAsync(otra.Id)).Single().EstadoVisual == "Fuera de agrupación",
-    "Otra zona se explica con sus datos existentes.");
+var vistaOtraZona = (await servicio.ObtenerVistaCiudadanaAsync(otra.Id)).Single();
+Verificar(vistaOtraZona.EstadoVisual == "Territorio por confirmar" && vistaOtraZona.PuedeConfirmarTerritorio,
+    "Una solicitud de Otra zona informa la confirmación pendiente y conserva la acción disponible.");
 
 await gestion.CargarSolicitudesAsync();
 gestion.AbrirFiltro(FiltroGestion.OtraZona);

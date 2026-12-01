@@ -50,7 +50,7 @@ public partial class ResiduosSolicitudViewModel : ObservableObject
         }
 
         CodigoSolicitud = solicitud.CodigoSolicitud;
-        Zona = solicitud.Zona;
+        Zona = solicitud.LugarRecogida;
 
         // Obtener únicamente los residuos de esta solicitud
         var registros = await ResiduoElectronicoService.Instancia

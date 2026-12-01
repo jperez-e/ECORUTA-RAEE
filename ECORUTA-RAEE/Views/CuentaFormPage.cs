@@ -97,24 +97,10 @@ internal sealed class CuentaFormPage : ContentPage
 
         void Agregar(string etiqueta, string propiedad, string errorPropiedad, Keyboard teclado, int limite, bool secreta = false)
         {
-            if (modo == ModoCuenta.Ciudadano)
-            {
-                string icono = secreta ? "ui_seguridad.png" : teclado == Keyboard.Email ? "ui_correo.png"
-                    : teclado == Keyboard.Telephone ? "ui_telefono.png" : "ui_persona.png";
-                CamposCuenta.Agregar(campos, etiqueta, propiedad, errorPropiedad, teclado, limite, secreta, icono);
-                return;
-            }
-            campos.Add(Texto(etiqueta, "FieldLabel"));
-            var campo = new Entry { Keyboard = teclado, MaxLength = limite, IsPassword = secreta };
-            SemanticProperties.SetDescription(campo, etiqueta);
-            campo.SetBinding(Entry.TextProperty, propiedad, BindingMode.TwoWay);
-            var borde = new MarcoCampo { Content = campo };
-            borde.SetBinding(MarcoCampo.ErrorProperty, errorPropiedad);
-            var error = new Label();
-            error.SetBinding(Label.TextProperty, errorPropiedad);
-            CamposCuenta.PrepararError(error);
-            campos.Add(borde);
-            campos.Add(error);
+            string? icono = modo != ModoCuenta.Ciudadano ? null
+                : secreta ? "ui_seguridad.png" : teclado == Keyboard.Email ? "ui_correo.png"
+                : teclado == Keyboard.Telephone ? "ui_telefono.png" : "ui_persona.png";
+            CamposCuenta.Agregar(campos, etiqueta, propiedad, errorPropiedad, teclado, limite, secreta, icono);
         }
     }
 

@@ -1,7 +1,11 @@
 namespace ECORUTA_RAEE.Models;
 
 internal sealed record IndicadoresAmbientales(
-    int Solicitudes, int Pendientes, double PesoVigente, long RegistrosResiduos, long UnidadesEquipos);
+    int Solicitudes, int Pendientes, double PesoVigente, long RegistrosResiduos, long UnidadesEquipos)
+{
+    public string UnidadesVisibles => PresentacionTexto.Cantidad(UnidadesEquipos,
+        "unidad física registrada", "unidades físicas registradas");
+}
 
 internal sealed class ResumenJornadasAmbiental
 {
@@ -17,6 +21,7 @@ internal sealed record ZonaAmbiental(ZonaDisponible Disponibilidad)
     private const double MinimoProximidad = 0.75;
 
     public string Zona => Disponibilidad.Zona;
+    public string ZonaVisible => Disponibilidad.ZonaVisible;
     public int PendientesDisponibles => Disponibilidad.Cantidad;
     public double PesoDisponible => Disponibilidad.Peso;
     public double Avance => Math.Clamp(Math.Max(
@@ -58,6 +63,21 @@ internal sealed record PanelAmbiental(
     int UbicacionesPendientes, int CantidadElegible, double PesoElegible, int MunicipiosDisponibles)
 {
     public bool SinSolicitudes => Indicadores.Solicitudes == 0 && Jornadas.Programadas == 0 && Jornadas.Canceladas == 0;
+    public string PendientesVisibles => PresentacionTexto.Cantidad(Indicadores.Pendientes,
+        "solicitud en estado Pendiente", "solicitudes en estado Pendiente");
+    public string ProgramadasVisibles => PresentacionTexto.Cantidad(Jornadas.SolicitudesAsignadas,
+        "solicitud con recogida programada", "solicitudes con recogida programada");
+    public string ElegiblesVisibles => PresentacionTexto.Cantidad(CantidadElegible, "solicitud elegible", "solicitudes elegibles");
+    public string MunicipiosVisibles => PresentacionTexto.Cantidad(MunicipiosDisponibles,
+        "municipio listo para programar", "municipios listos para programar");
+    public string SinCoordenadasVisibles => PresentacionTexto.Cantidad(SinCoordenadas,
+        "solicitud sin punto válido", "solicitudes sin punto válido");
+    public string HistoricasVisibles => PresentacionTexto.Cantidad(HistoricasPendientes,
+        "solicitud histórica sin territorio confirmado", "solicitudes históricas sin territorio confirmado");
+    public string CanceladasVisibles => PresentacionTexto.Cantidad(Jornadas.Canceladas, "jornada cancelada", "jornadas canceladas");
 }
 
-internal sealed record PesoTerritorial(string? Id, string Nombre, int Solicitudes, double Peso, double Proporcion);
+internal sealed record PesoTerritorial(string? Id, string Nombre, int Solicitudes, double Peso, double Proporcion)
+{
+    public string SolicitudesVisibles => PresentacionTexto.Cantidad(Solicitudes, "solicitud", "solicitudes");
+}

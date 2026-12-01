@@ -10,10 +10,7 @@
         <VerticalStackLayout Padding="{StaticResource ScreenInsets}" Spacing="{StaticResource SpaceGroup}">
             <Border Style="{StaticResource CabeceraVisual}">
                 <VerticalStackLayout Spacing="6">
-                    <Label Text="Datos de esta instalación" Style="{StaticResource OnGreen}" FontSize="12" />
                     <Label Text="Planifica las recogidas" Style="{StaticResource OnGreen}" FontSize="25" SemanticProperties.HeadingLevel="Level1" />
-                    <Label Text="Prototipo académico local · Catálogo territorial ONE 2021."
-                           Style="{StaticResource OnGreen}" FontSize="14" />
                     <Grid ColumnDefinitions="*,*" RowDefinitions="Auto" ColumnSpacing="8" RowSpacing="8">
                         <views:MetricaVisual Etiqueta="Grupos listos" Icono="listo" Valor="{Binding ZonasListas}" />
                         <views:MetricaVisual Grid.Column="1" Etiqueta="Programadas" Icono="calendario" Tono="azul" Valor="{Binding JornadasProgramadas}" />
@@ -69,7 +66,7 @@
             </views:MarcoCampo>
             <Label Text="{Binding ZonasProximas, StringFormat='{0} grupos próximos al umbral en total'}" Style="{StaticResource TextoVisual}" />
             <Label IsVisible="{Binding HaySolicitudesSinZona}"
-                   Text="{Binding SinZonaEspecifica, StringFormat='{0} solicitudes históricas sin zona admitida. Puedes confirmar su territorio en el formulario.'}"
+                   Text="{Binding SolicitudesSinZonaVisibles}"
                    Style="{StaticResource TextoVisual}" />
             <Label Text="{Binding UbicacionesPendientes, StringFormat='Ubicación por completar en solicitudes pendientes · {0}'}"
                    Style="{StaticResource TextoVisual}" />
@@ -83,7 +80,7 @@
                             <VerticalStackLayout Spacing="10">
                                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                                     <Image Source="ui_punto.png" HeightRequest="32" WidthRequest="32" />
-                                    <Label Grid.Column="1" Text="{Binding Datos.Zona}" Style="{StaticResource TituloVisual}" VerticalOptions="Center" />
+                                    <Label Grid.Column="1" Text="{Binding Datos.ZonaVisible}" Style="{StaticResource TituloVisual}" VerticalOptions="Center" />
                                 </Grid>
                                 <Label Text="{Binding Datos.TipoAgrupacion}" Style="{StaticResource TextoVisual}" />
                                 <Border Style="{StaticResource PanelVisual}" HorizontalOptions="Start">

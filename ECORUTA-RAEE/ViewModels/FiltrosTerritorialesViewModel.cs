@@ -88,5 +88,5 @@ public sealed partial class FiltrosTerritorialesViewModel : ObservableObject
     }
 
     private static IEnumerable<OpcionFiltroTerritorial> Opciones(IEnumerable<DivisionTerritorial> divisiones) =>
-        divisiones.Select(d => new OpcionFiltroTerritorial(d.Nombre, d.Id));
+        divisiones.Select(d => new OpcionFiltroTerritorial(d.NombreVisible, d.Id));
 }

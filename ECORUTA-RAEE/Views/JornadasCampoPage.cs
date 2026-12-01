@@ -74,10 +74,10 @@ internal sealed class JornadasCampoPage : ContentPage
             {
                 ColumnDefinitions = { new(GridLength.Star), new(GridLength.Star), new(GridLength.Star) }, ColumnSpacing = 6
             };
-            totales.Add(Texto($"{jornada.Paradas} paradas"));
+            totales.Add(Texto(jornada.ParadasVisibles));
             totales.Add(Texto(ParadaCampo.UnidadesVisibles(jornada.Unidades)), 1, 0);
             totales.Add(Texto($"{jornada.Peso:0.##} kg estimados"), 2, 0);
-            _lista.Children.Add(Tarjeta(ConIcono("camion", Texto(jornada.Zona, "TituloVisual")),
+            _lista.Children.Add(Tarjeta(ConIcono("camion", Texto(jornada.ZonaVisible, "TituloVisual")),
                 Texto(jornada.TipoAgrupacion),
                 EstadoVisual("Programada", "azul"),
                 ConIcono("calendario", Texto(jornada.Fecha.ToString("d 'de' MMMM 'de' yyyy"))),

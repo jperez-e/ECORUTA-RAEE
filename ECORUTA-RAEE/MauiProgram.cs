@@ -22,6 +22,9 @@ namespace ECORUTA_RAEE
 #if DEBUG
             builder.Logging.AddDebug();
 #endif
+#if ANDROID
+            builder.ConfigureMauiHandlers(handlers => handlers.AddHandler<AppShell, ShellEcoRutaRenderer>());
+#endif
 
             return builder.Build();
         }

@@ -31,9 +31,7 @@
                                 <Image Source="ui_seguridad.png" WidthRequest="20" HeightRequest="20" InputTransparent="True" />
                                 <Entry x:Name="ClaveEntry" Grid.Column="1" IsPassword="True" Text="{Binding Contrasena}" Placeholder="Tu contraseña"
                                     ReturnType="Go" Completed="Clave_Completed" SemanticProperties.Description="Contraseña" />
-                                <ImageButton x:Name="VerClave" Grid.Column="2" Source="cuenta_ojo.png" WidthRequest="48"
-                                    HeightRequest="48" BackgroundColor="Transparent" Padding="13"
-                                    IsVisible="{Binding TieneClave}" Clicked="Alternar_Clicked" SemanticProperties.Description="Mostrar contraseña" />
+                                <ImageButton x:Name="VerClave" Grid.Column="2" IsVisible="False" />
                             </Grid>
                         </views:MarcoCampo>
                         <Label x:Name="ErrorClave" Text="{Binding ErrorClave}" />

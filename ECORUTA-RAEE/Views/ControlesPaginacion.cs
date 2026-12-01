@@ -27,7 +27,8 @@ public sealed class ControlesPaginacion : ContentView
         controles.Add(anterior, 0);
         controles.Add(pagina, 1);
         controles.Add(siguiente, 2);
-        controles.SetBinding(IsVisibleProperty, "MostrarPaginacion");
+        IsVisible = false;
+        SetBinding(IsVisibleProperty, new Binding("MostrarPaginacion"));
         Content = controles;
     }
 }

@@ -54,9 +54,15 @@ internal static class TarjetasDemo
     {
         var texto = Texto(titulo, "HeroTitle");
         SemanticProperties.SetHeadingLevel(texto, SemanticHeadingLevel.Level1);
-        var contexto = Texto(nombre is null ? "Datos de esta instalación" : $"Hola, {nombre}", "OnGreen");
-        contexto.FontSize = 12;
-        var contenido = new VerticalStackLayout { Spacing = 8, Children = { contexto, texto, Texto(detalle, "HeroSupporting") } };
+        var contenido = new VerticalStackLayout { Spacing = 8 };
+        if (!string.IsNullOrWhiteSpace(nombre))
+        {
+            var saludo = Texto($"Hola, {nombre}", "OnGreen");
+            saludo.FontSize = 12;
+            contenido.Add(saludo);
+        }
+        contenido.Add(texto);
+        contenido.Add(Texto(detalle, "HeroSupporting"));
         if (accion is not null)
             contenido.Add(accion);
         return new Border { Style = Estilo("CabeceraVisual"), Content = contenido };

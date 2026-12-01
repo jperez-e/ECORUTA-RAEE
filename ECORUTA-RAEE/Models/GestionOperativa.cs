@@ -12,9 +12,11 @@ public sealed class SolicitudGestion : SolicitudRecoleccion
     public bool TieneFecha => FechaProgramada.HasValue;
     public string ContactoVisible => TieneTelefono ? "Teléfono disponible" : "Sin teléfono registrado";
     public string ZonaVisible => LugarRecogida;
+    public string UnidadesVisibles => PresentacionTexto.Cantidad(Unidades, "unidad física", "unidades físicas");
+    public bool MostrarAvisoTerritorioAdicional => MostrarAvisoTerritorio && AvisoTerritorio != EstadoGestion;
     public string EstadoGestion => EnJornadaActiva ? "Programada" : UbicacionPendiente ? "Ubicación pendiente"
         : TerritorioConfirmado && !ElegibilidadRecogida.TerritorioValido(this) ? "Territorio por revisar"
-        : !TerritorioConfirmado && Zona == ElegibilidadRecogida.OtraZona ? "Otra zona"
+        : !TerritorioConfirmado && Zona == ElegibilidadRecogida.OtraZona ? "Territorio por confirmar"
         : ElegibilidadRecogida.EsElegible(this) ? "Disponible para jornada" : Estado;
 
     internal bool Coincide(FiltroGestion filtro) => filtro switch
@@ -40,7 +42,7 @@ internal sealed record AlertaGestion(string Titulo, string Detalle, string Accio
     internal static IReadOnlyList<AlertaGestion> Crear(PanelAmbiental panel, IReadOnlyList<ResumenJornadaCampo> jornadas)
     {
         var alertas = panel.Alertas.Where(z => z.EsLista).Select(z =>
-            new AlertaGestion($"{z.Zona} está lista", z.DetalleAlerta, "Programar jornada", "listo",
+            new AlertaGestion($"{z.ZonaVisible} · Jornada disponible", z.DetalleAlerta, "Programar jornada", "listo",
                 Zona: z.Zona, MunicipioId: z.Disponibilidad.MunicipioId)).ToList();
         foreach (var jornada in jornadas.Where(j => j.Orden != EstadoOrdenCampo.Vigente || j.UbicacionesIncompletas > 0))
         {
@@ -49,18 +51,20 @@ internal sealed record AlertaGestion(string Titulo, string Detalle, string Accio
                 detalles.Add(jornada.EstadoOrden);
             if (jornada.UbicacionesIncompletas > 0)
                 detalles.Add($"{jornada.UbicacionesIncompletas} sin punto");
-            alertas.Add(new($"{jornada.Zona} · {jornada.Fecha:dd/MM/yyyy}", string.Join(" · ", detalles),
+            alertas.Add(new($"{jornada.ZonaVisible} · {jornada.Fecha:dd/MM/yyyy}", string.Join(" · ", detalles),
                 "Revisar jornada", "punto", JornadaId: jornada.Id));
         }
         if (panel.UbicacionesPendientes > 0)
-            alertas.Add(new("Ubicaciones por completar", $"{panel.UbicacionesPendientes} solicitudes pendientes sin punto.",
+            alertas.Add(new("Ubicaciones por completar", PresentacionTexto.Cantidad(panel.UbicacionesPendientes,
+                "solicitud pendiente sin punto", "solicitudes pendientes sin punto"),
                 "Ver solicitudes", "punto", Filtro: FiltroGestion.SinUbicacion));
         alertas.AddRange(panel.Alertas.Where(z => z.Nivel == NivelAlertaZona.Proxima).Select(z =>
-            new AlertaGestion($"{z.Zona} está próxima al umbral", z.DetalleAlerta, "Ver disponibilidad", "reloj",
+            new AlertaGestion($"{z.ZonaVisible} · Próxima al umbral", z.DetalleAlerta, "Ver disponibilidad", "reloj",
                 Zona: z.Zona, MunicipioId: z.Disponibilidad.MunicipioId)));
         int sinTelefono = jornadas.Sum(j => j.SinTelefono);
         if (sinTelefono > 0)
-            alertas.Add(new("Solicitudes programadas sin teléfono", $"{sinTelefono} paradas requieren coordinar por otros medios.",
+            alertas.Add(new("Solicitudes programadas sin teléfono", PresentacionTexto.Cantidad(sinTelefono,
+                "parada requiere coordinación por otros medios", "paradas requieren coordinación por otros medios"),
                 "Ver solicitudes programadas", "equipo", Filtro: FiltroGestion.ProgramadasSinTelefono));
         return alertas;
     }
