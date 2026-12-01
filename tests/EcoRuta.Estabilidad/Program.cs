@@ -698,6 +698,11 @@ static async Task VerificarCuentasAsync(string correoGestor, string claveGestor,
     Verificar(await solicitudes.ConfirmarUbicacionTerritorialAsync(deB, null, PuntoRecogida.Crear(18.5, -70)!) &&
         (await solicitudes.ObtenerPaginaCiudadanaAsync(1)).Registros.Single().Solicitud.Id == deB.Id,
         "El ciudadano completa su ubicación y ve su solicitud.");
+    var mismoDistrito = new AmbitoTerritorial("p-32", "m-3206", "dm-320603");
+    var paginaDeB = await solicitudes.ObtenerPaginaCiudadanaAsync(1, "Pantoja", territorio: mismoDistrito);
+    Verificar(paginaDeB.Total == 1 && paginaDeB.Registros.Single().Solicitud.Id == deB.Id,
+        "Filtrar un distrito compartido aplica la propiedad al conteo y a la página.");
+    await Denegar(() => EstadisticasAmbientalesService.Instancia.ObtenerAsync(mismoDistrito));
     await Denegar(() => solicitudes.GuardarSolicitudCompletaAsync(deB, [equipoB], [], deB));
     await auth.SalirAsync();
 
@@ -707,6 +712,9 @@ static async Task VerificarCuentasAsync(string correoGestor, string claveGestor,
     Verificar(a is { Rol: RolUsuario.Ciudadano, Telefono: null } && tokenA is not null &&
         (await solicitudes.ObtenerPaginaCiudadanaAsync(1)).Registros.Single().Solicitud.Id == idA &&
         (await solicitudes.ObtenerVistaCiudadanaAsync(deB.Id)).Count == 0, "Aislamiento recíproco.");
+    var paginaDeA = await solicitudes.ObtenerPaginaCiudadanaAsync(1, "Pantoja", territorio: mismoDistrito);
+    Verificar(paginaDeA.Total == 1 && paginaDeA.Registros.Single().Solicitud.Id == idA,
+        "Cambiar de cuenta mantiene el aislamiento con el mismo filtro territorial.");
     Verificar(await new Autenticacion(database, TimeProvider.System).RestaurarAsync(tokenA) == a &&
         await new Autenticacion(database, new RelojFijo(DateTimeOffset.UtcNow.AddDays(15))).RestaurarAsync(tokenA) is null,
         "Restauración y vencimiento de la sesión.");
