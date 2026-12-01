@@ -3,8 +3,10 @@ namespace ECORUTA_RAEE.Models;
 internal enum EstadoOrdenCampo { Pendiente, Vigente, Desactualizado }
 
 internal sealed record ResumenJornadaCampo(int Id, string Zona, DateTime Fecha, int Paradas,
-    long Unidades, double Peso, EstadoOrdenCampo Orden, int UbicacionesIncompletas, int SinTelefono)
+    long Unidades, double Peso, EstadoOrdenCampo Orden, int UbicacionesIncompletas, int SinTelefono,
+    string? MunicipioId = null)
 {
+    internal string TipoAgrupacion => MunicipioId is null ? "Zona histórica" : "Municipio · ONE 2021";
     internal string EstadoOrden => Orden switch
     {
         EstadoOrdenCampo.Vigente => "Orden de paradas disponible",

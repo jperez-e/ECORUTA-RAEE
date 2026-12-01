@@ -56,11 +56,27 @@ internal static class PlanificadorRutas
         return 2 * radioMedioKm * Math.Asin(Math.Sqrt(Math.Clamp(a, 0, 1)));
     }
 
-    internal static string CalcularHuella(IEnumerable<SolicitudRecoleccion> solicitudes)
+    internal static double DispersionMaximaKm(IReadOnlyList<SolicitudRecoleccion> solicitudes)
+    {
+        var puntos = solicitudes.Where(Coordenadas.SonValidas).ToArray();
+        double maxima = 0;
+        for (int a = 0; a < puntos.Length; a++)
+        for (int b = a + 1; b < puntos.Length; b++)
+            maxima = Math.Max(maxima, DistanciaHaversineKm(puntos[a].Latitud!.Value, puntos[a].Longitud!.Value,
+                puntos[b].Latitud!.Value, puntos[b].Longitud!.Value));
+        return maxima;
+    }
+
+    internal static string CalcularHuella(IEnumerable<SolicitudRecoleccion> solicitudes, string? municipioId = null)
     {
         // El peso se consulta en vivo. Estos valores identifican las paradas y su orden.
         using var datos = new MemoryStream();
         using var escritor = new BinaryWriter(datos);
+        if (municipioId is not null)
+        {
+            escritor.Write("EcoRuta/JornadaMunicipal/v1");
+            escritor.Write(municipioId);
+        }
         foreach (var solicitud in solicitudes.OrderBy(s => s.Id))
         {
             escritor.Write(solicitud.Id);
@@ -70,6 +86,12 @@ internal static class PlanificadorRutas
             escritor.Write(solicitud.DireccionReferencia);
             EscribirCoordenada(escritor, solicitud.Latitud);
             EscribirCoordenada(escritor, solicitud.Longitud);
+            if (municipioId is not null)
+            {
+                escritor.Write(solicitud.MunicipioTerritorialId ?? "");
+                escritor.Write(solicitud.DistritoMunicipalId ?? "");
+                escritor.Write(solicitud.SectorLocalidad ?? "");
+            }
         }
         escritor.Flush();
         return Convert.ToHexString(SHA256.HashData(datos.GetBuffer().AsSpan(0, (int)datos.Length)));

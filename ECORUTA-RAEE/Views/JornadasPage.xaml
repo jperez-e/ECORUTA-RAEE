@@ -12,10 +12,10 @@
                 <VerticalStackLayout Spacing="6">
                     <Label Text="Datos de esta instalación" Style="{StaticResource OnGreen}" FontSize="12" />
                     <Label Text="Planifica las recogidas" Style="{StaticResource OnGreen}" FontSize="25" SemanticProperties.HeadingLevel="Level1" />
-                    <Label Text="Organiza recogidas según la demanda de cada zona."
+                    <Label Text="Prototipo académico local · Catálogo territorial ONE 2021."
                            Style="{StaticResource OnGreen}" FontSize="14" />
                     <Grid ColumnDefinitions="*,*" RowDefinitions="Auto" ColumnSpacing="8" RowSpacing="8">
-                        <views:MetricaVisual Etiqueta="Zonas listas" Icono="listo" Valor="{Binding ZonasListas}" />
+                        <views:MetricaVisual Etiqueta="Grupos listos" Icono="listo" Valor="{Binding ZonasListas}" />
                         <views:MetricaVisual Grid.Column="1" Etiqueta="Programadas" Icono="calendario" Tono="azul" Valor="{Binding JornadasProgramadas}" />
                     </Grid>
                 </VerticalStackLayout>
@@ -28,7 +28,7 @@
                    Style="{StaticResource TextoVisual}" />
             <Border x:Name="Umbrales" IsVisible="False" Style="{StaticResource TarjetaVisual}" Padding="{StaticResource CardPadding}">
                 <VerticalStackLayout Spacing="8">
-                    <Label Text="Umbrales por zona" FontAttributes="Bold" TextColor="{AppThemeBinding Light={StaticResource ForestGreen}, Dark={StaticResource NightInk}}" />
+                    <Label Text="Umbrales por municipio o zona histórica" FontAttributes="Bold" TextColor="{AppThemeBinding Light={StaticResource ForestGreen}, Dark={StaticResource NightInk}}" />
                     <Label Text="Se puede programar una jornada al alcanzar cualquiera de los dos mínimos."
                            Style="{StaticResource TextoVisual}" />
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
@@ -60,16 +60,22 @@
                 </VerticalStackLayout>
             </Border>
 
-            <Label Text="Disponibilidad por zona" Style="{StaticResource TituloVisual}" />
-            <Label Text="{Binding ZonasProximas, StringFormat='{0} zonas próximas al umbral'}" Style="{StaticResource TextoVisual}" />
+            <Label Text="Disponibilidad por municipio o zona histórica" Style="{StaticResource TituloVisual}" SemanticProperties.HeadingLevel="Level2" />
+            <views:MarcoCampo>
+                <Picker Title="Filtrar grupos por provincia" ItemsSource="{Binding FiltrosTerritoriales}"
+                        ItemDisplayBinding="{Binding Nombre, x:DataType=vm:FiltroJornadas}"
+                        SelectedItem="{Binding FiltroTerritorial, Mode=TwoWay}"
+                        SemanticProperties.Description="Filtrar disponibilidad por provincia, Distrito Nacional o zonas históricas" />
+            </views:MarcoCampo>
+            <Label Text="{Binding ZonasProximas, StringFormat='{0} grupos próximos al umbral en total'}" Style="{StaticResource TextoVisual}" />
             <Label IsVisible="{Binding HaySolicitudesSinZona}"
-                   Text="{Binding SinZonaEspecifica, StringFormat='{0} solicitudes sin zona específica. Elige una zona en su formulario para incluirlas.'}"
+                   Text="{Binding SinZonaEspecifica, StringFormat='{0} solicitudes históricas sin zona admitida. Puedes confirmar su territorio en el formulario.'}"
                    Style="{StaticResource TextoVisual}" />
             <Label Text="{Binding UbicacionesPendientes, StringFormat='Ubicación por completar en solicitudes pendientes · {0}'}"
                    Style="{StaticResource TextoVisual}" />
             <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Zonas}">
                 <BindableLayout.EmptyView>
-                    <Border Style="{StaticResource PanelVisual}"><Label Text="No hay solicitudes pendientes disponibles en zonas específicas." Style="{StaticResource TextoVisual}" /></Border>
+                    <Border Style="{StaticResource PanelVisual}"><Label Text="No hay solicitudes elegibles para este filtro." Style="{StaticResource TextoVisual}" /></Border>
                 </BindableLayout.EmptyView>
                 <BindableLayout.ItemTemplate>
                     <DataTemplate>
@@ -79,6 +85,7 @@
                                     <Image Source="ui_punto.png" HeightRequest="32" WidthRequest="32" />
                                     <Label Grid.Column="1" Text="{Binding Datos.Zona}" Style="{StaticResource TituloVisual}" VerticalOptions="Center" />
                                 </Grid>
+                                <Label Text="{Binding Datos.TipoAgrupacion}" Style="{StaticResource TextoVisual}" />
                                 <Border Style="{StaticResource PanelVisual}" HorizontalOptions="Start">
                                     <Border.Triggers>
                                         <DataTrigger TargetType="Border" Binding="{Binding Lista}" Value="True">
@@ -129,6 +136,7 @@
                         <Border Style="{StaticResource TarjetaVisual}" Padding="{StaticResource CardPadding}">
                             <VerticalStackLayout Spacing="5">
                                 <Label Text="{Binding Nombre}" FontAttributes="Bold" TextColor="{AppThemeBinding Light={StaticResource ForestGreen}, Dark={StaticResource NightInk}}" />
+                                <Label Text="{Binding TipoAgrupacion}" Style="{StaticResource TextoVisual}" />
                                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                                     <Image Source="ui_calendario.png" HeightRequest="30" WidthRequest="30">
                                         <Image.Triggers>

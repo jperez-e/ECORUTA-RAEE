@@ -12,12 +12,15 @@ public class JornadaRecoleccion
     public int Id { get; set; }
 
     public string Zona { get; set; } = string.Empty;
+    public string? MunicipioTerritorialId { get; set; }
     public DateTime FechaCreacion { get; set; }
     public DateTime FechaProgramada { get; set; }
     public string Estado { get; set; } = Programada;
 
     [Ignore]
     public string Nombre => $"Jornada · {Zona}";
+
+    [Ignore] public string TipoAgrupacion => MunicipioTerritorialId is null ? "Zona histórica" : "Municipio · ONE 2021";
 
     [Ignore]
     public IReadOnlyList<SolicitudRecoleccion> Solicitudes { get; internal set; } = Array.Empty<SolicitudRecoleccion>();

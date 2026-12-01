@@ -40,7 +40,8 @@ public class SolicitudRecoleccion
     [Ignore] public bool UbicacionPendiente => !Coordenadas.SonValidas(this);
     [Ignore] public bool TerritorioConfirmado => MunicipioTerritorialId is not null;
     [Ignore] public string AvisoTerritorio => TerritorioConfirmado
-        ? "Programación territorial aún no habilitada" : "Territorio por confirmar";
+        ? ElegibilidadRecogida.TerritorioValido(this) ? "Territorio · ONE 2021" : "Territorio por revisar"
+        : "Territorio por confirmar";
     [Ignore] internal DireccionTerritorial Territorio => new(MunicipioTerritorialId, DistritoMunicipalId, SectorLocalidad);
     [Ignore] public string LugarRecogida => TerritorioConfirmado
         ? Territorio.Formatear(ServicioTerritorial.Instancia.CatalogoCargado)
@@ -50,7 +51,8 @@ public class SolicitudRecoleccion
     [Ignore] public string DisponibilidadOperativa => EnJornadaActiva
         ? UbicacionPendiente ? "Incluida en jornada programada · Ubicación por completar" : "Incluida en jornada programada"
         : UbicacionPendiente ? "Ubicación por completar"
-        : TerritorioConfirmado ? "Programación territorial aún no habilitada"
-        : !ElegibilidadRecogida.ZonaAdmitida(Zona) ? "Zona pendiente de agrupación automática"
-        : ElegibilidadRecogida.EsElegible(this) ? "Lista para recogida" : "Sin disponibilidad operativa";
+        : ElegibilidadRecogida.EsElegible(this) ? "Lista para recogida"
+        : TerritorioConfirmado && !ElegibilidadRecogida.TerritorioValido(this) ? "Territorio por revisar"
+        : !TerritorioConfirmado && !ElegibilidadRecogida.ZonaAdmitida(Zona) ? "Zona pendiente de agrupación automática"
+        : "Sin disponibilidad operativa";
 }

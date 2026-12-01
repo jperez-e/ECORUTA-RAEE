@@ -5,7 +5,7 @@ namespace ECORUTA_RAEE.Services;
 
 internal sealed class EcoRutaDatabase
 {
-    private const int SchemaVersion = 7;
+    private const int SchemaVersion = 8;
     private const string FileName = "ecoruta-raee.db3";
     private static readonly Lazy<EcoRutaDatabase> DefaultInstance =
         new(() => new EcoRutaDatabase(Path.Combine(FileSystem.AppDataDirectory, FileName)));
@@ -35,7 +35,8 @@ internal sealed class EcoRutaDatabase
                 postKeyAction: ConfigureConnection);
             var connection = new SQLiteAsyncConnection(options);
 
-            await connection.RunInTransactionAsync(ApplyMigrations)
+            var catalogo = await ServicioTerritorial.Instancia.CargarAsync().ConfigureAwait(false);
+            await connection.RunInTransactionAsync(c => ApplyMigrations(c, catalogo))
                 .ConfigureAwait(false);
             _connection = connection;
             return _connection;
@@ -55,7 +56,7 @@ internal sealed class EcoRutaDatabase
         SolicitudService.RegistrarFiltrosSQLite(connection);
     }
 
-    private static void ApplyMigrations(SQLiteConnection connection)
+    private static void ApplyMigrations(SQLiteConnection connection, CatalogoTerritorial catalogo)
     {
         int version = connection.ExecuteScalar<int>("PRAGMA user_version");
         if (version > SchemaVersion)
@@ -133,6 +134,65 @@ internal sealed class EcoRutaDatabase
                 """);
             connection.Execute("PRAGMA user_version = 7");
         }
+        if (version < 8)
+            CrearEsquemaJornadasTerritoriales(connection, catalogo);
+    }
+
+    private static void CrearEsquemaJornadasTerritoriales(SQLiteConnection connection, CatalogoTerritorial catalogo)
+    {
+        connection.Execute("""
+            CREATE TABLE TerritoriosJornada (
+                Id TEXT PRIMARY KEY NOT NULL,
+                MunicipioPadreId TEXT REFERENCES TerritoriosJornada(Id)
+            )
+            """);
+        foreach (var municipio in catalogo.ObtenerProvincias().SelectMany(p => catalogo.ObtenerMunicipios(p.Id)))
+        {
+            connection.Execute("INSERT INTO TerritoriosJornada (Id) VALUES (?)", municipio.Id);
+            foreach (var distrito in catalogo.ObtenerDistritosMunicipales(municipio.Id))
+                connection.Execute("INSERT INTO TerritoriosJornada (Id, MunicipioPadreId) VALUES (?, ?)", distrito.Id, municipio.Id);
+        }
+
+        connection.Execute("ALTER TABLE Jornadas ADD COLUMN MunicipioTerritorialId TEXT REFERENCES TerritoriosJornada(Id)");
+        connection.Execute("CREATE INDEX IX_Solicitudes_MunicipioTerritorialId ON Solicitudes(MunicipioTerritorialId)");
+        connection.Execute("DROP TRIGGER ValidarAsignacionJornada");
+        connection.Execute("DROP TRIGGER ImpedirTerritorioEnJornadaHistorica");
+        connection.Execute("""
+            CREATE TRIGGER ValidarAsignacionJornada BEFORE INSERT ON JornadaSolicitudes
+            WHEN NEW.Activa <> 1 OR NOT EXISTS (
+                SELECT 1 FROM Jornadas j JOIN Solicitudes s ON s.Id = NEW.SolicitudId
+                WHERE j.Id = NEW.JornadaId AND j.Estado = 'Programada' AND s.Estado = 'Pendiente'
+                AND (
+                    (j.MunicipioTerritorialId IS NULL AND s.MunicipioTerritorialId IS NULL
+                        AND trim(s.Zona) = j.Zona COLLATE NOCASE)
+                    OR (j.MunicipioTerritorialId = s.MunicipioTerritorialId
+                        AND s.Latitud BETWEEN -90 AND 90 AND s.Longitud BETWEEN -180 AND 180
+                        AND length(trim(s.SectorLocalidad)) BETWEEN 1 AND 100
+                        AND (s.DistritoMunicipalId IS NULL OR EXISTS (
+                            SELECT 1 FROM TerritoriosJornada t
+                            WHERE t.Id = s.DistritoMunicipalId AND t.MunicipioPadreId = j.MunicipioTerritorialId)))
+                )
+            )
+            BEGIN
+                SELECT RAISE(ABORT, 'La solicitud ya no cumple los criterios de la jornada.');
+            END
+            """);
+        connection.Execute("""
+            CREATE TRIGGER ValidarMunicipioJornada BEFORE INSERT ON Jornadas
+            WHEN NEW.MunicipioTerritorialId IS NOT NULL AND NOT EXISTS (
+                SELECT 1 FROM TerritoriosJornada WHERE Id = NEW.MunicipioTerritorialId AND MunicipioPadreId IS NULL)
+            BEGIN
+                SELECT RAISE(ABORT, 'La jornada requiere un municipio del catálogo.');
+            END
+            """);
+        connection.Execute("""
+            CREATE TRIGGER ProtegerMunicipioJornada BEFORE UPDATE OF MunicipioTerritorialId ON Jornadas
+            WHEN NEW.MunicipioTerritorialId IS NOT OLD.MunicipioTerritorialId
+            BEGIN
+                SELECT RAISE(ABORT, 'No se puede cambiar el municipio de una jornada.');
+            END
+            """);
+        connection.Execute("PRAGMA user_version = 8");
     }
 
     private static void CreateInitialSchema(SQLiteConnection connection)

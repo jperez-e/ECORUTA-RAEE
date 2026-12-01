@@ -11,8 +11,10 @@ internal sealed class TotalesSolicitudesZona
 }
 
 internal sealed record ZonaDisponible(
-    string Zona, int Cantidad, double Peso, UmbralesJornada Umbrales)
+    string Zona, int Cantidad, double Peso, UmbralesJornada Umbrales,
+    string? MunicipioId = null, string? ProvinciaId = null)
 {
+    public string TipoAgrupacion => MunicipioId is null ? "Zona histórica" : "Municipio · ONE 2021";
     public int FaltanSolicitudes => Math.Max(0, Umbrales.Cantidad - Cantidad);
     public double FaltanKilogramos => Math.Max(0, Umbrales.Peso - Peso);
     public bool AlcanzaUmbral => FaltanSolicitudes == 0 || FaltanKilogramos == 0;

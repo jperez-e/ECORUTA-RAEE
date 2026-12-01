@@ -4,6 +4,12 @@ using ECORUTA_RAEE.ViewModels;
 using System.Net;
 using System.Text.Json;
 
+if (args.Contains("--jornadas-territoriales"))
+{
+    await PruebasJornadasTerritoriales.VerificarMigracionAsync();
+    await PruebasJornadasTerritoriales.VerificarServiciosAsync();
+    return;
+}
 if (args.Contains("--mapas-nacionales"))
 {
     await PruebasMapasNacionales.EjecutarAsync();
@@ -27,6 +33,7 @@ if (args.Contains("--paginacion"))
 }
 await PruebasTerritorio.EjecutarAsync();
 await PruebasPersistenciaTerritorial.VerificarMigracionAsync();
+await PruebasJornadasTerritoriales.VerificarMigracionAsync();
 await PruebasPaginacion.EjecutarAsync(medir: false);
 await VerificarZonasAsync();
 await VerificarAutocompletadoAsync();
@@ -320,7 +327,7 @@ Verificar(ambiental.CantidadElegible == resumen.Zonas.Sum(z => z.Cantidad) &&
     gestor.Panel?.CantidadElegible == ambiental.CantidadElegible &&
     gestor.Panel?.PesoElegible == ambiental.PesoElegible &&
     ambiental.Indicadores.PesoVigente > ambiental.PesoElegible &&
-    await db.ExecuteScalarAsync<int>("PRAGMA user_version") == 7,
+    await db.ExecuteScalarAsync<int>("PRAGMA user_version") == 8,
     "Los paneles deben compartir disponibilidad y mantener totales generales y esquema.");
 Console.WriteLine("APROBADO: elegibilidad, umbrales, protección transaccional, jornadas antiguas y estadísticas.");
 
@@ -362,9 +369,9 @@ var reabierta = await new EcoRutaDatabase(Path.Combine(Microsoft.Maui.Storage.Fi
     "ecoruta-raee.db3")).GetConnectionAsync();
 Verificar(await reabierta.FindAsync<SolicitudRecoleccion>(sinPunto.Id) is { UbicacionPendiente: false } &&
     await reabierta.FindAsync<SolicitudRecoleccion>(segunda.Id) is { UbicacionPendiente: true } &&
-    await reabierta.ExecuteScalarAsync<int>("PRAGMA user_version") == 7,
+    await reabierta.ExecuteScalarAsync<int>("PRAGMA user_version") == 8,
     "Los puntos corregidos y los registros históricos deben mantenerse tras reabrir SQLite.");
-Console.WriteLine("APROBADO: alta integrada sin punto y persistencia tras reabrir SQLite v7.");
+Console.WriteLine("APROBADO: alta integrada sin punto y persistencia tras reabrir SQLite v8.");
 
 Verificar(await reabierta.FindAsync<SolicitudRecoleccion>(primera.Id) is { TelefonoContacto: "+18095550100" },
     "El contacto se conserva al reabrir.");
@@ -839,7 +846,7 @@ static async Task VerificarCuentasAsync(string correoGestor, string claveGestor,
             c.ExecuteScalar<int>("SELECT COUNT(*) FROM pragma_table_info('Solicitudes') WHERE name='UsuarioId'") == 0,
             "El fallo tardío debe revertir tablas, columna y versión.");
     var migrada = await new EcoRutaDatabase(legado).GetConnectionAsync();
-    Verificar(await migrada.ExecuteScalarAsync<int>("PRAGMA user_version") == 7 &&
+    Verificar(await migrada.ExecuteScalarAsync<int>("PRAGMA user_version") == 8 &&
         await migrada.FindAsync<SolicitudRecoleccion>(deB.Id) is { UsuarioId: null, TelefonoContacto: "+18095550100" } &&
         await migrada.ExecuteScalarAsync<long>("SELECT UltimoNumero FROM SecuenciaCodigoSolicitud") == secuenciaV5 &&
         await migrada.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM JornadaSolicitudes") == asociacionesV5 &&
@@ -891,7 +898,7 @@ static async Task VerificarMigracionContactoAsync()
             "La primera columna y la versión deben revertirse si falla la segunda.");
 
     var migrada = await new EcoRutaDatabase(legado).GetConnectionAsync();
-    Verificar(await migrada.ExecuteScalarAsync<int>("PRAGMA user_version") == 7 &&
+    Verificar(await migrada.ExecuteScalarAsync<int>("PRAGMA user_version") == 8 &&
         await migrada.ExecuteScalarAsync<long>("SELECT UltimoNumero FROM SecuenciaCodigoSolicitud") == secuencia &&
         asociaciones > 0 && await migrada.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM JornadaSolicitudes") == asociaciones &&
         equipos > 0 && await migrada.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM Residuos") == equipos &&
@@ -908,7 +915,7 @@ static async Task VerificarMigracionContactoAsync()
         !DatosContacto.TryNormalizarTelefono("+1 809 555 ABCD", false, out _),
         "La normalización exige prefijo explícito y formato compatible.");
     await migrada.CloseAsync();
-    Console.WriteLine("APROBADO: migración v4 hasta v7 con datos, índices, claves foráneas, secuencia y rollback.");
+    Console.WriteLine("APROBADO: migración v4 hasta v8 con datos, índices, claves foráneas, secuencia y rollback.");
 }
 
 static async Task VerificarZonasAsync()

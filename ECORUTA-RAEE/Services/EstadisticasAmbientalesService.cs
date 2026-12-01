@@ -64,7 +64,8 @@ internal sealed class EstadisticasAmbientalesService
             """, JornadaRecoleccion.Programada, JornadaRecoleccion.Cancelada).Single();
 
         var (umbrales, disponibilidad, _, sinUbicacion) = JornadaService.LeerDisponibilidad(connection);
-        var porZona = disponibilidad.ToDictionary(z => z.Zona, StringComparer.OrdinalIgnoreCase);
+        var porZona = disponibilidad.Where(z => z.MunicipioId is null)
+            .ToDictionary(z => z.Zona, StringComparer.OrdinalIgnoreCase);
         var zonasIdentificadas = JornadaService.AgruparZonas(
             totalesSolicitudes.Where(z => JornadaService.EsZonaEspecifica(z.Zona))).ToList();
         double pesoIdentificado = zonasIdentificadas.Sum(z => z.Peso);
@@ -72,7 +73,9 @@ internal sealed class EstadisticasAmbientalesService
                 z.Zona, z.Cantidad, z.Peso, pesoIdentificado > 0 ? z.Peso / pesoIdentificado : 0,
                 porZona.GetValueOrDefault(z.Zona) ?? new ZonaDisponible(z.Zona, 0, 0, umbrales)))
             .OrderByDescending(z => z.Peso).ThenBy(z => z.Zona).ToList();
-        var alertas = zonas.Where(z => z.Nivel != NivelAlertaZona.SinAlerta)
+        var alertas = zonas.Concat(disponibilidad.Where(z => z.MunicipioId is not null)
+                .Select(z => new ZonaAmbiental(z.Zona, 0, 0, 0, z)))
+            .Where(z => z.Nivel != NivelAlertaZona.SinAlerta)
             .OrderByDescending(z => z.Nivel).ThenByDescending(z => z.Avance).ThenBy(z => z.Zona).ToList();
         var sinZona = totalesSolicitudes.Where(z => !JornadaService.EsZonaEspecifica(z.Zona)).ToList();
         var indicadores = new IndicadoresAmbientales(

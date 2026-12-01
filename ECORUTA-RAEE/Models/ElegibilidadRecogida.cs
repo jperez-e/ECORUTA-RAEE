@@ -1,3 +1,5 @@
+using ECORUTA_RAEE.Services;
+
 namespace ECORUTA_RAEE.Models;
 
 internal static class ElegibilidadRecogida
@@ -12,6 +14,17 @@ internal static class ElegibilidadRecogida
         Zonas.Contains(zona?.Trim() ?? "", StringComparer.OrdinalIgnoreCase);
 
     internal static bool EsElegible(SolicitudRecoleccion solicitud) =>
-        solicitud.Estado == Pendiente && !solicitud.EnJornadaActiva &&
-        !solicitud.TerritorioConfirmado && Coordenadas.SonValidas(solicitud) && ZonaAdmitida(solicitud.Zona);
+        solicitud.TerritorioConfirmado ? EsTerritorial(solicitud) : EsHistorica(solicitud);
+
+    internal static bool EsHistorica(SolicitudRecoleccion solicitud) =>
+        Disponible(solicitud) && !solicitud.TerritorioConfirmado && ZonaAdmitida(solicitud.Zona);
+
+    internal static bool EsTerritorial(SolicitudRecoleccion solicitud) =>
+        Disponible(solicitud) && TerritorioValido(solicitud);
+
+    internal static bool TerritorioValido(SolicitudRecoleccion solicitud) =>
+        ServicioTerritorial.Instancia.CatalogoCargado is { } catalogo && solicitud.Territorio.EsValida(catalogo);
+
+    private static bool Disponible(SolicitudRecoleccion solicitud) =>
+        solicitud.Estado == Pendiente && !solicitud.EnJornadaActiva && Coordenadas.SonValidas(solicitud);
 }

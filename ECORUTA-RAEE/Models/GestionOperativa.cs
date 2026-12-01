@@ -13,8 +13,8 @@ public sealed class SolicitudGestion : SolicitudRecoleccion
     public string ContactoVisible => TieneTelefono ? "Teléfono disponible" : "Sin teléfono registrado";
     public string ZonaVisible => LugarRecogida;
     public string EstadoGestion => EnJornadaActiva ? "Programada" : UbicacionPendiente ? "Ubicación pendiente"
-        : TerritorioConfirmado ? "Programación territorial pendiente"
-        : Zona == ElegibilidadRecogida.OtraZona ? "Otra zona"
+        : TerritorioConfirmado && !ElegibilidadRecogida.TerritorioValido(this) ? "Territorio por revisar"
+        : !TerritorioConfirmado && Zona == ElegibilidadRecogida.OtraZona ? "Otra zona"
         : ElegibilidadRecogida.EsElegible(this) ? "Disponible para jornada" : Estado;
 
     internal bool Coincide(FiltroGestion filtro) => filtro switch
@@ -29,18 +29,19 @@ public sealed class SolicitudGestion : SolicitudRecoleccion
 }
 
 internal sealed record AlertaGestion(string Titulo, string Detalle, string Accion, string Icono,
-    string? Zona = null, int? JornadaId = null, FiltroGestion? Filtro = null)
+    string? Zona = null, int? JornadaId = null, FiltroGestion? Filtro = null, string? MunicipioId = null)
 {
     internal const string RutaSolicitudes = RutasCuenta.SolicitudesGestion;
     internal const string RutaJornada = "JornadaDetallePage";
     internal string Ruta => Filtro.HasValue ? RutaSolicitudes : RutaJornada;
-    internal string Clave => Filtro.HasValue ? "Filtro" : JornadaId.HasValue ? "JornadaId" : "Zona";
-    internal object? Valor => Filtro.HasValue ? Filtro.Value : JornadaId.HasValue ? JornadaId.Value : Zona;
+    internal string Clave => Filtro.HasValue ? "Filtro" : JornadaId.HasValue ? "JornadaId" : MunicipioId is null ? "Zona" : "MunicipioId";
+    internal object? Valor => Filtro.HasValue ? Filtro.Value : JornadaId.HasValue ? JornadaId.Value : MunicipioId ?? Zona;
 
     internal static IReadOnlyList<AlertaGestion> Crear(PanelAmbiental panel, IReadOnlyList<ResumenJornadaCampo> jornadas)
     {
         var alertas = panel.Alertas.Where(z => z.EsLista).Select(z =>
-            new AlertaGestion($"{z.Zona} está lista", z.DetalleAlerta, "Programar jornada", "listo", Zona: z.Zona)).ToList();
+            new AlertaGestion($"{z.Zona} está lista", z.DetalleAlerta, "Programar jornada", "listo",
+                Zona: z.Zona, MunicipioId: z.Disponibilidad.MunicipioId)).ToList();
         foreach (var jornada in jornadas.Where(j => j.Orden != EstadoOrdenCampo.Vigente || j.UbicacionesIncompletas > 0))
         {
             var detalles = new List<string>();
@@ -55,7 +56,8 @@ internal sealed record AlertaGestion(string Titulo, string Detalle, string Accio
             alertas.Add(new("Ubicaciones por completar", $"{panel.UbicacionesPendientes} solicitudes pendientes sin punto.",
                 "Ver solicitudes", "punto", Filtro: FiltroGestion.SinUbicacion));
         alertas.AddRange(panel.Alertas.Where(z => z.Nivel == NivelAlertaZona.Proxima).Select(z =>
-            new AlertaGestion($"{z.Zona} está próxima al umbral", z.DetalleAlerta, "Ver disponibilidad", "reloj", Zona: z.Zona)));
+            new AlertaGestion($"{z.Zona} está próxima al umbral", z.DetalleAlerta, "Ver disponibilidad", "reloj",
+                Zona: z.Zona, MunicipioId: z.Disponibilidad.MunicipioId)));
         int sinTelefono = jornadas.Sum(j => j.SinTelefono);
         if (sinTelefono > 0)
             alertas.Add(new("Solicitudes programadas sin teléfono", $"{sinTelefono} paradas requieren coordinar por otros medios.",

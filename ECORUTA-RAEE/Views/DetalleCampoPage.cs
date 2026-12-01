@@ -165,7 +165,7 @@ internal sealed class DetalleCampoPage : ContentPage
         _contenido.Add(Tarjeta(contacto.ToArray()));
 
         var ubicacion = new List<View> { ConIcono("punto", Texto("Ubicación de recogida", "TituloVisual")),
-            Texto(solicitud.Zona), Texto(solicitud.DireccionReferencia) };
+            Texto(solicitud.LugarRecogida), Texto(solicitud.DireccionReferencia) };
         if (Coordenadas.SonValidas(solicitud))
         {
             ubicacion.Add(EstadoVisual("Punto de recogida confirmado", "verde"));

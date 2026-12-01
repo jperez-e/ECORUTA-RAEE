@@ -78,6 +78,7 @@ internal sealed class JornadasCampoPage : ContentPage
             totales.Add(Texto(ParadaCampo.UnidadesVisibles(jornada.Unidades)), 1, 0);
             totales.Add(Texto($"{jornada.Peso:0.##} kg estimados"), 2, 0);
             _lista.Children.Add(Tarjeta(ConIcono("camion", Texto(jornada.Zona, "TituloVisual")),
+                Texto(jornada.TipoAgrupacion),
                 EstadoVisual("Programada", "azul"),
                 ConIcono("calendario", Texto(jornada.Fecha.ToString("d 'de' MMMM 'de' yyyy"))),
                 totales, EstadoVisual(jornada.EstadoOrden, jornada.Orden == EstadoOrdenCampo.Vigente ? "verde" : "ambar"),

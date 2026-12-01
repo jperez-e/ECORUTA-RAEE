@@ -3,7 +3,7 @@ using SQLite;
 
 namespace ECORUTA_RAEE.Services;
 
-internal sealed class JornadaService
+internal sealed partial class JornadaService
 {
     public static JornadaService Instancia { get; } = new();
     private JornadaService() { }
@@ -84,11 +84,7 @@ internal sealed class JornadaService
                 FechaProgramada = fechaProgramada.Date,
                 Solicitudes = solicitudes
             };
-            connection.Insert(jornada);
-            foreach (var solicitud in solicitudes)
-                connection.Execute("INSERT INTO JornadaSolicitudes (JornadaId, SolicitudId) VALUES (?, ?)",
-                    jornada.Id, solicitud.Id);
-
+            InsertarConSolicitudes(connection, jornada);
             creada = jornada;
         });
         return creada;
@@ -142,6 +138,7 @@ internal sealed class JornadaService
 
     private const string ColumnasParadaCampo = """
         s.Id, s.CodigoSolicitud, s.FechaRegistro, s.Zona, s.SectorOtraZona,
+        s.MunicipioTerritorialId, s.DistritoMunicipalId, s.SectorLocalidad,
         s.DireccionReferencia, s.Latitud, s.Longitud, s.Estado, s.PesoTotalEstimado,
         (length(trim(COALESCE(s.TelefonoContacto, ''))) > 0) AS TieneTelefono
         """;
@@ -158,7 +155,7 @@ internal sealed class JornadaService
     internal static IReadOnlyList<ResumenJornadaCampo> LeerPortadaCampo(SQLiteConnection connection)
     {
         var jornadas = connection.Query<JornadaCampoFila>("""
-            SELECT Id, Zona, FechaProgramada, HuellaRuta, MetodoRuta FROM Jornadas
+            SELECT Id, Zona, MunicipioTerritorialId, FechaProgramada, HuellaRuta, MetodoRuta FROM Jornadas
             WHERE Estado = ? ORDER BY FechaProgramada, Id
             """, JornadaRecoleccion.Programada);
         var paradas = LeerParadasCampo(connection, null).ToLookup(p => p.JornadaId);
@@ -173,7 +170,7 @@ internal sealed class JornadaService
         await db.RunInTransactionAsync(connection =>
         {
             var jornada = connection.Query<JornadaCampoFila>("""
-                SELECT Id, Zona, FechaProgramada, HuellaRuta, MetodoRuta FROM Jornadas
+                SELECT Id, Zona, MunicipioTerritorialId, FechaProgramada, HuellaRuta, MetodoRuta FROM Jornadas
                 WHERE Id = ? AND Estado = ?
                 """, jornadaId, JornadaRecoleccion.Programada).SingleOrDefault();
             if (jornada is null)
@@ -228,13 +225,13 @@ internal sealed class JornadaService
     {
         var ordenadas = filas.OrderBy(p => p.OrdenRuta).ToArray();
         bool vigente = filas.Count > 0 && jornada.HuellaRuta is { } huella &&
-            huella == PlanificadorRutas.CalcularHuella(filas) &&
+            huella == PlanificadorRutas.CalcularHuella(filas, jornada.MunicipioTerritorialId) &&
             OrdenGuardadoValido(jornada.MetodoRuta, filas.Count, ordenadas.Select(p => p.OrdenRuta));
         var estado = vigente ? EstadoOrdenCampo.Vigente : jornada.HuellaRuta is not null
             ? EstadoOrdenCampo.Desactualizado : EstadoOrdenCampo.Pendiente;
         return new(new ResumenJornadaCampo(jornada.Id, jornada.Zona, jornada.FechaProgramada, filas.Count,
                 filas.Sum(p => p.Unidades), filas.Sum(p => p.PesoTotalEstimado), estado,
-                filas.Count(p => p.UbicacionPendiente), filas.Count(p => !p.TieneTelefono)), vigente,
+                filas.Count(p => p.UbicacionPendiente), filas.Count(p => !p.TieneTelefono), jornada.MunicipioTerritorialId), vigente,
             (vigente ? ordenadas : filas).Select(p => new ParadaCampo(p, p.Unidades)).ToArray(), []);
     }
 
@@ -242,6 +239,7 @@ internal sealed class JornadaService
     {
         public int Id { get; set; }
         public string Zona { get; set; } = "";
+        public string? MunicipioTerritorialId { get; set; }
         public DateTime FechaProgramada { get; set; }
         public string? HuellaRuta { get; set; }
         public int? MetodoRuta { get; set; }
@@ -277,7 +275,7 @@ internal sealed class JornadaService
                     """, parada.Orden, parada.DistanciaKm, id, parada.Solicitud.Id);
 
             connection.Execute("UPDATE Jornadas SET MetodoRuta = ?, HuellaRuta = ? WHERE Id = ?",
-                (int)ruta.Metodo, PlanificadorRutas.CalcularHuella(jornada.Solicitudes), id);
+                (int)ruta.Metodo, PlanificadorRutas.CalcularHuella(jornada.Solicitudes, jornada.MunicipioTerritorialId), id);
             jornada.Ruta = ruta;
             actualizada = jornada;
         });
@@ -301,7 +299,7 @@ internal sealed class JornadaService
         if (huella is null)
             return;
 
-        if (huella != PlanificadorRutas.CalcularHuella(jornada.Solicitudes))
+        if (huella != PlanificadorRutas.CalcularHuella(jornada.Solicitudes, jornada.MunicipioTerritorialId))
         {
             jornada.RutaDesactualizada = true;
             return;
@@ -353,7 +351,7 @@ internal sealed class JornadaService
     }
 
     private static List<SolicitudRecoleccion> LeerDisponibles(SQLiteConnection connection, string zona) =>
-        LeerPendientesSinAsignar(connection).Where(s => ElegibilidadRecogida.EsElegible(s) &&
+        LeerPendientesSinAsignar(connection).Where(s => ElegibilidadRecogida.EsHistorica(s) &&
             string.Equals(s.Zona.Trim(), zona.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
 
     private static List<SolicitudRecoleccion> LeerPendientesSinAsignar(SQLiteConnection connection)
@@ -370,13 +368,15 @@ internal sealed class JornadaService
     {
         var umbrales = LeerUmbrales(connection);
         var pendientes = connection.Query<SolicitudRecoleccion>("""
-            SELECT s.Zona, s.Estado, s.PesoTotalEstimado, s.Latitud, s.Longitud, s.MunicipioTerritorialId
+            SELECT s.Zona, s.Estado, s.PesoTotalEstimado, s.Latitud, s.Longitud,
+                s.MunicipioTerritorialId, s.DistritoMunicipalId, s.SectorLocalidad
             FROM Solicitudes s WHERE
             """ + " " + FiltroDisponible);
-        var elegibles = pendientes.Where(ElegibilidadRecogida.EsElegible)
+        var elegibles = pendientes.Where(ElegibilidadRecogida.EsHistorica)
             .Select(s => new TotalesSolicitudesZona { Zona = s.Zona, Cantidad = 1, Peso = s.PesoTotalEstimado });
         var zonas = AgruparZonas(elegibles)
             .Select(z => new ZonaDisponible(z.Zona, z.Cantidad, z.Peso, umbrales))
+            .Concat(AgruparMunicipios(pendientes, umbrales))
             .OrderByDescending(z => z.AlcanzaUmbral)
             .ThenBy(z => z.Zona)
             .ToList();

@@ -16,9 +16,10 @@ public partial class JornadaDetallePage : ContentPage, IQueryAttributable
     public void ApplyQueryAttributes(IDictionary<string, object> query)
     {
         query.TryGetValue("Zona", out var zona);
+        query.TryGetValue("MunicipioId", out var municipio);
         query.TryGetValue("JornadaId", out var id);
-        if (zona is string || id is int)
-            _viewModel.Preparar(zona as string, id as int?);
+        if (zona is string || municipio is string || id is int)
+            _viewModel.Preparar(zona as string, id as int?, municipio as string);
     }
 
     protected override async void OnAppearing()

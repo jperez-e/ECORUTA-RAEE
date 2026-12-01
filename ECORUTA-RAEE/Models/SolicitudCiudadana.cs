@@ -11,7 +11,9 @@ internal record ResumenSolicitudCiudadana(SolicitudRecoleccion Solicitud, int Re
 
     internal string EstadoVisual => FechaProgramada.HasValue ? "Programada"
         : Solicitud.UbicacionPendiente ? "Ubicación pendiente"
-        : Solicitud.TerritorioConfirmado ? "Programación territorial pendiente"
+        : Solicitud.TerritorioConfirmado
+            ? !ElegibilidadRecogida.TerritorioValido(Solicitud) ? "Territorio por revisar"
+                : Solicitud.Estado == ElegibilidadRecogida.Pendiente ? "En espera" : "Registrada"
         : !ElegibilidadRecogida.ZonaAdmitida(Solicitud.Zona) ? "Fuera de agrupación"
         : Solicitud.Estado == ElegibilidadRecogida.Pendiente ? "En espera" : "Registrada";
 
@@ -21,8 +23,10 @@ internal record ResumenSolicitudCiudadana(SolicitudRecoleccion Solicitud, int Re
             : "Consulta la fecha y la referencia de recogida."
         : Solicitud.TerritorioConfirmado
             ? Solicitud.UbicacionPendiente
-                ? "Puedes completar el punto más adelante. La programación territorial todavía no está habilitada."
-                : "La programación de jornadas para este territorio todavía no está habilitada."
+                ? "Completa el punto de recogida para que el gestor pueda considerar tu solicitud."
+                : !ElegibilidadRecogida.TerritorioValido(Solicitud)
+                    ? "El gestor debe revisar el territorio antes de programar la recogida."
+                    : "Consulta aquí cuando se programe la recogida en tu municipio."
         : !ElegibilidadRecogida.ZonaAdmitida(Solicitud.Zona)
             ? Solicitud.UbicacionPendiente
                 ? "Completa el punto de recogida cuando tengas conexión. Esta zona está fuera de la agrupación automática actual."

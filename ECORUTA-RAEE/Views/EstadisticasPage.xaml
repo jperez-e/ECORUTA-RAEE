@@ -67,12 +67,12 @@
                     <views:DonaCategorias Categorias="{Binding Panel.Categorias}" />
                 </VerticalStackLayout>
                 <VerticalStackLayout Spacing="8">
-                    <Label Text="Peso registrado por zona" Style="{StaticResource TituloVisual}" SemanticProperties.HeadingLevel="Level2" />
-                    <Label Text="Las barras muestran la proporción del peso registrado en zonas identificadas."
+                    <Label Text="Peso registrado por zona histórica" Style="{StaticResource TituloVisual}" SemanticProperties.HeadingLevel="Level2" />
+                    <Label Text="Las barras usan las etiquetas históricas. Las alertas también incluyen los municipios ONE 2021."
                            Style="{StaticResource TextoVisual}" />
                     <Border IsVisible="{Binding Panel.HaySolicitudesSinZona}" Style="{StaticResource TarjetaVisual}" Padding="12">
                         <VerticalStackLayout Spacing="4">
-                            <Label Text="Sin zona específica" FontAttributes="Bold" Style="{StaticResource TituloVisual}" />
+                            <Label Text="Sin etiqueta de zona histórica" FontAttributes="Bold" Style="{StaticResource TituloVisual}" />
                             <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                                 <Label Text="{Binding Panel.SolicitudesSinZona, StringFormat='{0} solicitudes'}"
                                        Style="{StaticResource TextoVisual}" />
@@ -130,7 +130,7 @@
                         <Label Grid.Column="1" Text="{Binding Panel.Umbrales.Peso, StringFormat='o {0:0.##} kg'}"
                                Style="{StaticResource TextoVisual}" />
                     </Grid>
-                    <Label Text="Una zona está próxima cuando alcanza al menos el 75 % de cualquiera de los umbrales."
+                    <Label Text="Un grupo está próximo cuando alcanza al menos el 75 % de cualquiera de los umbrales."
                            Style="{StaticResource TextoVisual}" />
                     <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Panel.Alertas}">
                         <BindableLayout.EmptyView>

@@ -9,8 +9,13 @@ namespace ECORUTA_RAEE.ViewModels;
 
 internal partial class JornadasViewModel : ObservableObject
 {
+    private static readonly FiltroJornadas Todos = new("Todos los grupos");
+    private IReadOnlyList<AvanceZona> _grupos = [];
+
+    [ObservableProperty] private IReadOnlyList<FiltroJornadas> filtrosTerritoriales = [Todos];
+    [ObservableProperty] private FiltroJornadas? filtroTerritorial = Todos;
+
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ZonasListas), nameof(ZonasProximas))]
     private IReadOnlyList<AvanceZona> zonas = Array.Empty<AvanceZona>();
 
     [ObservableProperty]
@@ -46,8 +51,8 @@ internal partial class JornadasViewModel : ObservableObject
     public bool HayAvisoUmbrales => AvisoUmbrales.Length > 0;
     public bool HayErrorUmbrales => ErrorUmbrales.Length > 0;
     public bool PuedeInteractuar => !Ocupado;
-    public int ZonasListas => Zonas.Count(z => z.Lista);
-    public int ZonasProximas => Zonas.Count(z => z.Proxima);
+    public int ZonasListas => _grupos.Count(z => z.Lista);
+    public int ZonasProximas => _grupos.Count(z => z.Proxima);
     public int JornadasProgramadas => Jornadas.Count(j => j.Estado == JornadaRecoleccion.Programada);
 
     public Task CargarPantallaAsync() => EjecutarAsync(CargarAsync);
@@ -58,8 +63,16 @@ internal partial class JornadasViewModel : ObservableObject
         CriteriosVigentes = $"{panel.Umbrales.Cantidad} solicitudes elegibles o {panel.Umbrales.Peso:0.##} kg elegibles.";
         CantidadTexto = panel.Umbrales.Cantidad.ToString(CultureInfo.InvariantCulture);
         PesoTexto = panel.Umbrales.Peso.ToString(CultureInfo.InvariantCulture);
-        Zonas = panel.Zonas.Select(z => new AvanceZona(z)).OrderByDescending(z => z.Lista)
+        _grupos = panel.Zonas.Select(z => new AvanceZona(z)).OrderByDescending(z => z.Lista)
             .ThenByDescending(z => z.Proxima).ToList();
+        OnPropertyChanged(nameof(ZonasListas));
+        OnPropertyChanged(nameof(ZonasProximas));
+        var vigente = FiltroTerritorial;
+        var catalogo = ServicioTerritorial.Instancia.CatalogoCargado!;
+        FiltrosTerritoriales = [Todos, new("Zonas históricas", SoloHistoricas: true),
+            .. catalogo.ObtenerProvincias().Select(p => new FiltroJornadas(p.Nombre, p.Id))];
+        FiltroTerritorial = FiltrosTerritoriales.FirstOrDefault(f => f == vigente) ?? Todos;
+        AplicarFiltro();
         Jornadas = panel.Jornadas;
         SinZonaEspecifica = panel.SinZonaEspecifica;
         UbicacionesPendientes = panel.UbicacionesPendientes;
@@ -87,6 +100,14 @@ internal partial class JornadasViewModel : ObservableObject
 
     partial void OnCantidadTextoChanged(string value) => LimpiarAvisos();
     partial void OnPesoTextoChanged(string value) => LimpiarAvisos();
+    partial void OnFiltroTerritorialChanged(FiltroJornadas? value) => AplicarFiltro();
+
+    private void AplicarFiltro() => Zonas = FiltroTerritorial switch
+    {
+        { SoloHistoricas: true } => _grupos.Where(z => z.Datos.MunicipioId is null).ToArray(),
+        { ProvinciaId: { } id } => _grupos.Where(z => z.Datos.ProvinciaId == id).ToArray(),
+        _ => _grupos
+    };
 
     private void LimpiarAvisos()
     {
@@ -108,7 +129,7 @@ internal partial class JornadasViewModel : ObservableObject
     private Task Previsualizar(ZonaDisponible zona) =>
         Shell.Current.GoToAsync(nameof(JornadaDetallePage), new ShellNavigationQueryParameters
         {
-            ["Zona"] = zona.Zona
+            [zona.MunicipioId is null ? "Zona" : "MunicipioId"] = zona.MunicipioId ?? zona.Zona
         });
 
     [RelayCommand]
@@ -118,6 +139,8 @@ internal partial class JornadasViewModel : ObservableObject
             ["JornadaId"] = jornada.Id
         });
 }
+
+internal sealed record FiltroJornadas(string Nombre, string? ProvinciaId = null, bool SoloHistoricas = false);
 
 internal sealed record AvanceZona(ZonaDisponible Datos)
 {

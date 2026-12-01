@@ -23,7 +23,7 @@ internal sealed record MapaJornada(string Titulo, string Estado, string Metodo, 
             var s = p.Solicitud;
             bool ubicada = Coordenadas.SonValidas(s);
             return new ParadaMapa(s.Id, p.Orden > 0 ? p.Orden : null, s.CodigoSolicitud,
-                s.DireccionReferencia, s.Zona, $"{s.PesoTotalEstimado:0.##} kg",
+                s.DireccionReferencia, s.LugarRecogida, $"{s.PesoTotalEstimado:0.##} kg",
                 p.DistanciaKm is double km ? $"≈ {km:0.##} km en línea recta" : null,
                 ubicada ? s.Latitud : null, ubicada ? s.Longitud : null);
         }).ToArray();
