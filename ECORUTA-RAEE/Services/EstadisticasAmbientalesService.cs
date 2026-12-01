@@ -8,12 +8,18 @@ internal sealed class EstadisticasAmbientalesService
     public static EstadisticasAmbientalesService Instancia { get; } = new();
     private EstadisticasAmbientalesService() { }
 
-    public async Task<PanelAmbiental> ObtenerAsync()
+    public async Task<PanelAmbiental> ObtenerAsync(AmbitoTerritorial territorio = default, CancellationToken cancelar = default)
     {
         Autenticacion.Instancia.Exigir(RolUsuario.Gestor);
-        var db = await EcoRutaDatabase.Instance.GetConnectionAsync();
+        cancelar.ThrowIfCancellationRequested();
+        var db = await EcoRutaDatabase.Instance.GetConnectionAsync().WaitAsync(cancelar);
         PanelAmbiental panel = null!;
-        await db.RunInTransactionAsync(connection => panel = LeerPanel(connection));
+        await db.RunInTransactionAsync(connection =>
+        {
+            cancelar.ThrowIfCancellationRequested();
+            panel = LeerPanel(connection, territorio);
+        });
+        cancelar.ThrowIfCancellationRequested();
         return panel;
     }
 
@@ -25,65 +31,121 @@ internal sealed class EstadisticasAmbientalesService
         IReadOnlyList<AlertaGestion> alertas = [];
         await db.RunInTransactionAsync(connection =>
         {
-            panel = LeerPanel(connection);
+            panel = LeerPanel(connection, default);
             alertas = AlertaGestion.Crear(panel, JornadaService.LeerPortadaCampo(connection));
         });
         return (panel, alertas);
     }
 
-    private static PanelAmbiental LeerPanel(SQLiteConnection connection)
+    internal static PanelAmbiental LeerPanel(SQLiteConnection c, AmbitoTerritorial territorio)
     {
-        var totalesSolicitudes = connection.Query<TotalesSolicitudesZona>("""
-            SELECT Zona, COUNT(*) AS Cantidad,
-                   COUNT(CASE WHEN Estado = 'Pendiente' THEN 1 END) AS Pendientes,
-                   SUM(PesoTotalEstimado) AS Peso
-            FROM Solicitudes GROUP BY Zona
-            """);
-        var categorias = connection.Query<CategoriaAmbiental>("""
-            SELECT Categoria, COUNT(*) AS Registros, SUM(Cantidad) AS Unidades, SUM(PesoEstimado) AS Peso
-            FROM Residuos GROUP BY Categoria
-            """)
-            .GroupBy(r => r.Categoria.Trim(), StringComparer.OrdinalIgnoreCase)
-            .Select(grupo => new CategoriaAmbiental
+        var argumentos = new List<object>();
+        string condicion = territorio.Condicion("s", argumentos);
+        var catalogo = ServicioTerritorial.Instancia.CatalogoCargado!;
+        bool porDistrito = territorio.Municipio is { } municipio &&
+            catalogo.ObtenerDistritosMunicipales(municipio).Count > 0;
+        string clave = porDistrito ? "COALESCE(s.DistritoMunicipalId, '')"
+            : territorio.Provincia is not null ? "s.MunicipioTerritorialId"
+            : "CASE WHEN s.MunicipioTerritorialId IS NOT NULL THEN COALESCE(ecoruta_provincia(s.MunicipioTerritorialId), '?') END";
+        var totales = c.Query<TotalTerritorial>($"""
+            SELECT {clave} AS Id, COUNT(*) AS Solicitudes, SUM(s.PesoTotalEstimado) AS Peso,
+                   COUNT(CASE WHEN s.Estado = 'Pendiente' THEN 1 END) AS Pendientes,
+                   COUNT(CASE WHEN s.MunicipioTerritorialId IS NULL THEN 1 END) AS Historicas,
+                   COUNT(CASE WHEN NOT ({JornadaService.PuntoValidoSql}) THEN 1 END) AS SinPunto,
+                   COUNT(CASE WHEN s.Estado = 'Pendiente' AND NOT ({JornadaService.PuntoValidoSql}) THEN 1 END) AS PorCompletar
+            FROM Solicitudes s WHERE {condicion} GROUP BY 1
+            """, argumentos.ToArray());
+        double peso = totales.Sum(t => t.Peso);
+        var distribucion = totales.Select(t => new PesoTerritorial(t.Id,
+            t.Id switch
             {
-                Categoria = string.IsNullOrWhiteSpace(grupo.Key) ? "Sin categoría" : grupo.Key,
-                Registros = grupo.Sum(r => r.Registros),
-                Unidades = grupo.Sum(r => r.Unidades),
-                Peso = grupo.Sum(r => r.Peso)
-            })
-            .OrderByDescending(c => c.Unidades).ThenBy(c => c.Categoria).ToList();
-        long unidades = categorias.Sum(c => c.Unidades);
+                null => "Históricas sin territorio confirmado",
+                "" => "Sin distrito municipal indicado",
+                _ => catalogo.ObtenerPorId(t.Id)?.Nombre ?? "Territorio por revisar"
+            }, t.Solicitudes, t.Peso, peso > 0 ? Math.Clamp(t.Peso / peso, 0, 1) : 0))
+            .OrderByDescending(t => t.Peso).ThenBy(t => t.Nombre).ToArray();
+        string nivel = territorio.Historicas ? "Registros históricos"
+            : porDistrito ? "Distritos municipales"
+            : territorio.Municipio is not null ? "Municipio"
+            : territorio.Provincia is not null ? "Municipios" : "Provincias y Distrito Nacional";
+
+        var categorias = LeerCategorias(c, condicion, argumentos.ToArray());
+        long unidades = categorias.Sum(t => t.Unidades);
+        var indicadores = new IndicadoresAmbientales(totales.Sum(t => t.Solicitudes), totales.Sum(t => t.Pendientes),
+            peso, categorias.Sum(t => t.Registros), unidades);
+        var jornadas = LeerTotalesJornadas(c, territorio, condicion, argumentos.ToArray());
+
+        var umbrales = JornadaService.LeerUmbrales(c);
+        var elegibles = JornadaService.LeerGruposElegibles(c, territorio, umbrales);
+        // En un distrito solo los totales de solicitudes son parciales. La alerta y sus umbrales son municipales.
+        var grupos = territorio.Distrito is null || totales.Count == 0 ? elegibles
+            : JornadaService.LeerGruposElegibles(c, territorio with { Distrito = null }, umbrales);
+        var alertas = grupos.Select(g => new ZonaAmbiental(g))
+            .Where(g => g.Nivel != NivelAlertaZona.SinAlerta)
+            .OrderByDescending(g => g.Nivel).ThenByDescending(g => g.Avance).ThenBy(g => g.Zona).ToArray();
+
+        return new PanelAmbiental(indicadores, jornadas, umbrales, nivel, distribucion, alertas, categorias,
+            totales.Sum(t => t.Historicas), totales.Sum(t => t.SinPunto), totales.Sum(t => t.PorCompletar),
+            elegibles.Sum(g => g.Cantidad), elegibles.Sum(g => g.Peso),
+            grupos.Count(g => g.MunicipioId is not null && g.AlcanzaUmbral));
+    }
+
+    private static IReadOnlyList<CategoriaAmbiental> LeerCategorias(SQLiteConnection c, string condicion, object[] argumentos)
+    {
+        var categorias = c.Query<CategoriaAmbiental>($"""
+            SELECT trim(r.Categoria) AS Categoria, COUNT(*) AS Registros, SUM(r.Cantidad) AS Unidades, SUM(r.PesoEstimado) AS Peso
+            FROM Solicitudes s JOIN Residuos r ON r.SolicitudId = s.Id
+            WHERE {condicion} GROUP BY trim(r.Categoria) COLLATE NOCASE
+            """, argumentos).GroupBy(t => t.Categoria, StringComparer.OrdinalIgnoreCase)
+            .Select(g => new CategoriaAmbiental
+            {
+                Categoria = g.Key,
+                Registros = g.Sum(t => t.Registros),
+                Unidades = g.Sum(t => t.Unidades),
+                Peso = g.Sum(t => t.Peso)
+            }).ToArray();
+        long unidades = categorias.Sum(t => t.Unidades);
         foreach (var categoria in categorias)
+        {
+            categoria.Categoria = categoria.Categoria.Length == 0 ? "Sin categoría" : categoria.Categoria;
             categoria.ProporcionEquipos = unidades > 0 ? (double)categoria.Unidades / unidades : 0;
+        }
+        return categorias.OrderByDescending(t => t.Unidades).ThenBy(t => t.Categoria).ToArray();
+    }
 
-        var jornadas = connection.Query<ResumenJornadasAmbiental>("""
-            SELECT COUNT(CASE WHEN Estado = ? THEN 1 END) AS Programadas,
-                   COUNT(CASE WHEN Estado = ? THEN 1 END) AS Canceladas,
-                   (SELECT COUNT(*) FROM JornadaSolicitudes WHERE Activa = 1) AS SolicitudesAsignadas
-            FROM Jornadas
-            """, JornadaRecoleccion.Programada, JornadaRecoleccion.Cancelada).Single();
+    private static ResumenJornadasAmbiental LeerTotalesJornadas(SQLiteConnection c, AmbitoTerritorial territorio,
+        string condicionSolicitudes, object[] argumentosSolicitudes)
+    {
+        var argumentos = new List<object> { JornadaRecoleccion.Programada, JornadaRecoleccion.Cancelada };
+        string condicion = (territorio with { Distrito = null }).Condicion("j", argumentos);
+        if (territorio.Distrito is not null)
+        {
+            condicion += $"""
+                 AND EXISTS (SELECT 1 FROM JornadaSolicitudes js JOIN Solicitudes s ON s.Id = js.SolicitudId
+                             WHERE js.JornadaId = j.Id AND {condicionSolicitudes})
+                """;
+            argumentos.AddRange(argumentosSolicitudes);
+        }
+        var jornadas = c.Query<ResumenJornadasAmbiental>($"""
+            SELECT COUNT(CASE WHEN j.Estado = ? THEN 1 END) AS Programadas,
+                   COUNT(CASE WHEN j.Estado = ? THEN 1 END) AS Canceladas
+            FROM Jornadas j WHERE {condicion}
+            """, argumentos.ToArray()).Single();
+        jornadas.SolicitudesAsignadas = c.ExecuteScalar<int>($"""
+            SELECT COUNT(*) FROM JornadaSolicitudes js JOIN Solicitudes s ON s.Id = js.SolicitudId
+            WHERE js.Activa = 1 AND {condicionSolicitudes}
+            """, argumentosSolicitudes);
+        return jornadas;
+    }
 
-        var (umbrales, disponibilidad, _, sinUbicacion) = JornadaService.LeerDisponibilidad(connection);
-        var porZona = disponibilidad.Where(z => z.MunicipioId is null)
-            .ToDictionary(z => z.Zona, StringComparer.OrdinalIgnoreCase);
-        var zonasIdentificadas = JornadaService.AgruparZonas(
-            totalesSolicitudes.Where(z => JornadaService.EsZonaEspecifica(z.Zona))).ToList();
-        double pesoIdentificado = zonasIdentificadas.Sum(z => z.Peso);
-        var zonas = zonasIdentificadas.Select(z => new ZonaAmbiental(
-                z.Zona, z.Cantidad, z.Peso, pesoIdentificado > 0 ? z.Peso / pesoIdentificado : 0,
-                porZona.GetValueOrDefault(z.Zona) ?? new ZonaDisponible(z.Zona, 0, 0, umbrales)))
-            .OrderByDescending(z => z.Peso).ThenBy(z => z.Zona).ToList();
-        var alertas = zonas.Concat(disponibilidad.Where(z => z.MunicipioId is not null)
-                .Select(z => new ZonaAmbiental(z.Zona, 0, 0, 0, z)))
-            .Where(z => z.Nivel != NivelAlertaZona.SinAlerta)
-            .OrderByDescending(z => z.Nivel).ThenByDescending(z => z.Avance).ThenBy(z => z.Zona).ToList();
-        var sinZona = totalesSolicitudes.Where(z => !JornadaService.EsZonaEspecifica(z.Zona)).ToList();
-        var indicadores = new IndicadoresAmbientales(
-            totalesSolicitudes.Sum(z => z.Cantidad), totalesSolicitudes.Sum(z => z.Pendientes),
-            totalesSolicitudes.Sum(z => z.Peso), categorias.Sum(c => c.Registros), unidades);
-
-        return new PanelAmbiental(indicadores, jornadas, umbrales, zonas, alertas, categorias,
-            sinZona.Sum(z => z.Cantidad), sinZona.Sum(z => z.Peso), sinUbicacion,
-            disponibilidad.Sum(z => z.Cantidad), disponibilidad.Sum(z => z.Peso));
+    private sealed class TotalTerritorial
+    {
+        public string? Id { get; set; }
+        public int Solicitudes { get; set; }
+        public int Pendientes { get; set; }
+        public double Peso { get; set; }
+        public int Historicas { get; set; }
+        public int SinPunto { get; set; }
+        public int PorCompletar { get; set; }
     }
 }

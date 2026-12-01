@@ -115,7 +115,7 @@ internal sealed class PortadaDemoPage : ContentPage
             return;
         _contenido.Add(Texto("Resumen operativo", "TituloVisual"));
         var metricas = CrearCuadricula();
-        metricas.Add(new MetricaVisual { Etiqueta = "Grupos listos", Icono = "listo", Valor = panel.Alertas.Count(a => a.EsLista) });
+        metricas.Add(new MetricaVisual { Etiqueta = "Municipios listos", Icono = "listo", Valor = panel.MunicipiosDisponibles });
         metricas.Add(new MetricaVisual { Etiqueta = "Grupos próximos", Icono = "reloj", Tono = "ambar",
             Valor = panel.Alertas.Count(a => a.Nivel == NivelAlertaZona.Proxima) }, 1, 0);
         metricas.Add(new MetricaVisual { Etiqueta = "Jornadas programadas", Icono = "calendario", Tono = "azul", Valor = panel.Jornadas.Programadas }, 0, 1);

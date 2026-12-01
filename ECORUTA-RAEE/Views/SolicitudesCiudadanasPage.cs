@@ -15,7 +15,8 @@ internal sealed class SolicitudesCiudadanasPage : ContentPage
         Title = "Mis solicitudes";
         Style = Estilo("CanvasVisual");
         BindingContext = _vm;
-        var buscar = new SearchBar { Placeholder = "Buscar código, zona o dirección" };
+        var buscar = new SearchBar { Placeholder = "Buscar código, territorio o dirección" };
+        var filtros = new FiltrosTerritorialesView { BindingContext = _vm.Territorio, RestablecerCommand = _vm.RestablecerFiltrosCommand };
         SemanticProperties.SetDescription(buscar, "Buscar mis solicitudes");
         buscar.SetBinding(SearchBar.TextProperty, nameof(_vm.TextoBusqueda), BindingMode.TwoWay);
         var rango = Texto("");
@@ -62,7 +63,7 @@ internal sealed class SolicitudesCiudadanasPage : ContentPage
         {
             Spacing = 8,
             Children = { Cabecera("Mis solicitudes", "Consulta el estado de tus solicitudes."),
-                new MarcoCampo { Content = buscar }, rango, carga, error }
+                new MarcoCampo { Content = buscar }, filtros, rango, carga, error }
         }, 0, 0);
         contenido.Add(_listado, 0, 1);
         contenido.Add(new ControlesPaginacion(), 0, 2);

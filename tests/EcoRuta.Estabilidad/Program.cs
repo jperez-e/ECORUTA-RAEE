@@ -4,6 +4,11 @@ using ECORUTA_RAEE.ViewModels;
 using System.Net;
 using System.Text.Json;
 
+if (args.Contains("--estadisticas-territoriales"))
+{
+    await PruebasEstadisticasTerritoriales.EjecutarAsync(args.Contains("--medir"));
+    return;
+}
 if (args.Contains("--jornadas-territoriales"))
 {
     await PruebasJornadasTerritoriales.VerificarMigracionAsync();
@@ -34,6 +39,7 @@ if (args.Contains("--paginacion"))
 await PruebasTerritorio.EjecutarAsync();
 await PruebasPersistenciaTerritorial.VerificarMigracionAsync();
 await PruebasJornadasTerritoriales.VerificarMigracionAsync();
+await PruebasEstadisticasTerritoriales.EjecutarAsync(medir: false);
 await PruebasPaginacion.EjecutarAsync(medir: false);
 await VerificarZonasAsync();
 await VerificarAutocompletadoAsync();

@@ -13,6 +13,8 @@ public partial class SolicitudesPage : ContentPage, IQueryAttributable
     {
         InitializeComponent();
         BindingContext = _viewModel = new SolicitudesViewModel();
+        FiltroTerritorio.BindingContext = _viewModel.Territorio;
+        FiltroTerritorio.RestablecerCommand = _viewModel.RestablecerFiltrosCommand;
         _viewModel.PaginaCargada += RestaurarPosicion;
     }
 

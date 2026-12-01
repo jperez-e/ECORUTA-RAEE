@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ECORUTA_RAEE.Models;
+using ECORUTA_RAEE.Services;
 
 namespace ECORUTA_RAEE.ViewModels;
 
@@ -13,6 +14,14 @@ public abstract partial class ListadoPaginadoViewModel<T> : ObservableObject
     private bool _restablecerPosicion;
     private bool _visible;
     internal event Action<bool>? PaginaCargada;
+    public FiltrosTerritorialesViewModel Territorio { get; } = new();
+    protected bool RestableciendoFiltros { get; private set; }
+
+    protected ListadoPaginadoViewModel() => Territorio.Cambio += () =>
+    {
+        if (!RestableciendoFiltros)
+            CambiarCriterios();
+    };
 
     [ObservableProperty] private string textoBusqueda = "";
     [ObservableProperty] private IReadOnlyList<T> solicitudes = [];
@@ -20,11 +29,11 @@ public abstract partial class ListadoPaginadoViewModel<T> : ObservableObject
     [ObservableProperty] private string aviso = "";
 
     protected virtual bool HayFiltros => false;
-    private bool HayCriterios => TextoBusqueda.Trim().Length > 0 || HayFiltros;
+    private bool HayCriterios => TextoBusqueda.Trim().Length > 0 || HayFiltros || Territorio.Ambito != default;
     public bool MostrarVacio => !Cargando && Aviso.Length == 0;
     public bool HayAviso => Aviso.Length > 0;
     public string TituloListaVacia => HayCriterios ? "No se encontraron solicitudes" : "Todavía no hay solicitudes";
-    public string DescripcionListaVacia => HayCriterios ? "Revisa los filtros o busca otro código, zona o dirección."
+    public string DescripcionListaVacia => HayCriterios ? "Revisa los filtros o busca otro código, territorio o dirección."
         : "Cuando registres una recogida, aparecerá aquí para que puedas consultar sus datos.";
     public int TotalSolicitudes => _pagina.Total;
     public int PaginaActual => _pagina.Numero;
@@ -36,7 +45,11 @@ public abstract partial class ListadoPaginadoViewModel<T> : ObservableObject
     public string ResumenBusqueda => _pagina.Total == 0 ? "0 solicitudes"
         : $"Mostrando {_pagina.Desplazamiento + 1}–{_pagina.Desplazamiento + Solicitudes.Count} de {_pagina.Total} solicitudes";
 
-    partial void OnTextoBusquedaChanged(string value) => AlCambiarBusqueda();
+    partial void OnTextoBusquedaChanged(string value)
+    {
+        if (!RestableciendoFiltros)
+            AlCambiarBusqueda();
+    }
     partial void OnCargandoChanged(bool value) => NotificarControles();
     partial void OnAvisoChanged(string value)
     {
@@ -44,6 +57,24 @@ public abstract partial class ListadoPaginadoViewModel<T> : ObservableObject
         OnPropertyChanged(nameof(HayAviso));
     }
     protected virtual void AlCambiarBusqueda() => CambiarCriterios(debounce: true);
+
+    [RelayCommand]
+    private void RestablecerFiltros() => RestablecerCriterios(RestablecerCriteriosExtra);
+
+    protected virtual void RestablecerCriteriosExtra() { }
+
+    protected void RestablecerCriterios(Action actualizar)
+    {
+        RestableciendoFiltros = true;
+        try
+        {
+            TextoBusqueda = "";
+            Territorio.Restablecer();
+            actualizar();
+        }
+        finally { RestableciendoFiltros = false; }
+        CambiarCriterios();
+    }
 
     protected void CambiarCriterios(bool debounce = false)
     {
@@ -94,6 +125,7 @@ public abstract partial class ListadoPaginadoViewModel<T> : ObservableObject
             await _turno.WaitAsync(peticion.Token);
             try
             {
+                Territorio.Cargar(await ServicioTerritorial.Instancia.CargarAsync().WaitAsync(peticion.Token));
                 var datos = await BuscarAsync(_solicitada, TextoBusqueda.Trim(), peticion.Token);
                 peticion.Token.ThrowIfCancellationRequested();
                 var irAlInicio = _restablecerPosicion || datos.Numero != _pagina.Numero;

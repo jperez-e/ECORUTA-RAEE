@@ -12,11 +12,11 @@ internal sealed class ResumenJornadasAmbiental
 
 internal enum NivelAlertaZona { SinAlerta, Proxima, Lista }
 
-internal sealed record ZonaAmbiental(
-    string Zona, int Cantidad, double Peso, double ProporcionPeso, ZonaDisponible Disponibilidad)
+internal sealed record ZonaAmbiental(ZonaDisponible Disponibilidad)
 {
     private const double MinimoProximidad = 0.75;
 
+    public string Zona => Disponibilidad.Zona;
     public int PendientesDisponibles => Disponibilidad.Cantidad;
     public double PesoDisponible => Disponibilidad.Peso;
     public double Avance => Math.Clamp(Math.Max(
@@ -53,10 +53,11 @@ internal sealed class CategoriaAmbiental
 
 internal sealed record PanelAmbiental(
     IndicadoresAmbientales Indicadores, ResumenJornadasAmbiental Jornadas, UmbralesJornada Umbrales,
-    IReadOnlyList<ZonaAmbiental> Zonas, IReadOnlyList<ZonaAmbiental> Alertas,
-    IReadOnlyList<CategoriaAmbiental> Categorias, int SolicitudesSinZona, double PesoSinZona,
-    int UbicacionesPendientes, int CantidadElegible, double PesoElegible)
+    string NivelDistribucion, IReadOnlyList<PesoTerritorial> Distribucion, IReadOnlyList<ZonaAmbiental> Alertas,
+    IReadOnlyList<CategoriaAmbiental> Categorias, int HistoricasPendientes, int SinCoordenadas,
+    int UbicacionesPendientes, int CantidadElegible, double PesoElegible, int MunicipiosDisponibles)
 {
-    public bool HaySolicitudesSinZona => SolicitudesSinZona > 0;
-    public bool SinSolicitudes => Indicadores.Solicitudes == 0;
+    public bool SinSolicitudes => Indicadores.Solicitudes == 0 && Jornadas.Programadas == 0 && Jornadas.Canceladas == 0;
 }
+
+internal sealed record PesoTerritorial(string? Id, string Nombre, int Solicitudes, double Peso, double Proporcion);

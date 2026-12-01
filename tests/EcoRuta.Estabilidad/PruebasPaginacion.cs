@@ -128,10 +128,10 @@ internal static class PruebasPaginacion
             var buscada = SolicitudService.LeerPaginaGestion(c, 2, "águila %_", FiltroGestion.Disponibles);
             Verificar(buscada.Numero == 1 && buscada.Total == 1 && buscada.Registros.Single().Id == 1 &&
                 SolicitudService.LeerPaginaCiudadana(c, 1, 1, "águila %_").Registros.Single().Solicitud.Id == 1 &&
-                SolicitudService.LeerPaginaGestion(c, 1, "aguila", FiltroGestion.Todas).Total == 0 &&
+                SolicitudService.LeerPaginaGestion(c, 1, "aguila", FiltroGestion.Todas).Total == 1 &&
                 SolicitudService.LeerPaginaGestion(c, 1, "' OR 1=1 --", FiltroGestion.Todas).Total == 0 &&
                 SolicitudService.LeerPaginaGestion(c, 1, "lista para recogida", FiltroGestion.Disponibles).Total == cantidad,
-                "La búsqueda ignora mayúsculas Unicode, conserva los acentos y trata comodines y SQL como texto.");
+                "La búsqueda ignora mayúsculas y acentos y trata comodines y SQL como texto.");
         }
 
         if (cantidad == 21)

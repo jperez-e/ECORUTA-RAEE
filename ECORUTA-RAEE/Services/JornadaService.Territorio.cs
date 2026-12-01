@@ -63,11 +63,33 @@ internal sealed partial class JornadaService
             c.Execute("INSERT INTO JornadaSolicitudes (JornadaId, SolicitudId) VALUES (?, ?)", jornada.Id, solicitud.Id);
     }
 
-    private static IEnumerable<ZonaDisponible> AgruparMunicipios(IEnumerable<SolicitudRecoleccion> pendientes,
-        UmbralesJornada umbrales) =>
-        pendientes.Where(s => s.TerritorioConfirmado && ElegibilidadRecogida.EsTerritorial(s))
-            .GroupBy(s => s.MunicipioTerritorialId!, StringComparer.Ordinal)
-            .Select(grupo => ResumirMunicipio(ResolverMunicipio(grupo.Key)!.Value, grupo, umbrales));
+    internal const string PuntoValidoSql = """
+        COALESCE(s.Latitud BETWEEN -90 AND 90 AND s.Longitud BETWEEN -180 AND 180, 0)
+        """;
+
+    internal static IReadOnlyList<ZonaDisponible> LeerGruposElegibles(SQLiteConnection c,
+        AmbitoTerritorial territorio, UmbralesJornada umbrales)
+    {
+        var argumentos = new List<object>();
+        string condicion = territorio.Condicion("s", argumentos);
+        return c.Query<TotalesSolicitudesZona>($"""
+            SELECT s.MunicipioTerritorialId AS MunicipioId,
+                   CASE WHEN s.MunicipioTerritorialId IS NULL THEN trim(s.Zona) ELSE '' END AS Zona,
+                   COUNT(*) AS Cantidad, SUM(s.PesoTotalEstimado) AS Peso
+            FROM Solicitudes s
+            WHERE {condicion} AND {FiltroDisponible}
+                AND ecoruta_elegible(s.Zona, s.Estado, s.Latitud, s.Longitud,
+                    s.MunicipioTerritorialId, s.DistritoMunicipalId, s.SectorLocalidad)
+            GROUP BY s.MunicipioTerritorialId,
+                (CASE WHEN s.MunicipioTerritorialId IS NULL THEN trim(s.Zona) ELSE '' END) COLLATE NOCASE
+            """, argumentos.ToArray())
+            .Select(g => g.MunicipioId is { } id && ResolverMunicipio(id) is { } m
+                ? new ZonaDisponible(m.Nombre, g.Cantidad, g.Peso, umbrales, id, m.ProvinciaId)
+                : new ZonaDisponible(g.Zona, g.Cantidad, g.Peso, umbrales))
+            .OrderByDescending(z => z.AlcanzaUmbral)
+            .ThenBy(z => z.Zona)
+            .ToArray();
+    }
 
     private static (string MunicipioId, string ProvinciaId, string Nombre)? ResolverMunicipio(string municipioId)
     {

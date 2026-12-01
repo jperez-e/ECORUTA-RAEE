@@ -9,6 +9,18 @@ namespace ECORUTA_RAEE.ViewModels;
 
 internal partial class EstadisticasViewModel : ObservableObject
 {
+    private CancellationTokenSource? _consulta;
+    public FiltrosTerritorialesViewModel Territorio { get; } = new();
+
+    public EstadisticasViewModel() => Territorio.Cambio += () =>
+    {
+        Panel = null;
+        _ = ActualizarAsync();
+    };
+
+    [RelayCommand]
+    private void RestablecerFiltros() => Territorio.Restablecer();
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TienePanel))]
     private PanelAmbiental? panel;
@@ -26,25 +38,38 @@ internal partial class EstadisticasViewModel : ObservableObject
     [RelayCommand]
     public async Task ActualizarAsync()
     {
-        if (Cargando)
-            return;
-
+        _consulta?.Cancel();
+        using var consulta = new CancellationTokenSource();
+        _consulta = consulta;
         Cargando = true;
         Error = string.Empty;
         try
         {
-            Panel = await EstadisticasAmbientalesService.Instancia.ObtenerAsync();
+            Territorio.Cargar(await ServicioTerritorial.Instancia.CargarAsync().WaitAsync(consulta.Token));
+            var datos = await EstadisticasAmbientalesService.Instancia.ObtenerAsync(Territorio.Ambito, consulta.Token);
+            consulta.Token.ThrowIfCancellationRequested();
+            Panel = datos;
         }
+        catch (OperationCanceledException) when (consulta.IsCancellationRequested) { }
         catch (Exception ex) when (ex is SQLiteException or IOException or UnauthorizedAccessException
             or InvalidOperationException or TypeInitializationException or DllNotFoundException)
         {
-            Debug.WriteLine(ex);
-            Panel = null;
-            Error = "No se pudo cargar el panel ambiental. Pulsa Actualizar para intentarlo de nuevo.";
+            if (!consulta.IsCancellationRequested)
+            {
+                Debug.WriteLine(ex);
+                Panel = null;
+                Error = "No se pudo cargar el panel ambiental. Pulsa Actualizar para intentarlo de nuevo.";
+            }
         }
         finally
         {
-            Cargando = false;
+            if (ReferenceEquals(_consulta, consulta))
+            {
+                _consulta = null;
+                Cargando = false;
+            }
         }
     }
+
+    internal void Desactivar() => _consulta?.Cancel();
 }

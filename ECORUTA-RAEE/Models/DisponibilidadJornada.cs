@@ -5,8 +5,8 @@ internal sealed record UmbralesJornada(int Cantidad, double Peso);
 internal sealed class TotalesSolicitudesZona
 {
     public string Zona { get; set; } = string.Empty;
+    public string? MunicipioId { get; set; }
     public int Cantidad { get; set; }
-    public int Pendientes { get; set; }
     public double Peso { get; set; }
 }
 

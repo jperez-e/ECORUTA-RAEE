@@ -10,6 +10,14 @@ public partial class EstadisticasPage : ContentPage
     {
         InitializeComponent();
         BindingContext = _viewModel;
+        FiltroTerritorio.BindingContext = _viewModel.Territorio;
+        FiltroTerritorio.RestablecerCommand = _viewModel.RestablecerFiltrosCommand;
+    }
+
+    protected override void OnDisappearing()
+    {
+        _viewModel.Desactivar();
+        base.OnDisappearing();
     }
 
     protected override async void OnAppearing()

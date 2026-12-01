@@ -1,7 +1,4 @@
 
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ECORUTA_RAEE.Models;
@@ -12,7 +9,6 @@ namespace ECORUTA_RAEE.ViewModels;
 public partial class SolicitudesViewModel : ListadoPaginadoViewModel<SolicitudGestion>
 {
     [ObservableProperty] private int filtroSeleccionado;
-    private bool _abriendoFiltro;
 
     public IReadOnlyList<string> Filtros { get; } =
     [
@@ -22,33 +18,22 @@ public partial class SolicitudesViewModel : ListadoPaginadoViewModel<SolicitudGe
 
     protected override bool HayFiltros => FiltroSeleccionado > 0;
 
-    internal void AbrirFiltro(FiltroGestion filtro)
-    {
-        _abriendoFiltro = true;
-        TextoBusqueda = "";
-        FiltroSeleccionado = (int)filtro;
-        _abriendoFiltro = false;
-        CambiarCriterios();
-    }
+    internal void AbrirFiltro(FiltroGestion filtro) => RestablecerCriterios(() => FiltroSeleccionado = (int)filtro);
 
     partial void OnFiltroSeleccionadoChanged(int value)
     {
-        if (!_abriendoFiltro)
+        if (!RestableciendoFiltros)
             CambiarCriterios();
     }
 
-    protected override void AlCambiarBusqueda()
-    {
-        if (!_abriendoFiltro)
-            base.AlCambiarBusqueda();
-    }
+    protected override void RestablecerCriteriosExtra() => FiltroSeleccionado = 0;
 
     public Task CargarSolicitudesAsync() => RecargarAsync();
 
     private protected override Task<PaginaSolicitudes<SolicitudGestion>> BuscarAsync(
         int pagina, string texto, CancellationToken cancelar) =>
         SolicitudService.Instancia.ObtenerPaginaGestionAsync(pagina, texto,
-            (FiltroGestion)Math.Max(0, FiltroSeleccionado), cancelar);
+            (FiltroGestion)Math.Max(0, FiltroSeleccionado), cancelar, Territorio.Ambito);
 
     protected override bool Equivalentes(IReadOnlyList<SolicitudGestion> anterior, IReadOnlyList<SolicitudGestion> nueva) =>
         anterior.Select(ValoresVisibles).SequenceEqual(nueva.Select(ValoresVisibles));

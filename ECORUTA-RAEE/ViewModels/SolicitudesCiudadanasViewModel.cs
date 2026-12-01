@@ -7,7 +7,7 @@ internal sealed class SolicitudesCiudadanasViewModel : ListadoPaginadoViewModel<
 {
     private protected override Task<PaginaSolicitudes<ResumenSolicitudCiudadana>> BuscarAsync(
         int pagina, string texto, CancellationToken cancelar) =>
-        SolicitudService.Instancia.ObtenerPaginaCiudadanaAsync(pagina, texto, cancelar);
+        SolicitudService.Instancia.ObtenerPaginaCiudadanaAsync(pagina, texto, cancelar, Territorio.Ambito);
 
     protected override bool Equivalentes(IReadOnlyList<ResumenSolicitudCiudadana> anterior,
         IReadOnlyList<ResumenSolicitudCiudadana> nueva) =>

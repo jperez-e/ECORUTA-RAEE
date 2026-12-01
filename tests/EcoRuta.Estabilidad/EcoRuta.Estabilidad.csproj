@@ -18,6 +18,7 @@
     <Compile Include="../../ECORUTA-RAEE/ViewModels/DetalleCampoViewModel.cs" />
     <Compile Include="../../ECORUTA-RAEE/ViewModels/SolicitudesViewModel.cs" />
     <Compile Include="../../ECORUTA-RAEE/ViewModels/ListadoPaginadoViewModel.cs" />
+    <Compile Include="../../ECORUTA-RAEE/ViewModels/FiltrosTerritorialesViewModel.cs" />
     <None Include="../../ECORUTA-RAEE/Resources/Raw/Territorio/rd-one-2021.json"
           Link="Territorio/rd-one-2021.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

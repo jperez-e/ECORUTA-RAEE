@@ -367,36 +367,18 @@ internal sealed partial class JornadaService
         LeerDisponibilidad(SQLiteConnection connection)
     {
         var umbrales = LeerUmbrales(connection);
-        var pendientes = connection.Query<SolicitudRecoleccion>("""
-            SELECT s.Zona, s.Estado, s.PesoTotalEstimado, s.Latitud, s.Longitud,
-                s.MunicipioTerritorialId, s.DistritoMunicipalId, s.SectorLocalidad
-            FROM Solicitudes s WHERE
-            """ + " " + FiltroDisponible);
-        var elegibles = pendientes.Where(ElegibilidadRecogida.EsHistorica)
-            .Select(s => new TotalesSolicitudesZona { Zona = s.Zona, Cantidad = 1, Peso = s.PesoTotalEstimado });
-        var zonas = AgruparZonas(elegibles)
-            .Select(z => new ZonaDisponible(z.Zona, z.Cantidad, z.Peso, umbrales))
-            .Concat(AgruparMunicipios(pendientes, umbrales))
-            .OrderByDescending(z => z.AlcanzaUmbral)
-            .ThenBy(z => z.Zona)
-            .ToList();
-        return (umbrales, zonas, pendientes.Count(s => !s.TerritorioConfirmado && !EsZonaEspecifica(s.Zona)),
-            connection.Query<SolicitudRecoleccion>(
-                "SELECT Latitud, Longitud FROM Solicitudes WHERE Estado = ?", ElegibilidadRecogida.Pendiente)
-                .Count(s => s.UbicacionPendiente));
+        var zonas = LeerGruposElegibles(connection, default, umbrales);
+        int sinZona = connection.Query<TotalesSolicitudesZona>($"""
+            SELECT s.Zona, COUNT(*) AS Cantidad
+            FROM Solicitudes s WHERE s.MunicipioTerritorialId IS NULL AND {FiltroDisponible} GROUP BY s.Zona
+            """).Where(z => !EsZonaEspecifica(z.Zona)).Sum(z => z.Cantidad);
+        int sinPunto = connection.ExecuteScalar<int>($"""
+            SELECT COUNT(*) FROM Solicitudes s WHERE s.Estado = ? AND NOT ({PuntoValidoSql})
+            """, ElegibilidadRecogida.Pendiente);
+        return (umbrales, zonas, sinZona, sinPunto);
     }
 
-    internal static IEnumerable<TotalesSolicitudesZona> AgruparZonas(IEnumerable<TotalesSolicitudesZona> zonas) =>
-        zonas.GroupBy(z => z.Zona.Trim(), StringComparer.OrdinalIgnoreCase)
-            .Select(grupo => new TotalesSolicitudesZona
-            {
-                Zona = grupo.Key,
-                Cantidad = grupo.Sum(z => z.Cantidad),
-                Pendientes = grupo.Sum(z => z.Pendientes),
-                Peso = grupo.Sum(z => z.Peso)
-            });
-
-    private static UmbralesJornada LeerUmbrales(SQLiteConnection connection) => new(
+    internal static UmbralesJornada LeerUmbrales(SQLiteConnection connection) => new(
         connection.ExecuteScalar<int>("SELECT Cantidad FROM ConfiguracionJornadas WHERE Id = 1"),
         connection.ExecuteScalar<double>("SELECT Peso FROM ConfiguracionJornadas WHERE Id = 1"));
 

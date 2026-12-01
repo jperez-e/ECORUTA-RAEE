@@ -1,163 +1,114 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<ContentPage
-    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
-    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-    x:Class="ECORUTA_RAEE.Views.EstadisticasPage"
-    xmlns:views="clr-namespace:ECORUTA_RAEE.Views"
-    Title="Estadísticas" Style="{StaticResource CanvasVisual}">
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:views="clr-namespace:ECORUTA_RAEE.Views"
+             xmlns:vm="clr-namespace:ECORUTA_RAEE.ViewModels"
+             xmlns:models="clr-namespace:ECORUTA_RAEE.Models"
+             x:Class="ECORUTA_RAEE.Views.EstadisticasPage" x:DataType="vm:EstadisticasViewModel"
+             Title="Estadísticas" Style="{StaticResource CanvasVisual}">
+    <ScrollView>
+        <VerticalStackLayout Padding="{StaticResource ScreenInsets}" Spacing="12">
+            <Border Style="{StaticResource CabeceraVisual}">
+                <VerticalStackLayout Spacing="5">
+                    <Label Text="Prototipo académico local · ONE 2021" Style="{StaticResource OnGreen}" FontSize="12" />
+                    <Label Text="Estadísticas territoriales" Style="{StaticResource HeroTitle}" SemanticProperties.HeadingLevel="Level1" />
+                    <Label Text="Consulta los registros del dispositivo y la disponibilidad de recogida." Style="{StaticResource HeroSupporting}" />
+                </VerticalStackLayout>
+            </Border>
 
-    <Grid Padding="18,0,18,0" RowDefinitions="Auto,Auto,Auto,*" RowSpacing="8">
-        <Button Text="Actualizar estadísticas" Style="{StaticResource AccionVisual}" Command="{Binding ActualizarCommand}">
-            <Button.Triggers>
-                <DataTrigger TargetType="Button" Binding="{Binding TienePanel}" Value="True">
-                    <Setter Property="IsVisible" Value="False" />
-                </DataTrigger>
-            </Button.Triggers>
-        </Button>
-        <HorizontalStackLayout Grid.Row="1" IsVisible="{Binding Cargando}" Spacing="8">
-            <ActivityIndicator IsRunning="{Binding Cargando}" Color="{StaticResource PrimaryGreen}" AutomationProperties.IsInAccessibleTree="False" />
-            <Label Text="Cargando estadísticas…" VerticalOptions="Center" Style="{StaticResource TextoVisual}" />
-        </HorizontalStackLayout>
+            <views:FiltrosTerritorialesView x:Name="FiltroTerritorio" Colapsable="False" />
+            <Button Text="Actualizar estadísticas" Style="{StaticResource AccionVisual}" Command="{Binding ActualizarCommand}" />
+            <HorizontalStackLayout IsVisible="{Binding Cargando}" Spacing="8">
+                <ActivityIndicator IsRunning="{Binding Cargando}" Color="{StaticResource PrimaryGreen}" AutomationProperties.IsInAccessibleTree="False" />
+                <Label Text="Cargando estadísticas…" VerticalOptions="Center" Style="{StaticResource TextoVisual}" />
+            </HorizontalStackLayout>
+            <Border IsVisible="{Binding TieneError}" Style="{StaticResource PanelVisual}"
+                    BackgroundColor="{AppThemeBinding Light={StaticResource ErrorBackground}, Dark={StaticResource NightErrorSurface}}">
+                <Label Text="{Binding Error}" TextColor="{AppThemeBinding Light={StaticResource ErrorColor}, Dark={StaticResource NightError}}" />
+            </Border>
 
-        <Border Grid.Row="2" IsVisible="{Binding TieneError}" Style="{StaticResource PanelVisual}"
-                BackgroundColor="{AppThemeBinding Light={StaticResource ErrorBackground}, Dark={StaticResource NightErrorSurface}}">
-            <Label Text="{Binding Error}" TextColor="{AppThemeBinding Light={StaticResource ErrorColor}, Dark={StaticResource NightError}}" />
-        </Border>
-
-        <ScrollView Grid.Row="3" IsVisible="{Binding TienePanel}">
-            <VerticalStackLayout Spacing="16" Padding="0,0,0,20">
-                <Border Style="{StaticResource CabeceraVisual}">
-                    <VerticalStackLayout Spacing="8">
-                        <Label Text="Datos de esta instalación" Style="{StaticResource OnGreen}" FontSize="12" />
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                            <Label Text="Impacto ambiental" Style="{StaticResource HeroTitle}" SemanticProperties.HeadingLevel="Level1" VerticalOptions="Center" />
-                            <Button Grid.Column="1" Text="Actualizar" Style="{StaticResource AccionVisual}"
-                                    MinimumHeightRequest="{StaticResource TouchMin}" LineBreakMode="WordWrap" Command="{Binding ActualizarCommand}"
-                                    SemanticProperties.Description="Actualizar estadísticas" />
-                        </Grid>
-                        <Label Text="Conoce los residuos registrados y la disponibilidad de recogida." Style="{StaticResource HeroSupporting}" />
-                        <Border Style="{StaticResource GreenHero}" Padding="12">
-                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-                                <Image Source="ui_peso.png" WidthRequest="40" HeightRequest="40" VerticalOptions="Start" />
-                                <VerticalStackLayout Grid.Column="1" Spacing="5">
-                                    <Label Text="Peso estimado registrado" Style="{StaticResource OnGreen}" FontSize="15" />
-                                    <Label Text="{Binding Panel.Indicadores.PesoVigente, StringFormat='{0:0.##} kg'}"
-                                           Style="{StaticResource OnGreen}" FontSize="32" />
-                                </VerticalStackLayout>
-                            </Grid>
-                        </Border>
-                    </VerticalStackLayout>
-                </Border>
+            <VerticalStackLayout IsVisible="{Binding TienePanel}" Spacing="12">
                 <Border IsVisible="{Binding Panel.SinSolicitudes}" Style="{StaticResource PanelVisual}">
-                    <Label Text="Todavía no hay solicitudes registradas. Las cifras se actualizarán cuando registres una solicitud."
-                           Style="{StaticResource TextoVisual}" />
+                    <Label Text="No hay solicitudes ni jornadas para el territorio seleccionado." Style="{StaticResource TextoVisual}" />
                 </Border>
-
-                <Label Text="Indicadores del dispositivo" Style="{StaticResource TituloVisual}" SemanticProperties.HeadingLevel="Level2" />
-                <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="9" RowSpacing="9">
-                    <views:MetricaVisual Etiqueta="Solicitudes registradas" Icono="panel" Tono="verde" Valor="{Binding Panel.Indicadores.Solicitudes}" />
-                    <views:MetricaVisual Grid.Column="1" Etiqueta="Unidades físicas" Icono="equipo" Tono="violeta" Valor="{Binding Panel.Indicadores.UnidadesEquipos}" />
-                    <views:MetricaVisual Grid.Row="1" Etiqueta="Registros de equipos" Icono="equipo" Tono="azul" Valor="{Binding Panel.Indicadores.RegistrosResiduos}" />
-                    <views:MetricaVisual Grid.Row="1" Grid.Column="1" Etiqueta="Jornadas programadas" Icono="calendario" Tono="azul" Valor="{Binding Panel.Jornadas.Programadas}" />
+                <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="8">
+                    <views:MetricaVisual Etiqueta="Solicitudes registradas" Icono="panel" Valor="{Binding Panel.Indicadores.Solicitudes}" />
+                    <views:MetricaVisual Grid.Column="1" Etiqueta="Peso estimado registrado" Icono="peso" Tono="azul"
+                                         Valor="{Binding Panel.Indicadores.PesoVigente, StringFormat='{0:0.##} kg'}" />
+                    <views:MetricaVisual Grid.Row="1" Etiqueta="Registros de equipos" Icono="equipo" Tono="violeta"
+                                         Valor="{Binding Panel.Indicadores.RegistrosResiduos}" />
+                    <views:MetricaVisual Grid.Row="1" Grid.Column="1" Etiqueta="Jornadas programadas" Icono="calendario" Tono="ambar"
+                                         Valor="{Binding Panel.Jornadas.Programadas}" />
                 </Grid>
 
-                <VerticalStackLayout Spacing="8">
-                    <Label Text="Distribución por categoría" Style="{StaticResource TituloVisual}" SemanticProperties.HeadingLevel="Level2" />
-                    <Label Text="Distribución porcentual por unidades físicas" Style="{StaticResource TextoVisual}" />
-                    <views:DonaCategorias Categorias="{Binding Panel.Categorias}" />
+                <Label Text="Distribución territorial del peso" Style="{StaticResource TituloVisual}" SemanticProperties.HeadingLevel="Level2" />
+                <Label Text="{Binding Panel.NivelDistribucion}" Style="{StaticResource TextoVisual}" />
+                <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Panel.Distribucion}">
+                    <BindableLayout.EmptyView>
+                        <Label Text="No hay peso registrado para este filtro." Style="{StaticResource TextoVisual}" />
+                    </BindableLayout.EmptyView>
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="models:PesoTerritorial">
+                            <VerticalStackLayout Spacing="3">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                    <Label Text="{Binding Nombre}" Style="{StaticResource TextoVisual}" />
+                                    <Label Grid.Column="1" Text="{Binding Peso, StringFormat='{0:0.##} kg'}" Style="{StaticResource TextoVisual}" />
+                                </Grid>
+                                <Label Text="{Binding Solicitudes, StringFormat='{0} solicitudes'}" Style="{StaticResource TextoVisual}" />
+                                <ProgressBar Progress="{Binding Proporcion}" Style="{StaticResource ProgressTrack}"
+                                             SemanticProperties.Description="{Binding Proporcion, StringFormat='{0:P1} del peso del ámbito'}" />
+                            </VerticalStackLayout>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
                 </VerticalStackLayout>
-                <VerticalStackLayout Spacing="8">
-                    <Label Text="Peso registrado por zona histórica" Style="{StaticResource TituloVisual}" SemanticProperties.HeadingLevel="Level2" />
-                    <Label Text="Las barras usan las etiquetas históricas. Las alertas también incluyen los municipios ONE 2021."
-                           Style="{StaticResource TextoVisual}" />
-                    <Border IsVisible="{Binding Panel.HaySolicitudesSinZona}" Style="{StaticResource TarjetaVisual}" Padding="12">
-                        <VerticalStackLayout Spacing="4">
-                            <Label Text="Sin etiqueta de zona histórica" FontAttributes="Bold" Style="{StaticResource TituloVisual}" />
-                            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                                <Label Text="{Binding Panel.SolicitudesSinZona, StringFormat='{0} solicitudes'}"
-                                       Style="{StaticResource TextoVisual}" />
-                                <Label Grid.Column="1" Text="{Binding Panel.PesoSinZona, StringFormat='{0:0.##} kg vigentes'}"
-                                       Style="{StaticResource TextoVisual}" />
-                            </Grid>
-                            <Label Text="Incluidas en los totales generales." Style="{StaticResource TextoVisual}" />
-                        </VerticalStackLayout>
-                    </Border>
-                    <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Panel.Zonas}">
-                        <BindableLayout.EmptyView>
-                            <Border Style="{StaticResource PanelVisual}"><Label Text="No hay solicitudes en zonas identificadas." Style="{StaticResource TextoVisual}" /></Border>
-                        </BindableLayout.EmptyView>
-                        <BindableLayout.ItemTemplate>
-                            <DataTemplate>
-                                <Border Style="{StaticResource TarjetaVisual}" Padding="12">
-                                    <VerticalStackLayout Spacing="6">
-                                        <Label Text="{Binding Zona}" FontAttributes="Bold" Style="{StaticResource TituloVisual}" />
-                                        <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="4">
-                                            <Label Text="{Binding Cantidad, StringFormat='{0} solicitudes'}" Style="{StaticResource TextoVisual}" />
-                                            <Label Grid.Column="1" Text="{Binding Peso, StringFormat='{0:0.##} kg vigentes'}" Style="{StaticResource TextoVisual}" />
-                                            <Label Grid.Row="1" Text="{Binding PendientesDisponibles, StringFormat='{0} pendientes disponibles'}" Style="{StaticResource TextoVisual}" />
-                                            <Label Grid.Row="1" Grid.Column="1" Text="{Binding PesoDisponible, StringFormat='{0:0.##} kg disponibles'}" Style="{StaticResource TextoVisual}" />
-                                        </Grid>
-                                        <Label Text="{Binding EstadoAlerta}" Style="{StaticResource TextoVisual}" />
-                                        <Label Text="{Binding ProporcionPeso, StringFormat='{0:P1} del peso en zonas identificadas'}" Style="{StaticResource TextoVisual}" />
-                                        <ProgressBar Progress="{Binding ProporcionPeso}" Style="{StaticResource ProgressTrack}"
-                                                     SemanticProperties.Description="Proporción del peso de zonas identificadas" />
-                                    </VerticalStackLayout>
-                                </Border>
-                            </DataTemplate>
-                        </BindableLayout.ItemTemplate>
-                    </VerticalStackLayout>
-                </VerticalStackLayout>
+                <Label Text="Peso estimado de los equipos registrados y jornadas planificadas." Style="{StaticResource TextoVisual}" />
 
-                <Border Style="{StaticResource PanelVisual}">
-                    <Label Text="El peso corresponde a equipos registrados. Las jornadas representan recogidas planificadas."
-                           Style="{StaticResource TextoVisual}" />
+                <Border Style="{StaticResource TarjetaVisual}">
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Distribución por categoría" Style="{StaticResource TituloVisual}" SemanticProperties.HeadingLevel="Level2" />
+                        <Label Text="{Binding Panel.Indicadores.UnidadesEquipos, StringFormat='{0} unidades físicas registradas'}" Style="{StaticResource TextoVisual}" />
+                        <views:DonaCategorias Categorias="{Binding Panel.Categorias}" />
+                    </VerticalStackLayout>
                 </Border>
-                <Label Text="Disponibilidad y jornadas" Style="{StaticResource TituloVisual}" />
-                <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="9" RowSpacing="9">
-                    <views:MetricaVisual Etiqueta="Peso elegible" Icono="peso" Tono="verde" Valor="{Binding Panel.PesoElegible, StringFormat='{0:0.##} kg'}" />
-                    <views:MetricaVisual Grid.Column="1" Etiqueta="Ubicaciones pendientes" Icono="punto" Tono="ambar" Valor="{Binding Panel.UbicacionesPendientes}" />
-                    <views:MetricaVisual Grid.Row="1" Etiqueta="Solicitudes pendientes" Icono="reloj" Tono="ambar" Valor="{Binding Panel.Indicadores.Pendientes}" />
-                    <views:MetricaVisual Grid.Row="1" Grid.Column="1" Etiqueta="Jornadas canceladas" Icono="cancelada" Tono="gris" Valor="{Binding Panel.Jornadas.Canceladas}" />
-                </Grid>
-                <Label Text="{Binding Panel.CantidadElegible, StringFormat='{0} solicitudes elegibles'}" Style="{StaticResource TextoVisual}" />
-                <Label Text="{Binding Panel.Jornadas.SolicitudesAsignadas, StringFormat='{0} solicitudes asignadas a jornadas activas'}" Style="{StaticResource TextoVisual}" />
 
-                <VerticalStackLayout Spacing="8">
-                    <Label Text="Alertas de recogida" Style="{StaticResource TituloVisual}" />
-                    <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                        <Label Text="{Binding Panel.Umbrales.Cantidad, StringFormat='Mínimo de {0} solicitudes'}"
-                               Style="{StaticResource TextoVisual}" />
-                        <Label Grid.Column="1" Text="{Binding Panel.Umbrales.Peso, StringFormat='o {0:0.##} kg'}"
-                               Style="{StaticResource TextoVisual}" />
-                    </Grid>
-                    <Label Text="Un grupo está próximo cuando alcanza al menos el 75 % de cualquiera de los umbrales."
-                           Style="{StaticResource TextoVisual}" />
-                    <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Panel.Alertas}">
-                        <BindableLayout.EmptyView>
-                            <Border Style="{StaticResource PanelVisual}"><Label Text="Ninguna zona está lista o próxima al umbral." Style="{StaticResource TextoVisual}" /></Border>
-                        </BindableLayout.EmptyView>
-                        <BindableLayout.ItemTemplate>
-                            <DataTemplate>
-                                <Border Style="{StaticResource TarjetaVisual}" Padding="12">
-                                    <VerticalStackLayout Spacing="5">
-                                        <Label Text="{Binding Zona}" FontAttributes="Bold" Style="{StaticResource TituloVisual}" />
-                                        <Label Text="{Binding EstadoAlerta}" TextColor="{AppThemeBinding Light={StaticResource WarningText}, Dark={StaticResource NightAmber}}" FontAttributes="Bold">
-                                            <Label.Triggers>
-                                                <DataTrigger TargetType="Label" Binding="{Binding EsLista}" Value="True">
-                                                    <Setter Property="TextColor" Value="{StaticResource PrimaryGreen}" />
-                                                </DataTrigger>
-                                            </Label.Triggers>
-                                        </Label>
-                                        <Label Text="{Binding DetalleAlerta}" Style="{StaticResource TextoVisual}" />
-                                        <ProgressBar Progress="{Binding Avance}" Style="{StaticResource ProgressTrack}"
-                                                     SemanticProperties.Description="Avance hacia el umbral más cercano" />
-                                    </VerticalStackLayout>
-                                </Border>
-                            </DataTemplate>
-                        </BindableLayout.ItemTemplate>
+                <Border Style="{StaticResource TarjetaVisual}">
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Disponibilidad y jornadas" Style="{StaticResource TituloVisual}" SemanticProperties.HeadingLevel="Level2" />
+                        <Label Text="{Binding Panel.Indicadores.Pendientes, StringFormat='{0} solicitudes con estado Pendiente'}" Style="{StaticResource TextoVisual}" />
+                        <Label Text="{Binding Panel.CantidadElegible, StringFormat='{0} solicitudes elegibles'}" Style="{StaticResource TextoVisual}" />
+                        <Label Text="{Binding Panel.PesoElegible, StringFormat='{0:0.##} kg elegibles'}" Style="{StaticResource TextoVisual}" />
+                        <Label Text="{Binding Panel.MunicipiosDisponibles, StringFormat='{0} municipios listos para programar'}" Style="{StaticResource TextoVisual}" />
+                        <Label Text="{Binding Panel.SinCoordenadas, StringFormat='{0} solicitudes sin punto válido'}" Style="{StaticResource TextoVisual}" />
+                        <Label Text="{Binding Panel.HistoricasPendientes, StringFormat='{0} históricas sin confirmar territorio'}" Style="{StaticResource TextoVisual}" />
+                        <Label Text="{Binding Panel.Jornadas.Canceladas, StringFormat='{0} jornadas canceladas'}" Style="{StaticResource TextoVisual}" />
+                        <Label Text="{Binding Panel.Jornadas.SolicitudesAsignadas, StringFormat='{0} solicitudes asignadas a jornadas activas'}" Style="{StaticResource TextoVisual}" />
+                        <Label Text="Al filtrar por distrito, se cuentan las jornadas con alguna parada de ese distrito. Los umbrales siguen siendo municipales." Style="{StaticResource TextoVisual}"
+                               IsVisible="{Binding Territorio.MostrarNotaDistrito}" />
                     </VerticalStackLayout>
+                </Border>
+
+                <Label Text="Alertas de recogida" Style="{StaticResource TituloVisual}" SemanticProperties.HeadingLevel="Level2" />
+                <Label Text="Los grupos se acercan al umbral al alcanzar el 75 % por cantidad o peso." Style="{StaticResource TextoVisual}" />
+                <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Panel.Alertas}">
+                    <BindableLayout.EmptyView>
+                        <Label Text="Ningún grupo está listo o próximo al umbral para este filtro." Style="{StaticResource TextoVisual}" />
+                    </BindableLayout.EmptyView>
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="models:ZonaAmbiental">
+                            <Border Style="{StaticResource TarjetaVisual}">
+                                <VerticalStackLayout Spacing="4">
+                                    <Label Text="{Binding Zona}" Style="{StaticResource TituloVisual}" />
+                                    <Label Text="{Binding Disponibilidad.TipoAgrupacion}" Style="{StaticResource TextoVisual}" />
+                                    <Label Text="{Binding EstadoAlerta}" Style="{StaticResource FieldLabel}" />
+                                    <Label Text="{Binding DetalleAlerta}" Style="{StaticResource TextoVisual}" />
+                                    <ProgressBar Progress="{Binding Avance}" Style="{StaticResource ProgressTrack}"
+                                                 SemanticProperties.Description="{Binding Avance, StringFormat='{0:P0} del umbral más cercano'}" />
+                                </VerticalStackLayout>
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
                 </VerticalStackLayout>
             </VerticalStackLayout>
-        </ScrollView>
-    </Grid>
+        </VerticalStackLayout>
+    </ScrollView>
 </ContentPage>
