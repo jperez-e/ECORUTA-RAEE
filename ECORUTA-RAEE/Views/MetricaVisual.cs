@@ -4,7 +4,9 @@ public sealed class MetricaVisual : ContentView
 {
     private readonly Label _valor = TarjetasDemo.Texto("", "TituloVisual");
     private readonly Label _titulo = TarjetasDemo.Texto("");
+    private readonly Label _descripcion = TarjetasDemo.Texto("", "VisualCaption");
     private readonly Image _icono = TarjetasDemo.Icono("panel", 24);
+    private readonly ContentView _marca = new() { HorizontalOptions = LayoutOptions.Start };
     private readonly Border _tarjeta;
 
     public static readonly BindableProperty ValorProperty =
@@ -16,12 +18,22 @@ public sealed class MetricaVisual : ContentView
     public static readonly BindableProperty IconoProperty =
         BindableProperty.Create(nameof(Icono), typeof(string), typeof(MetricaVisual),
             propertyChanged: (vista, _, valor) => ((MetricaVisual)vista)._icono.Source = $"ui_{valor}.png");
+    public static readonly BindableProperty DescripcionProperty = DisenoVisual.Propiedad<MetricaVisual, string>(
+        nameof(Descripcion), "", (vista, valor) =>
+        {
+            vista._descripcion.Text = valor;
+            vista._descripcion.IsVisible = !string.IsNullOrWhiteSpace(valor);
+        });
+    public static readonly BindableProperty IconoEnmarcadoProperty = DisenoVisual.Propiedad<MetricaVisual, bool>(
+        nameof(IconoEnmarcado), false, (vista, valor) => vista.ColocarIcono(valor));
     public static readonly BindableProperty TonoProperty =
         BindableProperty.Create(nameof(Tono), typeof(string), typeof(MetricaVisual), "verde",
             propertyChanged: (vista, _, valor) => ((MetricaVisual)vista).AplicarTono((string)valor));
 
     public object? Valor { get => GetValue(ValorProperty); set => SetValue(ValorProperty, value); }
     public string Etiqueta { get => (string)GetValue(EtiquetaProperty); set => SetValue(EtiquetaProperty, value); }
+    public string Descripcion { get => (string)GetValue(DescripcionProperty); set => SetValue(DescripcionProperty, value); }
+    public bool IconoEnmarcado { get => (bool)GetValue(IconoEnmarcadoProperty); set => SetValue(IconoEnmarcadoProperty, value); }
     public string Icono { get => (string)GetValue(IconoProperty); set => SetValue(IconoProperty, value); }
     public string Tono { get => (string)GetValue(TonoProperty); set => SetValue(TonoProperty, value); }
     internal bool EnCabecera
@@ -36,11 +48,26 @@ public sealed class MetricaVisual : ContentView
         _valor.Style = TarjetasDemo.Estilo("MetricValue");
         _valor.FontSize = 25;
         _titulo.FontSize = 13;
-        _tarjeta = TarjetasDemo.Tarjeta(_icono, _valor, _titulo);
+        _descripcion.IsVisible = false;
+        ColocarIcono(false);
+        _tarjeta = TarjetasDemo.Tarjeta(_marca, _valor, _titulo, _descripcion);
         _tarjeta.Padding = new Thickness(12, 10);
         _tarjeta.StrokeThickness = 0;
         Content = _tarjeta;
         AplicarTono("verde");
+    }
+
+    private void ColocarIcono(bool enmarcado)
+    {
+        if (_marca.Content is Border anterior)
+            anterior.Content = null;
+        _marca.Content = null;
+        if (!enmarcado)
+        {
+            _icono.HorizontalOptions = LayoutOptions.Start;
+            _icono.VerticalOptions = LayoutOptions.Start;
+        }
+        _marca.Content = enmarcado ? DisenoVisual.EnmarcarIcono(_icono) : _icono;
     }
 
     private void AplicarTono(string tono)

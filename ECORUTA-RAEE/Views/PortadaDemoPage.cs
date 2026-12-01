@@ -10,6 +10,7 @@ internal sealed class PortadaDemoPage : ContentPage
     private readonly RolUsuario _perfil;
     private readonly PortadaDemoViewModel _vm;
     private readonly VerticalStackLayout _contenido = new() { Padding = MargenPantalla, Spacing = EspacioGrupo };
+    private MensajeVisual? _avisoGestor;
     private bool _cargando;
 
     internal PortadaDemoPage(RolUsuario perfil)
@@ -32,7 +33,7 @@ internal sealed class PortadaDemoPage : ContentPage
             var (titulo, detalle) = _perfil switch
             {
                 RolUsuario.Ciudadano => ("Pequeñas acciones, grandes cambios.", "Dale una segunda vida a tus equipos electrónicos."),
-                RolUsuario.Gestor => ("Centro de operaciones", "Organiza las recogidas y supervisa la demanda de tu comunidad."),
+                RolUsuario.Gestor => ("Centro de operaciones", "Supervisa las solicitudes y organiza las jornadas de recogida."),
                 _ => ("Cada recogida cuenta.", "Consulta las jornadas disponibles y organiza tus paradas.")
             };
             var nuevaSolicitud = _perfil == RolUsuario.Ciudadano
@@ -41,19 +42,48 @@ internal sealed class PortadaDemoPage : ContentPage
             if (nuevaSolicitud is not null)
                 nuevaSolicitud.Style = Estilo("HeroAction");
             string? nombre = Autenticacion.Instancia.Actual?.Nombre;
-            var cabecera = Cabecera(titulo, detalle, nuevaSolicitud, nombre);
+            View cabecera = _perfil == RolUsuario.Gestor ? CabeceraGestor(titulo, detalle)
+                : Cabecera(titulo, detalle, nuevaSolicitud, nombre);
             bool primeraCarga = _contenido.Children.Count == 0;
             var estado = Texto("Cargando…");
-            if (primeraCarga)
+            var cargaGestor = _perfil == RolUsuario.Gestor
+                ? new IndicadorCargaVisual { Ocupado = true, Mensaje = "Actualizando el centro de operaciones…" }
+                : null;
+            if (cargaGestor is not null)
+            {
+                if (_avisoGestor is not null)
+                {
+                    _contenido.Remove(_avisoGestor);
+                    _avisoGestor = null;
+                }
+                if (primeraCarga)
+                    _contenido.Add(cabecera);
+                _contenido.Insert(primeraCarga ? 1 : 0, cargaGestor);
+            }
+            else if (primeraCarga)
             {
                 _contenido.Add(cabecera);
                 _contenido.Add(estado);
             }
             if (!await _vm.CargarAsync())
             {
-                estado.Text = "No se pudieron actualizar los datos.";
-                if (!_contenido.Children.Contains(estado))
-                    _contenido.Insert(0, estado);
+                if (cargaGestor is not null)
+                {
+                    _contenido.Remove(cargaGestor);
+                    _avisoGestor = new MensajeVisual
+                    {
+                        Titulo = "No se pudieron actualizar los datos",
+                        Descripcion = "Vuelve a Inicio para consultar la información más reciente.",
+                        Tono = TonoVisual.Ambar
+                    };
+                    _contenido.Insert(1, _avisoGestor);
+                }
+                else
+                {
+                    estado.Text = "No se pudieron actualizar los datos.";
+                    if (!_contenido.Children.Contains(estado))
+                        _contenido.Insert(0, estado);
+                }
                 return;
             }
             if (_perfil == RolUsuario.Recolector)
@@ -64,14 +94,6 @@ internal sealed class PortadaDemoPage : ContentPage
                 resumenCampo.Add(new MetricaVisual { EnCabecera = true, Etiqueta = "Paradas programadas", Icono = "punto",
                     Valor = _vm.PortadaCampo.Sum(j => j.Paradas) }, 1, 0);
                 cabecera = Cabecera(titulo, detalle, resumenCampo, nombre);
-            }
-            if (_perfil == RolUsuario.Gestor && _vm.Panel is { } panel)
-            {
-                var resumenGestor = CrearCuadricula();
-                resumenGestor.Add(new MetricaVisual { EnCabecera = true, Etiqueta = "Solicitudes registradas", Icono = "panel", Valor = panel.Indicadores.Solicitudes });
-                resumenGestor.Add(new MetricaVisual { EnCabecera = true, Etiqueta = "Peso registrado", Icono = "peso",
-                    Valor = $"{panel.Indicadores.PesoVigente:0.##} kg" }, 1, 0);
-                cabecera = Cabecera(titulo, detalle, resumenGestor, nombre);
             }
             _contenido.Clear();
             _contenido.Add(cabecera);
@@ -113,35 +135,108 @@ internal sealed class PortadaDemoPage : ContentPage
     {
         if (_vm.Panel is not { } panel)
             return;
-        _contenido.Add(Texto("Resumen operativo", "TituloVisual"));
-        var metricas = CrearCuadricula();
-        metricas.Add(new MetricaVisual { Etiqueta = "Municipios listos", Icono = "listo", Valor = panel.MunicipiosDisponibles });
-        metricas.Add(new MetricaVisual { Etiqueta = "Grupos próximos", Icono = "reloj", Tono = "ambar",
-            Valor = panel.Alertas.Count(a => a.Nivel == NivelAlertaZona.Proxima) }, 1, 0);
-        metricas.Add(new MetricaVisual { Etiqueta = "Jornadas programadas", Icono = "calendario", Tono = "azul", Valor = panel.Jornadas.Programadas }, 0, 1);
-        metricas.Add(new MetricaVisual { Etiqueta = "Ubicaciones pendientes", Icono = "punto", Tono = "ambar", Valor = panel.UbicacionesPendientes }, 1, 1);
-        _contenido.Add(metricas);
-        _contenido.Add(Texto($"{panel.ElegiblesVisibles} · {panel.PesoElegible:0.##} kg elegibles para jornadas"));
-        _contenido.Add(Texto("Requieren atención", "TituloVisual"));
+        var resumen = Tarjeta(new EncabezadoSeccionVisual { Titulo = "Resumen operativo" },
+            Distribuir(
+                MetricaGestor("Solicitudes registradas", "panel", panel.Indicadores.Solicitudes),
+                MetricaGestor("Peso estimado registrado", "peso", $"{panel.Indicadores.PesoVigente:0.##} kg", "violeta")),
+            new FilaInformacionVisual
+            {
+                Icono = "umbral", Titulo = panel.ElegiblesVisibles,
+                Descripcion = $"{panel.PesoElegible:0.##} kg elegibles para jornadas"
+            });
+        resumen.Style = Estilo("ElevatedCard");
+        resumen.Loaded += MostrarResumen;
+        _contenido.Add(resumen);
+        _contenido.Add(new EncabezadoSeccionVisual { Titulo = "Disponibilidad de recogida" });
+        _contenido.Add(Distribuir(
+            MetricaGestor("Municipios listos", "listo", panel.MunicipiosDisponibles),
+            MetricaGestor("Grupos próximos", "umbral", panel.Alertas.Count(a => a.Nivel == NivelAlertaZona.Proxima), "ambar"),
+            MetricaGestor("Jornadas programadas", "calendario", panel.Jornadas.Programadas, "azul"),
+            MetricaGestor("Ubicaciones pendientes", "sin_ubicacion", panel.UbicacionesPendientes, "ambar")));
+
+        _contenido.Add(new EncabezadoSeccionVisual { Titulo = "Requieren atención" });
         if (_vm.AlertasGestion.Count == 0)
-            _contenido.Add(Tarjeta(Texto("No hay alertas operativas.")));
+            _contenido.Add(new MensajeVisual { Titulo = "No hay alertas operativas", Icono = "listo" });
+        var grupos = panel.Alertas.ToLookup(a => (a.Disponibilidad.MunicipioId,
+            a.Disponibilidad.MunicipioId is null ? a.Zona : null));
         foreach (var alerta in _vm.AlertasGestion)
-            _contenido.Add(Tarjeta(ConIcono(alerta.Icono, Texto(alerta.Titulo, "TituloVisual")),
-                Texto(alerta.Detalle), Boton(alerta.Accion, () => Shell.Current.GoToAsync(alerta.Ruta,
-                    new ShellNavigationQueryParameters { [alerta.Clave] = alerta.Valor! }))));
-        _contenido.Add(Texto("Accesos rápidos", "TituloVisual"));
-        var acciones = CrearCuadricula();
+        {
+            var fila = new FilaInformacionVisual { Titulo = alerta.Titulo, Descripcion = alerta.Detalle, Icono = alerta.Icono };
+            var contenido = new VerticalStackLayout { Spacing = DisenoVisual.Espacio, Children = { fila } };
+            var grupo = grupos[(alerta.MunicipioId, alerta.MunicipioId is null ? alerta.Zona : null)].FirstOrDefault();
+            if (grupo is { } disponible)
+            {
+                contenido.Add(new EtiquetaEstadoVisual { Estado = disponible.EsLista
+                    ? EstadoOperativoVisual.Disponible : EstadoOperativoVisual.ProximaAlUmbral });
+                var zona = disponible.Disponibilidad;
+                contenido.Add(new MedidorUmbralesVisual
+                {
+                    Cantidad = zona.Cantidad, MetaCantidad = zona.Umbrales.Cantidad,
+                    Peso = zona.Peso, MetaPeso = zona.Umbrales.Peso
+                });
+            }
+            contenido.Add(Boton(alerta.Accion, () => Shell.Current.GoToAsync(alerta.Ruta,
+                new ShellNavigationQueryParameters { [alerta.Clave] = alerta.Valor! })));
+            _contenido.Add(Tarjeta(contenido));
+        }
+        _contenido.Add(new EncabezadoSeccionVisual { Titulo = "Accesos rápidos" });
         var enlaces = new[] { ("Solicitudes", RutasCuenta.SolicitudesGestion, "panel"), ("Residuos", "//residuos", "equipo"),
             ("Jornadas", "//principal/jornadas", "calendario"), ("Estadísticas", "//principal/estadisticas", "estadisticas") };
-        for (int i = 0; i < enlaces.Length; i++)
+        _contenido.Add(Distribuir(enlaces.Select(enlace =>
         {
-            var (texto, ruta, icono) = enlaces[i];
+            var (texto, ruta, icono) = enlace;
             var boton = Boton(texto, () => Shell.Current.GoToAsync(ruta));
             boton.ImageSource = $"ui_{icono}.png";
             boton.ContentLayout = new Button.ButtonContentLayout(Button.ButtonContentLayout.ImagePosition.Top, 3);
-            acciones.Add(boton, i % 2, i / 2);
+            return (View)boton;
+        }).ToArray()));
+
+        void MostrarResumen(object? sender, EventArgs e)
+        {
+            resumen.Loaded -= MostrarResumen;
+            _ = DisenoVisual.MostrarCambioAsync(resumen);
         }
-        _contenido.Add(acciones);
+    }
+
+    private static VerticalStackLayout CabeceraGestor(string titulo, string detalle)
+    {
+        var principal = Texto(titulo, "PageTitle");
+        SemanticProperties.SetHeadingLevel(principal, SemanticHeadingLevel.Level1);
+        return new VerticalStackLayout { Spacing = 4, Children = { principal, Texto(detalle) } };
+    }
+
+    private static MetricaVisual MetricaGestor(string titulo, string icono, object valor, string tono = "verde") => new()
+    {
+        Etiqueta = titulo, Icono = icono, Valor = valor, Tono = tono, IconoEnmarcado = true
+    };
+
+    private static Grid Distribuir(params View[] vistas)
+    {
+        var grid = new Grid { ColumnSpacing = DisenoVisual.Espacio, RowSpacing = DisenoVisual.Espacio };
+        int columnas = 0;
+        Colocar(DisenoVisual.TextoAmpliado ? 1 : 2);
+        grid.SizeChanged += (_, _) => Colocar(DisenoVisual.TextoAmpliado || grid.Width < 300 ? 1 : 2);
+        return grid;
+
+        void Colocar(int nuevasColumnas)
+        {
+            if (nuevasColumnas == columnas)
+                return;
+            columnas = nuevasColumnas;
+            grid.ColumnDefinitions.Clear();
+            grid.RowDefinitions.Clear();
+            for (int col = 0; col < columnas; col++)
+                grid.ColumnDefinitions.Add(new(GridLength.Star));
+            for (int fila = 0; fila < (vistas.Length + columnas - 1) / columnas; fila++)
+                grid.RowDefinitions.Add(new(GridLength.Auto));
+            for (int i = 0; i < vistas.Length; i++)
+            {
+                if (!grid.Children.Contains(vistas[i]))
+                    grid.Add(vistas[i]);
+                Grid.SetRow(vistas[i], i / columnas);
+                Grid.SetColumn(vistas[i], i % columnas);
+            }
+        }
     }
 
     private static Grid CrearCuadricula() => new()

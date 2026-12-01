@@ -15,20 +15,19 @@ public sealed class FiltrosTerritorialesView : ContentView
         set => SetValue(RestablecerCommandProperty, value);
     }
 
-    private readonly Button _alternar = new() { Style = Estilo("AccionVisual"), LineBreakMode = LineBreakMode.WordWrap };
-    private readonly ContentView _panel = new() { IsVisible = false };
+    private readonly PanelExpandibleVisual _panel = new(decorado: false);
 
     public double AlturaMaximaCampos
     {
-        get => _panel.Content is ScrollView scroll ? scroll.MaximumHeightRequest : double.PositiveInfinity;
+        get => _panel.Cuerpo is ScrollView scroll ? scroll.MaximumHeightRequest : double.PositiveInfinity;
         set
         {
-            if (_panel.Content is not ScrollView scroll)
+            if (_panel.Cuerpo is not ScrollView scroll)
             {
-                var campos = _panel.Content;
-                _panel.Content = null;
+                var campos = _panel.Cuerpo;
+                _panel.Cuerpo = null;
                 scroll = new ScrollView { Content = campos };
-                _panel.Content = scroll;
+                _panel.Cuerpo = scroll;
             }
             scroll.MaximumHeightRequest = value;
         }
@@ -36,19 +35,14 @@ public sealed class FiltrosTerritorialesView : ContentView
 
     public bool Colapsable
     {
-        get => _alternar.IsVisible;
-        set
-        {
-            _alternar.IsVisible = value;
-            _panel.IsVisible = !value;
-        }
+        get => _panel.Colapsable;
+        set => _panel.Colapsable = value;
     }
 
     public FiltrosTerritorialesView()
     {
-        _alternar.SetBinding(Button.TextProperty, nameof(FiltrosTerritorialesViewModel.Resumen),
+        _panel.SetBinding(PanelExpandibleVisual.TituloProperty, nameof(FiltrosTerritorialesViewModel.Resumen),
             stringFormat: "Filtros territoriales · {0}");
-        _alternar.Clicked += (_, _) => _panel.IsVisible = !_panel.IsVisible;
         var campos = new VerticalStackLayout { Spacing = 6 };
         campos.Add(Campo("Provincia o Distrito Nacional", nameof(FiltrosTerritorialesViewModel.Provincias),
             nameof(FiltrosTerritorialesViewModel.Provincia)));
@@ -59,8 +53,8 @@ public sealed class FiltrosTerritorialesView : ContentView
         var restablecer = new Button { Text = "Restablecer filtros", Style = Estilo("QuietAction") };
         restablecer.SetBinding(Button.CommandProperty, new Binding(nameof(RestablecerCommand), source: this));
         campos.Add(restablecer);
-        _panel.Content = campos;
-        Content = new VerticalStackLayout { Spacing = 6, Children = { _alternar, _panel } };
+        _panel.Cuerpo = campos;
+        Content = _panel;
     }
 
     private static View Campo(string titulo, string opciones, string seleccion, string? visible = null)
