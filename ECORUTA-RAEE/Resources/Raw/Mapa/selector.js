@@ -2,8 +2,13 @@
   "use strict";
   const config = JSON.parse(document.getElementById("config").textContent);
   const estado = document.getElementById("estado");
-  const mapa = L.map("mapa", { maxZoom: 19, minZoom: 3, maxBounds: [[-85.05, -180], [85.05, 180]] })
-    .setView(config.inicial || [18.48, -69.93], config.inicial ? 16 : 12);
+  const mapa = L.map("mapa", { maxZoom: 19, minZoom: 3, maxBounds: [[-85.05, -180], [85.05, 180]] });
+  // Extensión nacional publicada por el Ministerio de Medio Ambiente (Primera Comunicación Nacional, p. 39 del PDF).
+  if (config.inicial) mapa.setView(config.inicial, 16);
+  else mapa.fitBounds([[17 + 36 / 60, -72], [19 + 58 / 60, -(68 + 17 / 60)]], { padding: [16, 16] });
+  let vistaInteractuada = false;
+  mapa.on("dragstart zoomstart", () => { vistaInteractuada = true; });
+  mapa.getContainer().addEventListener("pointerdown", () => { vistaInteractuada = true; });
   mapa.attributionControl.setPrefix(false);
   const capa = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
     noWrap: true, keepBuffer: 0,
@@ -87,6 +92,15 @@
   }
   window.ecoruta = Object.freeze({
     sesion: config.sesion,
+    encuadrar: (latitud, longitud, zoom, limites) => {
+      if (vistaInteractuada || marcador || config.inicial) return false;
+      if (limites) {
+        mapa.fitBounds([[limites[1], limites[0]], [limites[3], limites[2]]], { padding: [18, 18], maxZoom: zoom });
+      } else {
+        mapa.setView([latitud, longitud], zoom);
+      }
+      return true;
+    },
     colocar: (id, latitud, longitud, vence) => {
       if (Date.now() >= vence) return "";
       cambioRemoto = { id, anterior: marcador?.getLatLng() };

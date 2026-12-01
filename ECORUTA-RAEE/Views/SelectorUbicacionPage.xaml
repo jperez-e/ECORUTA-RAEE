@@ -29,7 +29,6 @@
             </views:MarcoCampo>
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                 <Label x:Name="EstadoBusquedaLabel"
-                       Text="Escribe solo una dirección o lugar. La búsqueda y la sugerencia de zona usan un servicio externo."
                        Style="{StaticResource TextoVisual}" FontSize="12" />
                 <Label Grid.Column="1" Text="Geoapify" TextDecorations="Underline"
                        VerticalOptions="Center" Style="{StaticResource TextoVisual}" FontSize="12"
@@ -98,6 +97,7 @@
                                VerticalOptions="Center" InputTransparent="True" />
                         <VerticalStackLayout Grid.Column="1" Spacing="3">
                             <Label Text="Punto de recogida" Style="{StaticResource FieldLabel}" />
+                            <Label x:Name="TerritorioActual" Style="{StaticResource TextoVisual}" />
                             <Label x:Name="Estado" Text="Abriendo el mapa…" Style="{StaticResource TextoVisual}" />
                         </VerticalStackLayout>
                         <ActivityIndicator Grid.Column="2" x:Name="GpsActividad" WidthRequest="22"
@@ -106,24 +106,20 @@
                     </Grid>
                     <Button x:Name="ConsultarZona" Text="Usar este punto" Clicked="ConsultarZona_Clicked"
                             Style="{StaticResource PrincipalVisual}" IsEnabled="False" LineBreakMode="WordWrap" />
-                    <Button x:Name="ModoManual" Text="Elegir zona manualmente" Clicked="ModoManual_Clicked"
+                    <Button x:Name="ModoManual" Text="Usar punto sin consultar" Clicked="ModoManual_Clicked"
                             Style="{StaticResource QuietAction}" IsEnabled="False" LineBreakMode="WordWrap" />
                     <ActivityIndicator x:Name="BuscandoZona" IsVisible="False" IsRunning="False"
-                                       SemanticProperties.Description="Buscando zona sugerida" />
+                                       SemanticProperties.Description="Consultando el territorio del punto" />
                     <VerticalStackLayout x:Name="PanelZona" IsVisible="False" Spacing="5">
                         <Label x:Name="TituloZona" Style="{StaticResource TituloVisual}" FontSize="17" />
                         <Label x:Name="DetalleZona" Style="{StaticResource TextoVisual}" />
-                        <views:MarcoCampo>
-                            <Picker x:Name="Zona" Title="Selecciona o corrige tu zona" SelectedIndexChanged="Zona_Cambiada"
-                                    SemanticProperties.Description="Zona de recogida" />
-                        </views:MarcoCampo>
-                        <views:MarcoCampo IsVisible="{Binding Source={x:Reference Sector}, Path=IsVisible}">
-                            <Entry x:Name="Sector" IsVisible="False" MaxLength="100" TextChanged="Sector_Cambiado"
-                                   Placeholder="Sector o comunidad" Style="{StaticResource CampoVisual}"
-                                   SemanticProperties.Description="Sector o comunidad de Otra zona" />
-                        </views:MarcoCampo>
-                        <Button x:Name="Confirmar" Text="Confirmar ubicación" Clicked="Confirmar_Clicked"
-                                Style="{StaticResource PrincipalVisual}" IsEnabled="False" />
+                        <Button x:Name="AplicarTerritorio" Text="Usar punto y territorio sugerido"
+                                Clicked="AplicarTerritorio_Clicked" Style="{StaticResource PrincipalVisual}"
+                                IsVisible="False" LineBreakMode="WordWrap" />
+                        <Button x:Name="Confirmar" Text="Usar punto y mantener mi selección" Clicked="Confirmar_Clicked"
+                                Style="{StaticResource AccionVisual}" IsEnabled="False" LineBreakMode="WordWrap" />
+                        <Button Text="Revisar el punto" Clicked="RevisarPunto_Clicked"
+                                Style="{StaticResource QuietAction}" LineBreakMode="WordWrap" />
                     </VerticalStackLayout>
                 </VerticalStackLayout>
             </Border>

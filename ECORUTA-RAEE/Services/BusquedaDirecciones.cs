@@ -30,16 +30,33 @@ internal sealed class BusquedaDirecciones(HttpClient http, TimeProvider reloj)
         MaxResponseContentBufferSize = 256 * 1024
     }, TimeProvider.System);
 
-    internal Task<BusquedaMapa> BuscarAsync(string texto, string? clave, CancellationToken cancelar) =>
-        BuscarDireccionAsync("search", texto, clave, cancelar);
+    internal Task<BusquedaMapa> BuscarAsync(string texto, string? clave, CancellationToken cancelar,
+        ContextoTerritorialMapa? contexto = null, EncuadreTerritorial? encuadre = null) =>
+        BuscarDireccionAsync("search", texto, clave, cancelar, contexto, encuadre);
 
-    internal Task<BusquedaMapa> AutocompletarAsync(string texto, string? clave, CancellationToken cancelar) =>
-        BuscarDireccionAsync("autocomplete", texto, clave, cancelar);
+    internal Task<BusquedaMapa> AutocompletarAsync(string texto, string? clave, CancellationToken cancelar,
+        ContextoTerritorialMapa? contexto = null, EncuadreTerritorial? encuadre = null) =>
+        BuscarDireccionAsync("autocomplete", texto, clave, cancelar, contexto, encuadre);
 
-    private Task<BusquedaMapa> BuscarDireccionAsync(string operacion, string texto, string? clave, CancellationToken cancelar) =>
+    private Task<BusquedaMapa> BuscarDireccionAsync(string operacion, string texto, string? clave, CancellationToken cancelar,
+        ContextoTerritorialMapa? contexto, EncuadreTerritorial? encuadre) =>
         ConsultarAsync($"{operacion}?format=json&lang=es&limit={MaxResultados}&filter=countrycode:do" +
-            $"&bias=proximity:-70.005,18.51&text={Uri.EscapeDataString(texto)}",
-            clave, LeerDirecciones, estado => new BusquedaMapa(estado), cancelar);
+            $"&bias={encuadre?.Preferencia ?? "countrycode:none"}&text={Uri.EscapeDataString(texto)}",
+            clave, resultados => LeerDirecciones(resultados, contexto), estado => new BusquedaMapa(estado), cancelar);
+
+    internal Task<EncuadreTerritorial?> ObtenerEncuadreAsync(ContextoTerritorialMapa contexto, string? clave, CancellationToken cancelar) =>
+        ConsultarAsync($"search?format=geojson&lang=es&limit=3&filter=countrycode:do&bias=countrycode:none" +
+            $"&type={(contexto.Municipio is null ? "state" : "locality")}&text={Uri.EscapeDataString(contexto.Nombre)}",
+            clave, resultados => ResolverTerritorioMapa.Encuadre(resultados, contexto), _ => null, cancelar, "features");
+
+    internal Task<(EstadoBusqueda Estado, TerritorioGeocodificado? Territorio)> SugerirTerritorioAsync(
+        PuntoRecogida punto, CatalogoTerritorial catalogo, string? clave, CancellationToken cancelar) =>
+        ConsultarAsync(FormattableString.Invariant($"reverse?format=json&lang=es&limit=3&countrycodes=do&lat={punto.Latitud:R}&lon={punto.Longitud:R}"),
+            clave, resultados =>
+            {
+                var sugerencia = ResolverTerritorioMapa.Resolver(resultados, catalogo);
+                return (sugerencia is null ? EstadoBusqueda.SinResultados : EstadoBusqueda.Resultados, sugerencia);
+            }, estado => (estado, (TerritorioGeocodificado?)null), cancelar);
 
     internal Task<(EstadoBusqueda Estado, string? Zona)> SugerirZonaAsync(
         PuntoRecogida punto, string? clave, CancellationToken cancelar) =>
@@ -51,7 +68,7 @@ internal sealed class BusquedaDirecciones(HttpClient http, TimeProvider reloj)
             }, estado => (estado, (string?)null), cancelar);
 
     private async Task<T> ConsultarAsync<T>(string consulta, string? clave, Func<JsonElement, T> leer,
-        Func<EstadoBusqueda, T> error, CancellationToken cancelar)
+        Func<EstadoBusqueda, T> error, CancellationToken cancelar, string campoResultados = "results")
     {
         cancelar.ThrowIfCancellationRequested();
         if (string.IsNullOrWhiteSpace(clave))
@@ -87,7 +104,7 @@ internal sealed class BusquedaDirecciones(HttpClient http, TimeProvider reloj)
 
             await using var contenido = await respuesta.Content.ReadAsStreamAsync(cancelar);
             using var documento = await JsonDocument.ParseAsync(contenido, cancellationToken: cancelar);
-            if (!documento.RootElement.TryGetProperty("results", out var resultados) ||
+            if (!documento.RootElement.TryGetProperty(campoResultados, out var resultados) ||
                 resultados.ValueKind != JsonValueKind.Array)
                 return error(EstadoBusqueda.NoDisponible);
 
@@ -106,9 +123,9 @@ internal sealed class BusquedaDirecciones(HttpClient http, TimeProvider reloj)
         }
     }
 
-    private static BusquedaMapa LeerDirecciones(JsonElement resultados)
+    private static BusquedaMapa LeerDirecciones(JsonElement resultados, ContextoTerritorialMapa? contexto)
     {
-        var direcciones = new List<DireccionEncontrada>();
+        var direcciones = new List<(DireccionEncontrada Direccion, int Afinidad)>();
         foreach (var resultado in resultados.EnumerateArray())
         {
             if (resultado.ValueKind != JsonValueKind.Object ||
@@ -127,13 +144,12 @@ internal sealed class BusquedaDirecciones(HttpClient http, TimeProvider reloj)
                 direccion = LeerTexto(resultado, "country") ?? "República Dominicana";
             string fuente = resultado.TryGetProperty("datasource", out var origen) &&
                 origen.ValueKind == JsonValueKind.Object ? LeerTexto(origen, "attribution") ?? "" : "";
-            if (!direcciones.Any(d => d.Punto == punto && d.Nombre == nombre && d.Direccion == direccion))
-                direcciones.Add(new(nombre, direccion, punto, fuente));
-            if (direcciones.Count == MaxResultados)
-                break;
+            if (!direcciones.Any(d => d.Direccion.Punto == punto && d.Direccion.Nombre == nombre && d.Direccion.Direccion == direccion))
+                direcciones.Add((new(nombre, direccion, punto, fuente), ResolverTerritorioMapa.Afinidad(resultado, contexto)));
         }
         return direcciones.Count == 0 ? new(EstadoBusqueda.SinResultados)
-            : new(EstadoBusqueda.Resultados, direcciones);
+            : new(EstadoBusqueda.Resultados, direcciones.OrderByDescending(d => d.Afinidad)
+                .Take(MaxResultados).Select(d => d.Direccion).ToArray());
     }
 
     internal static string? IdentificarZona(JsonElement resultados)

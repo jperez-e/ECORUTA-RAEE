@@ -4,6 +4,12 @@ using ECORUTA_RAEE.ViewModels;
 using System.Net;
 using System.Text.Json;
 
+if (args.Contains("--mapas-nacionales"))
+{
+    await PruebasMapasNacionales.EjecutarAsync();
+    await VerificarAutocompletadoAsync();
+    return;
+}
 if (args.Contains("--persistencia-territorial"))
 {
     await PruebasPersistenciaTerritorial.EjecutarAsync();
@@ -24,6 +30,7 @@ await PruebasPersistenciaTerritorial.VerificarMigracionAsync();
 await PruebasPaginacion.EjecutarAsync(medir: false);
 await VerificarZonasAsync();
 await VerificarAutocompletadoAsync();
+await PruebasMapasNacionales.EjecutarAsync();
 var auth = Autenticacion.Instancia;
 string claveGestor = Guid.NewGuid().ToString("N");
 string claveCiudadana = Guid.NewGuid().ToString("N");
@@ -1022,7 +1029,7 @@ static async Task VerificarAutocompletadoAsync()
         var uri = peticion.RequestUri!;
         Verificar(uri.AbsolutePath.EndsWith("/autocomplete", StringComparison.Ordinal) &&
             uri.Query.Contains("filter=countrycode:do") && uri.Query.Contains("limit=6") &&
-            uri.Query.Contains("bias=proximity:"), "La consulta debe filtrar Dominicana y priorizar la zona operativa.");
+            uri.Query.Contains("bias=countrycode:none"), "La consulta nacional sin contexto no debe priorizar Santo Domingo ni la ubicación por IP.");
         var resultados = new[] { new { country_code = "do", lat = 91d, lon = -70d, address_line1 = "Inválida", address_line2 = "Prueba" },
             new { country_code = "fr", lat = 18.5, lon = -70d, address_line1 = "Otro país", address_line2 = "Prueba" } }
             .Concat(Enumerable.Range(1, 8).Select(i => new { country_code = "do", lat = 18.5 + i * .001,

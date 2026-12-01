@@ -4,7 +4,7 @@ namespace ECORUTA_RAEE.Views;
 
 public partial class SelectorUbicacionPage
 {
-    private const string MensajeInicialBusqueda = "Escribe solo una dirección o lugar. La búsqueda y la sugerencia de zona usan un servicio externo.";
+    private const string MensajeInicialBusqueda = "Escribe solo una dirección o lugar. La búsqueda y la consulta del punto usan un servicio externo.";
     private const string ArchivoClave = "Mapa/geoapify-key.txt";
     private readonly SugerenciasDireccion _sugerencias = new();
 
@@ -20,7 +20,7 @@ public partial class SelectorUbicacionPage
         OcultarResultados();
         string texto = Consulta.Text?.Trim() ?? "";
         LimpiarBusqueda.IsVisible = texto.Length > 0;
-        if (_cerrando || _ocupada)
+        if (_cerrando || _ocupada || _confirmandoSalida)
             return;
         if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet)
         {
@@ -46,8 +46,8 @@ public partial class SelectorUbicacionPage
             var clave = await LeerClaveAsync(token);
             var servicio = BusquedaDirecciones.Instancia;
             return explicita
-                ? await servicio.BuscarAsync(consulta, clave, token)
-                : await servicio.AutocompletarAsync(consulta, clave, token);
+                ? await servicio.BuscarAsync(consulta, clave, token, _contexto, _encuadre)
+                : await servicio.AutocompletarAsync(consulta, clave, token, _contexto, _encuadre);
         },
         () => BuscandoDireccion.IsVisible = BuscandoDireccion.IsRunning = true,
         MostrarResultados);
@@ -90,7 +90,7 @@ public partial class SelectorUbicacionPage
 
     private async void Resultado_Clicked(object? sender, EventArgs e)
     {
-        if (_cerrando || _ocupada || !PanelResultados.IsVisible ||
+        if (_cerrando || _ocupada || _confirmandoSalida || !PanelResultados.IsVisible ||
             sender is not Button { CommandParameter: DireccionEncontrada resultado } ||
             BindableLayout.GetItemsSource(ListaResultados) is not IReadOnlyList<DireccionEncontrada> vigentes ||
             !vigentes.Contains(resultado))
@@ -113,7 +113,6 @@ public partial class SelectorUbicacionPage
             if (await ColocarPuntoAsync(resultado.Punto))
             {
                 PrepararPunto(resultado.Punto);
-                PanelZona.IsVisible = false;
                 EstadoBusquedaLabel.Text = MensajeInicialBusqueda;
                 Estado.Text = "Ajusta el marcador si hace falta y confirma el punto.";
             }

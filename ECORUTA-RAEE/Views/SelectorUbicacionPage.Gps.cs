@@ -9,7 +9,7 @@ public partial class SelectorUbicacionPage
 
     private async void Gps_Clicked(object? sender, EventArgs e)
     {
-        if (_ocupada || _cerrando)
+        if (_ocupada || _cerrando || _confirmandoSalida)
             return;
 
         _ocupada = true;
@@ -27,10 +27,11 @@ public partial class SelectorUbicacionPage
             if (permiso is not (PermissionStatus.Granted or PermissionStatus.Restricted))
             {
                 bool pedidoAntes = Preferences.Default.Get(PermisoSolicitado, false);
-                permiso = await Permissions.RequestAsync<Permissions.LocationWhenInUse>();
+                await Permissions.RequestAsync<Permissions.LocationWhenInUse>();
                 Preferences.Default.Set(PermisoSolicitado, true);
                 if (_cerrando)
                     return;
+                permiso = await PermisoActualAsync();
                 if (permiso is not (PermissionStatus.Granted or PermissionStatus.Restricted))
                 {
                     Estado.Text = pedidoAntes && !Permissions.ShouldShowRationale<Permissions.LocationWhenInUse>()
@@ -73,7 +74,7 @@ public partial class SelectorUbicacionPage
                 Estado.Text = "El teléfono devolvió coordenadas inválidas. Conserva el punto anterior o elige otro.";
                 return;
             }
-            if (_lista)
+            if (_lista && !SinMapa.IsVisible)
             {
                 try
                 {
@@ -82,17 +83,18 @@ public partial class SelectorUbicacionPage
                 }
                 catch (Exception ex) when (ex is TimeoutException or InvalidOperationException or ArgumentException)
                 {
-                    Estado.Text = "Se obtuvo la posición, pero el mapa no pudo actualizar el marcador. Puedes elegir un punto en el mapa.";
-                    return;
+                    _puntoSinMapa = punto;
+                    MostrarMapaNoDisponible();
                 }
             }
             else
                 _puntoSinMapa = punto;
 
             PrepararPunto(punto);
-            PanelZona.IsVisible = false;
             bool anterior = posicion.Timestamp < inicioConsulta.AddSeconds(-2);
             Estado.Text = anterior ? "La posición del teléfono es anterior. Compruébala antes de usarla."
+                : SinMapa.IsVisible || !_lista
+                    ? "El teléfono devolvió una posición que el mapa no puede mostrar. Confírmala solo si corresponde."
                 : aproximada || posicion.Accuracy is >= 100
                     ? "Ubicación aproximada. Ajusta el marcador si hace falta y confirma el punto."
                     : "Ubicación encontrada. Comprueba el marcador y confirma el punto.";

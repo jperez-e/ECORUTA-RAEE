@@ -74,11 +74,14 @@ internal sealed class CompletarUbicacionPage : ContentPage
         if (fila.PuedeCompletarPunto)
         {
             contenido.Add(Boton("Elegir en el mapa", () => OperacionBaseDatos.EjecutarAsync(async () =>
-                await Navigation.PushModalAsync(new SelectorUbicacionPage(_punto, punto =>
+                await Navigation.PushModalAsync(new SelectorUbicacionPage(_punto, _territorio.ContextoMapa,
+                    fila.PuedeConfirmarTerritorio, (punto, sugerencia) =>
                 {
+                    if (sugerencia is not null && fila.PuedeConfirmarTerritorio)
+                        _territorio.AplicarSugerencia(sugerencia);
                     _punto = punto;
                     estado.Text = "Punto seleccionado. Guarda para aplicar el cambio.";
-                })))));
+                }, solicitud.TerritorioConfirmado ? null : solicitud.ZonaHistorica)))));
         }
         var scroll = new ScrollView { Content = contenido };
         contenido.Add(Boton("Guardar ubicación", GuardarAsync, principal: true));

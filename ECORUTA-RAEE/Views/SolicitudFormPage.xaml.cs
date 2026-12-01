@@ -64,7 +64,13 @@ public partial class SolicitudFormPage : ContentPage, IQueryAttributable, IFormu
         try
         {
             await Navigation.PushModalAsync(new SelectorUbicacionPage(
-                _viewModel.ObtenerPuntoRecogida(), _viewModel.AplicarPuntoRecogida));
+                _viewModel.ObtenerPuntoRecogida(), _viewModel.Territorio.ContextoMapa, _viewModel.PuedeCambiarZona,
+                (punto, sugerencia) =>
+                {
+                    if (sugerencia is not null && _viewModel.PuedeCambiarZona)
+                        _viewModel.Territorio.AplicarSugerencia(sugerencia);
+                    _viewModel.AplicarPuntoRecogida(punto);
+                }, _viewModel.EsTerritorioHistorico ? _viewModel.ZonaResumen : null));
         }
         catch (Exception ex) when (ex is InvalidOperationException or SQLite.SQLiteException or IOException)
         {

@@ -24,6 +24,19 @@ internal sealed class TerritorioSolicitudViewModel : ObservableObject
     internal (string?, string?, string?) Identidad => (Provincia?.Id, Municipio?.Id, Distrito?.Id);
     internal DireccionTerritorial Direccion => new(Municipio?.Id, Distrito?.Id, Sector);
     internal string Resumen => Municipio is null ? "" : Direccion.Formatear(_catalogo);
+    internal ContextoTerritorialMapa? ContextoMapa => _catalogo is { } catalogo && Provincia is { } provincia
+        ? new(catalogo, provincia, Municipio, Distrito) : null;
+
+    internal void AplicarSugerencia(TerritorioGeocodificado sugerencia)
+    {
+        if (_catalogo?.EsSeleccionValida(sugerencia.Provincia.Id, sugerencia.Municipio.Id, sugerencia.Distrito?.Id) != true)
+            return;
+        Provincia = sugerencia.Provincia;
+        Municipio = sugerencia.Municipio;
+        Distrito = sugerencia.Distrito;
+        LimpiarErrores();
+        Notificar();
+    }
 
     internal void Cargar(CatalogoTerritorial catalogo, SolicitudRecoleccion? original)
     {

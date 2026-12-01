@@ -140,7 +140,7 @@ internal sealed class CatalogoTerritorial
         };
     }
 
-    private static string NormalizarNombre(string texto)
+    internal static string NormalizarNombre(string texto)
     {
         var nombre = new StringBuilder(texto.Length);
         foreach (var letra in texto.Normalize(NormalizationForm.FormD))

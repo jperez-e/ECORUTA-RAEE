@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
 using ECORUTA_RAEE.Models;
+using ECORUTA_RAEE.Services;
 
 namespace ECORUTA_RAEE.Views;
 
@@ -11,50 +12,34 @@ public partial class SelectorUbicacionPage : ContentPage
     private const string Atribucion = "https://www.openstreetmap.org/copyright";
     private readonly string _sesion = Guid.NewGuid().ToString("N");
     private readonly PuntoRecogida? _inicial;
-    private readonly Action<SeleccionUbicacion> _alConfirmar;
-    private readonly Action<PuntoRecogida>? _alConfirmarPunto;
+    private readonly Action<PuntoRecogida, TerritorioGeocodificado?> _alConfirmar;
+    private readonly ContextoTerritorialMapa? _contexto;
+    private readonly bool _puedeCambiarTerritorio;
     private readonly CancellationTokenSource _vida = new();
     private bool _iniciada;
     private bool _lista;
     private bool _ocupada;
     private bool _cerrando;
-
+    private bool _confirmandoSalida;
     private PuntoRecogida? _puntoPreparado;
     private PuntoRecogida? _puntoSinMapa;
-    private PuntoRecogida? _ultimoConsultado;
-    private bool _consultaRealizada;
-    private int _revision;
-    private bool _actualizandoZona;
-    private readonly bool _requierePunto;
-    private readonly bool _conservarZonaFormulario;
-    private string? _zonaSugeridaEnConflicto;
+    private TerritorioGeocodificado? _sugerencia;
+    private EncuadreTerritorial? _encuadre;
 
-    internal SelectorUbicacionPage(PuntoRecogida? inicial, string? zona, string? sector,
-        Action<SeleccionUbicacion> alConfirmar, bool bloquearZona = false, bool requierePunto = false,
-        bool conservarZonaFormulario = false)
+    internal SelectorUbicacionPage(PuntoRecogida? inicial, ContextoTerritorialMapa? contexto,
+        bool puedeCambiarTerritorio, Action<PuntoRecogida, TerritorioGeocodificado?> alConfirmar,
+        string? zonaHistorica = null)
     {
         InitializeComponent();
-        _inicial = inicial;
-        _puntoPreparado = inicial;
+        _inicial = _puntoPreparado = inicial;
+        _contexto = contexto;
+        _puedeCambiarTerritorio = puedeCambiarTerritorio;
         _alConfirmar = alConfirmar;
-        _requierePunto = requierePunto;
-        _conservarZonaFormulario = conservarZonaFormulario;
-        Zona.ItemsSource = bloquearZona && zona is not null ? new[] { zona } : ElegibilidadRecogida.Zonas.ToArray();
-        Zona.SelectedItem = zona;
-        Sector.Text = sector;
-        Sector.IsEnabled = Zona.IsEnabled = !bloquearZona;
-        if (_conservarZonaFormulario)
-            ModoManual.Text = "Usar sin sugerencia";
+        EstadoBusquedaLabel.Text = MensajeInicialBusqueda;
+        TerritorioActual.Text = contexto is not null ? $"Territorio seleccionado · {contexto.Nombre}"
+            : !string.IsNullOrWhiteSpace(zonaHistorica) ? $"Zona histórica · {zonaHistorica}"
+            : "Territorio por seleccionar en el formulario";
     }
-
-    internal SelectorUbicacionPage(PuntoRecogida? inicial, Action<PuntoRecogida> alConfirmarPunto)
-        : this(inicial, null, null, _ => { }, requierePunto: true)
-    {
-        _alConfirmarPunto = alConfirmarPunto;
-        ModoManual.IsVisible = false;
-        EstadoBusquedaLabel.Text = "Escribe solo una dirección o lugar. La búsqueda usa un servicio externo.";
-    }
-
     protected override async void OnAppearing()
     {
         base.OnAppearing();
@@ -87,6 +72,8 @@ public partial class SelectorUbicacionPage : ContentPage
                 .Replace("/*CONFIG*/", config);
             Mapa.Source = new HtmlWebViewSource { Html = html, BaseUrl = OrigenLocal };
             await EsperarMapaAsync();
+            if (internet && _lista && _inicial is null && _contexto is not null)
+                await CargarEncuadreAsync(_contexto);
         }
         catch (OperationCanceledException) when (_cerrando)
         {
@@ -160,16 +147,37 @@ public partial class SelectorUbicacionPage : ContentPage
         ActualizarBotones();
     }
 
+    private async Task CargarEncuadreAsync(ContextoTerritorialMapa contexto)
+    {
+        using var espera = CancellationTokenSource.CreateLinkedTokenSource(_vida.Token);
+        espera.CancelAfter(TimeSpan.FromSeconds(6));
+        try
+        {
+            _encuadre = await BusquedaDirecciones.Instancia.ObtenerEncuadreAsync(
+                contexto, await LeerClaveAsync(espera.Token), espera.Token);
+            if (_encuadre is not { } encuadre || _cerrando || _ocupada || !string.IsNullOrWhiteSpace(Consulta.Text))
+                return;
+            string limites = JsonSerializer.Serialize(encuadre.Limites);
+            string script = FormattableString.Invariant(
+                $"window.ecoruta?.encuadrar({encuadre.Centro.Latitud:R}, {encuadre.Centro.Longitud:R}, {encuadre.Zoom}, {limites})");
+            await Mapa.EvaluateJavaScriptAsync(script).WaitAsync(espera.Token);
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or InvalidOperationException or IOException)
+        {
+            // El mapa ya dispone de un encuadre nacional.
+        }
+    }
+
     private void ActualizarBotones()
     {
-        Gps.IsEnabled = !_ocupada && !_cerrando;
-        Consulta.IsEnabled = !_ocupada && !_cerrando;
-        bool puedeElegir = (_lista || _puntoSinMapa is not null || _inicial is not null) && !_ocupada && !_cerrando;
+        bool disponible = !_ocupada && !_cerrando && !_confirmandoSalida;
+        Gps.IsEnabled = Consulta.IsEnabled = disponible;
+        bool puedeElegir = (_lista || _puntoSinMapa is not null || _inicial is not null) && disponible;
+        ConsultarZona.IsVisible = !PanelZona.IsVisible;
         ConsultarZona.IsEnabled = puedeElegir;
-        ModoManual.IsEnabled = puedeElegir || (!_requierePunto && !_ocupada && !_cerrando);
-        Confirmar.IsEnabled = !_ocupada && !_cerrando && (!_requierePunto || _puntoPreparado is not null) &&
-            SeleccionUbicacion.Crear(_puntoPreparado, Zona.SelectedItem as string, Sector.Text) is not null;
-        Confirmar.Text = _puntoPreparado is null ? "Confirmar zona" : "Confirmar ubicación";
+        ModoManual.IsVisible = Connectivity.Current.NetworkAccess == NetworkAccess.Internet && !PanelZona.IsVisible;
+        ModoManual.IsEnabled = puedeElegir;
+        Confirmar.IsEnabled = AplicarTerritorio.IsEnabled = puedeElegir;
     }
 
     private async Task<PuntoRecogida?> LeerPuntoAsync()
@@ -182,43 +190,30 @@ public partial class SelectorUbicacionPage : ContentPage
         return PuntoRecogida.LeerSeleccion(mensaje, _sesion);
     }
 
-    private void MostrarZona(string titulo, string detalle)
+    private void PrepararPunto(PuntoRecogida punto)
     {
-        PanelZona.IsVisible = true;
-        TituloZona.Text = titulo;
-        DetalleZona.Text = detalle;
-        ActualizarBotones();
-    }
-
-    private void PrepararPunto(PuntoRecogida? punto)
-    {
-        if (punto == _puntoPreparado)
-            return;
-        _revision++;
         _puntoPreparado = punto;
-        _zonaSugeridaEnConflicto = null;
-        if (_conservarZonaFormulario)
-            _consultaRealizada = false;
-        if (Zona.IsEnabled && !_conservarZonaFormulario)
-            Zona.SelectedItem = null;
+        _sugerencia = null;
+        PanelZona.IsVisible = false;
     }
 
-    private void Zona_Cambiada(object? sender, EventArgs e)
+    private async void ConsultarZona_Clicked(object? sender, EventArgs e) => await RevisarPuntoAsync(consultar: true);
+    private async void ModoManual_Clicked(object? sender, EventArgs e) => await RevisarPuntoAsync(consultar: false);
+    private async void Confirmar_Clicked(object? sender, EventArgs e) => await RevisarPuntoAsync(consultar: false, confirmar: true);
+    private async void AplicarTerritorio_Clicked(object? sender, EventArgs e) =>
+        await RevisarPuntoAsync(consultar: false, confirmar: true, aplicar: true);
+    private void RevisarPunto_Clicked(object? sender, EventArgs e)
     {
-        if (!_actualizandoZona)
-            _revision++;
-        Sector.IsVisible = Zona.SelectedItem as string == "Otra zona";
+        if (_ocupada || _cerrando || _confirmandoSalida)
+            return;
+        AvisarPuntoCambiado(_puntoPreparado);
+        Estado.Text = "Ajusta el marcador o usa el GPS para elegir otro punto.";
         ActualizarBotones();
     }
 
-    private void Sector_Cambiado(object? sender, TextChangedEventArgs e) => ActualizarBotones();
-
-    private async void ConsultarZona_Clicked(object? sender, EventArgs e) => await PrepararZonaAsync(true);
-    private async void ModoManual_Clicked(object? sender, EventArgs e) => await PrepararZonaAsync(false);
-
-    private async Task PrepararZonaAsync(bool consultar)
+    private async Task RevisarPuntoAsync(bool consultar, bool confirmar = false, bool aplicar = false)
     {
-        if (_cerrando || _ocupada)
+        if (_cerrando || _ocupada || _confirmandoSalida)
             return;
         _ocupada = true;
         DetenerBusqueda();
@@ -226,100 +221,51 @@ public partial class SelectorUbicacionPage : ContentPage
         ActualizarBotones();
         try
         {
-            var punto = await LeerPuntoAsync();
-            if ((consultar || _requierePunto) && punto is null)
+            if (await LeerPuntoAsync() is not { } punto)
             {
                 Estado.Text = "Elige primero un punto válido en el mapa.";
                 return;
             }
-            PrepararPunto(punto);
-
-            if (_alConfirmarPunto is not null && punto is not null)
-            {
-                await CerrarAsync(null, punto);
+            if (_cerrando || _confirmandoSalida)
                 return;
-            }
-
-            if (!Zona.IsEnabled)
+            if (confirmar)
             {
-                if (await ConfirmarConZonaDelFormularioAsync(punto))
-                    return;
-                MostrarZona("Zona de la jornada", "Para cambiarla, el gestor debe cancelar primero la jornada activa.");
-                return;
-            }
-            if (!consultar || Connectivity.Current.NetworkAccess != NetworkAccess.Internet || punto == _inicial || (_consultaRealizada && punto == _ultimoConsultado))
-            {
-                if (_zonaSugeridaEnConflicto is { } sugerida)
+                if (punto != _puntoPreparado)
                 {
-                    MostrarDiscrepancia(sugerida);
+                    AvisarPuntoCambiado(punto);
                     return;
                 }
-                if (await ConfirmarConZonaDelFormularioAsync(punto))
-                    return;
-                MostrarZona("Confirma tu zona", "Selecciona la zona que corresponde al punto o a la referencia.");
+                if (!aplicar || (_puedeCambiarTerritorio && _sugerencia is not null))
+                    await CerrarAsync(punto, aplicar ? _sugerencia : null);
                 return;
             }
 
-            MostrarZona("Buscando zona…", "También puedes seleccionar tu zona manualmente.");
-            int revision = _revision;
+            PrepararPunto(punto);
+            if (!consultar || Connectivity.Current.NetworkAccess != NetworkAccess.Internet)
+            {
+                await CerrarAsync(punto);
+                return;
+            }
+
             BuscandoZona.IsVisible = BuscandoZona.IsRunning = true;
-            var resultado = await Services.BusquedaDirecciones.Instancia.SugerirZonaAsync(
-                punto!, await LeerClaveAsync(_vida.Token), _vida.Token);
+            Estado.Text = "Consultando el territorio del punto…";
+            var resultado = await BusquedaDirecciones.Instancia.SugerirTerritorioAsync(punto,
+                await ServicioTerritorial.Instancia.CargarAsync(), await LeerClaveAsync(_vida.Token), _vida.Token);
             var vigente = await LeerPuntoAsync();
-            if (_cerrando)
+            if (_cerrando || _confirmandoSalida)
                 return;
             if (vigente != punto)
             {
-                PrepararPunto(vigente);
-                MostrarPuntoCambiado();
+                AvisarPuntoCambiado(vigente);
                 return;
             }
-            _ultimoConsultado = punto;
-            _consultaRealizada = true;
-
-            if (revision != _revision)
-            {
-                MostrarZona("Confirma tu zona", "Se conservó tu selección manual.");
-                return;
-            }
-
-            if (resultado.Zona is { } zona)
-            {
-                if (_conservarZonaFormulario && Zona.SelectedItem is string elegida)
-                {
-                    if (SeleccionUbicacion.HayDiscrepancia(elegida, zona))
-                    {
-                        _zonaSugeridaEnConflicto = zona;
-                        MostrarDiscrepancia(zona);
-                        return;
-                    }
-                    if (await ConfirmarConZonaDelFormularioAsync(punto))
-                        return;
-                }
-                _actualizandoZona = true;
-                try { Zona.SelectedItem = zona; }
-                finally { _actualizandoZona = false; }
-                MostrarZona($"Zona sugerida: {zona}", "Confirma que corresponde al punto. Puedes corregir la sugerencia.");
-                return;
-            }
-
-            if (await ConfirmarConZonaDelFormularioAsync(punto))
-                return;
-
-            MostrarZona("Necesitamos confirmar tu zona", resultado.Estado switch
-            {
-                Services.EstadoBusqueda.Limite => "La búsqueda alcanzó su límite. Elige la zona manualmente.",
-                Services.EstadoBusqueda.SinResultados => "El mapa no identificó una zona clara del catálogo. Elígela manualmente.",
-                _ => "La sugerencia no está disponible. Elige la zona manualmente."
-            });
+            MostrarTerritorio(resultado.Estado, resultado.Territorio);
         }
         catch (OperationCanceledException) when (_cerrando) { }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or TimeoutException)
         {
-            if (_alConfirmarPunto is null)
-                MostrarZona("Necesitamos confirmar tu zona", "Elige la zona manualmente o vuelve al formulario.");
-            else
-                Estado.Text = "No se pudo confirmar el punto. Inténtalo de nuevo o vuelve al formulario.";
+            if (!_cerrando)
+                Estado.Text = "No se pudo consultar el punto. Intenta de nuevo o usa el punto sin consultar.";
         }
         finally
         {
@@ -329,63 +275,36 @@ public partial class SelectorUbicacionPage : ContentPage
         }
     }
 
-    private async Task<bool> ConfirmarConZonaDelFormularioAsync(PuntoRecogida? punto)
+    private void MostrarTerritorio(EstadoBusqueda resultado, TerritorioGeocodificado? sugerencia)
     {
-        if (!_conservarZonaFormulario || punto is null ||
-            SeleccionUbicacion.Crear(punto, Zona.SelectedItem as string, Sector.Text) is not { } seleccion)
-            return false;
-        await CerrarAsync(seleccion);
-        return true;
-    }
-
-    private void MostrarDiscrepancia(string sugerida) =>
-        MostrarZona($"Posible discrepancia · Sugerencia: {sugerida}",
-            "Revisa la zona de recogida y confirma la correcta. La sugerencia es aproximada.");
-
-    private void MostrarPuntoCambiado()
-    {
-        if (_conservarZonaFormulario)
-        {
-            PanelZona.IsVisible = false;
-            Estado.Text = "El punto cambió. Pulsa Usar este punto para continuar con el marcador actualizado.";
-        }
-        else
-            MostrarZona("El punto cambió", "Usa el punto actualizado para sugerir una zona o elígela manualmente.");
-    }
-
-    private async void Confirmar_Clicked(object? sender, EventArgs e)
-    {
-        if (_ocupada || _cerrando)
-            return;
-        _ocupada = true;
-        DetenerBusqueda();
-        OcultarResultados();
-        ActualizarBotones();
-        try
-        {
-            var punto = await LeerPuntoAsync();
-            if (punto != _puntoPreparado)
+        bool coincide = _contexto is not null && sugerencia?.Coincide(_contexto) == true;
+        bool cambio = sugerencia?.IndicaCambio(_contexto) == true;
+        _sugerencia = _puedeCambiarTerritorio && sugerencia?.PermiteAplicar(_contexto) == true ? sugerencia : null;
+        Estado.Text = "Revisa el punto antes de continuar.";
+        TituloZona.Text = sugerencia is null ? "Territorio sin confirmar"
+            : coincide ? "Coincide con tu selección" : cambio ? "Posible discrepancia territorial" : "Territorio sugerido";
+        DetalleZona.Text = sugerencia is null
+            ? resultado switch
             {
-                PrepararPunto(punto);
-                MostrarPuntoCambiado();
-                return;
+                EstadoBusqueda.Limite => "Se alcanzó el límite de consultas. Puedes conservar el punto y elegir el territorio manualmente.",
+                EstadoBusqueda.SinResultados => "El servicio no encontró una coincidencia clara con el catálogo ONE 2021.",
+                _ => "La consulta no está disponible. Puedes conservar el punto y elegir el territorio manualmente."
             }
-            if ((!_requierePunto || punto is not null) &&
-                SeleccionUbicacion.Crear(punto, Zona.SelectedItem as string, Sector.Text) is { } seleccion)
-                await CerrarAsync(seleccion);
-        }
-        catch (OperationCanceledException) when (_cerrando) { }
-        catch (Exception ex) when (ex is IOException or InvalidOperationException or TimeoutException)
-        {
-            Estado.Text = "No se pudo confirmar. Inténtalo de nuevo o vuelve al formulario.";
-        }
-        finally
-        {
-            _ocupada = false;
-            ActualizarBotones();
-        }
+            : $"{sugerencia.Nombre}. " + (cambio && !_puedeCambiarTerritorio
+                ? "El territorio está bloqueado en este formulario. Revisa el punto antes de continuar."
+                : "Es una sugerencia geográfica. Puedes mantener tu selección o volver a ajustar el punto.");
+        AplicarTerritorio.IsVisible = _sugerencia is not null;
+        Confirmar.Text = _contexto is null ? "Usar solo el punto" : "Usar punto y mantener mi selección";
+        PanelZona.IsVisible = true;
     }
 
+    private void AvisarPuntoCambiado(PuntoRecogida? punto)
+    {
+        _puntoPreparado = punto;
+        _sugerencia = null;
+        PanelZona.IsVisible = false;
+        Estado.Text = "El marcador cambió. Confirma el nuevo punto cuando esté listo.";
+    }
     private async Task<bool> ColocarPuntoAsync(PuntoRecogida punto)
     {
         string operacion = Guid.NewGuid().ToString("N");
@@ -419,32 +338,46 @@ public partial class SelectorUbicacionPage : ContentPage
         }
     }
 
-    private async void Volver_Clicked(object? sender, EventArgs e)
-    {
-        try { await CerrarAsync(null); }
-        catch (InvalidOperationException ex)
-        {
-            Debug.WriteLine(ex);
-            Estado.Text = "No se pudo cerrar el selector. Inténtalo de nuevo.";
-        }
-    }
+    private async void Volver_Clicked(object? sender, EventArgs e) => await ConfirmarSalidaAsync();
 
     protected override bool OnBackButtonPressed()
     {
-        if (_cerrando)
-            return true;
-
-        _cerrando = true;
-        DetenerBusqueda();
-        _vida.Cancel();
-        return base.OnBackButtonPressed();
+        _ = ConfirmarSalidaAsync();
+        return true;
     }
 
-    private async Task CerrarAsync(SeleccionUbicacion? seleccion, PuntoRecogida? punto = null)
+    private async Task ConfirmarSalidaAsync()
+    {
+        if (_cerrando || _confirmandoSalida)
+            return;
+        _confirmandoSalida = true;
+        ActualizarBotones();
+        try
+        {
+            var punto = _puntoPreparado;
+            try { punto = await LeerPuntoAsync(); }
+            catch (Exception ex) when (ex is InvalidOperationException or TimeoutException or IOException) { }
+            if (punto != _inicial && !await DisplayAlertAsync("Punto sin confirmar",
+                "Si sales, conservarás la ubicación anterior del formulario.", "Descartar punto", "Seguir en el mapa"))
+                return;
+
+            await CerrarAsync(null);
+        }
+        catch (InvalidOperationException)
+        {
+            Estado.Text = "No se pudo cerrar el selector. Inténtalo de nuevo.";
+        }
+        finally
+        {
+            _confirmandoSalida = false;
+            ActualizarBotones();
+        }
+    }
+
+    private async Task CerrarAsync(PuntoRecogida? punto, TerritorioGeocodificado? sugerencia = null)
     {
         if (_cerrando || Navigation.ModalStack.LastOrDefault() != this)
             return;
-
         _cerrando = true;
         try { await Navigation.PopModalAsync(); }
         catch
@@ -454,9 +387,7 @@ public partial class SelectorUbicacionPage : ContentPage
         }
         DetenerBusqueda();
         _vida.Cancel();
-        if (seleccion is not null)
-            _alConfirmar(seleccion);
         if (punto is not null)
-            _alConfirmarPunto?.Invoke(punto);
+            _alConfirmar(punto, sugerencia);
     }
 }
