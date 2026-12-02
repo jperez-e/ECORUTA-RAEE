@@ -26,7 +26,10 @@ internal sealed partial class JornadaService
                 .OrderByDescending(j => j.FechaCreacion)
                 .ThenByDescending(j => j.Id)
                 .ToList();
-            panel = new PanelJornadas(umbrales, zonas, jornadas, sinZona, sinUbicacion);
+            panel = new PanelJornadas(umbrales, zonas, jornadas, sinZona, sinUbicacion)
+            {
+                Resumenes = LeerResumenesGestion(connection)
+            };
         });
         return panel;
     }
@@ -42,7 +45,10 @@ internal sealed partial class JornadaService
                 ? LeerDisponibles(connection, zona)
                 : new List<SolicitudRecoleccion>();
             vista = new VistaPreviaJornada(
-                ResumirZona(zona.Trim(), solicitudes, LeerUmbrales(connection)), solicitudes);
+                ResumirZona(zona.Trim(), solicitudes, LeerUmbrales(connection)), solicitudes)
+            {
+                Unidades = LeerUnidadesCandidatas(connection, "s.MunicipioTerritorialId IS NULL AND trim(s.Zona) = ? COLLATE NOCASE", zona.Trim())
+            };
         });
         return vista;
     }
@@ -102,10 +108,14 @@ internal sealed partial class JornadaService
             if (jornada is not null && (jornada.Estado == JornadaRecoleccion.Programada || incluirRutaCancelada))
                 LeerRuta(connection, jornada);
             if (incluirUnidades && jornada is not null)
-                jornada.UnidadesEquipos = connection.ExecuteScalar<long>("""
-                    SELECT COALESCE(SUM(r.Cantidad),0) FROM Residuos r
+            {
+                jornada.UnidadesPorSolicitud = connection.Query<UnidadesSolicitud>("""
+                    SELECT r.SolicitudId, SUM(r.Cantidad) AS Unidades FROM Residuos r
                     JOIN JornadaSolicitudes js ON js.SolicitudId = r.SolicitudId WHERE js.JornadaId = ?
-                    """, id);
+                    GROUP BY r.SolicitudId
+                    """, id).ToDictionary(f => f.SolicitudId, f => f.Unidades);
+                jornada.UnidadesEquipos = jornada.UnidadesPorSolicitud.Values.Sum();
+            }
         });
         return jornada;
     }
@@ -255,7 +265,8 @@ internal sealed partial class JornadaService
             ? EstadoOrdenCampo.Desactualizado : EstadoOrdenCampo.Pendiente;
         return new(new ResumenJornadaCampo(jornada.Id, jornada.Zona, jornada.FechaProgramada, filas.Count,
                 filas.Sum(p => p.Unidades), filas.Sum(p => p.PesoTotalEstimado), estado,
-                filas.Count(p => p.UbicacionPendiente), filas.Count(p => !p.TieneTelefono), jornada.MunicipioTerritorialId), vigente,
+                filas.Count(p => p.UbicacionPendiente), filas.Count(p => !p.TieneTelefono), jornada.MunicipioTerritorialId,
+                vigente ? (MetodoRuta?)jornada.MetodoRuta : null), vigente,
             (vigente ? ordenadas : filas).Select(p => new ParadaCampo(p, p.Unidades)).ToArray(), []);
     }
 

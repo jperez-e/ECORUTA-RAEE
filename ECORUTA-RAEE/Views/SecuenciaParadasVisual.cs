@@ -5,7 +5,8 @@ using static ECORUTA_RAEE.Views.TarjetasDemo;
 namespace ECORUTA_RAEE.Views;
 
 public sealed record ItemParadaVisual(int? Posicion, string Titulo, string Descripcion,
-    ICommand? Comando = null, object? Parametro = null);
+    ICommand? Comando = null, object? Parametro = null, string Accion = "Ver parada",
+    ICommand? ComandoSecundario = null, string? AccionSecundaria = null, bool ConectarSiguiente = false);
 
 /// <summary>Secuencia virtualizada. Las posiciones proceden del orden vigente entregado por la pantalla.</summary>
 public sealed class SecuenciaParadasVisual : CollectionView
@@ -40,15 +41,34 @@ public sealed class SecuenciaParadasVisual : CollectionView
                 AplicarTono(insignia, numero, TonoVisual.Verde);
                 punto = insignia;
             }
+            punto.VerticalOptions = LayoutOptions.Start;
+            if (parada.Posicion is > 0 && parada.ConectarSiguiente)
+            {
+                var eje = new Grid { RowDefinitions = { new(GridLength.Auto), new(GridLength.Star) } };
+                var linea = new BoxView { WidthRequest = 2, HorizontalOptions = LayoutOptions.Center,
+                    Margin = new Thickness(0, 4, 0, 0) };
+                linea.SetAppThemeColor(BoxView.ColorProperty, ColorRecurso("FieldOutline"), ColorRecurso("NightFieldOutline"));
+                AutomationProperties.SetIsInAccessibleTree(linea, false);
+                eje.Add(punto);
+                eje.Add(linea, row: 1);
+                punto = eje;
+            }
             var tarjeta = new VerticalStackLayout { Spacing = Espacio, Children = { Texto(parada.Titulo, "VisualLabelStrong") } };
             if (!string.IsNullOrWhiteSpace(parada.Descripcion))
                 tarjeta.Add(Texto(parada.Descripcion));
             if (parada.Comando is not null)
-                tarjeta.Add(new Button
+            {
+                var principal = new Button
                 {
-                    Text = "Ver parada", Style = Estilo("AccionVisual"),
+                    Text = parada.Accion, Style = Estilo("AccionVisual"),
                     Command = parada.Comando, CommandParameter = parada.Parametro
-                });
+                };
+                tarjeta.Add(parada.ComandoSecundario is null ? principal : Distribuir(principal, new Button
+                {
+                    Text = parada.AccionSecundaria, Style = Estilo("QuietAction"),
+                    Command = parada.ComandoSecundario, CommandParameter = parada.Parametro
+                }));
+            }
             Content = Fila(punto, Tarjeta(tarjeta));
             Margin = new Thickness(0, 0, 0, Espacio);
         }

@@ -15,7 +15,10 @@ internal sealed partial class JornadaService
         await db.RunInTransactionAsync(c =>
         {
             var solicitudes = LeerCandidatasMunicipio(c, municipioId);
-            resultado = new(ResumirMunicipio(territorio, solicitudes, LeerUmbrales(c)), solicitudes);
+            resultado = new(ResumirMunicipio(territorio, solicitudes, LeerUmbrales(c)), solicitudes)
+            {
+                Unidades = LeerUnidadesCandidatas(c, "s.MunicipioTerritorialId = ?", municipioId)
+            };
         });
         return resultado;
     }

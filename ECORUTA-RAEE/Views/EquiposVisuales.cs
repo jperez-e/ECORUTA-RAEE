@@ -6,6 +6,9 @@ namespace ECORUTA_RAEE.Views;
 
 public sealed class ResumenEquiposVisual : ContentView
 {
+    public static readonly BindableProperty EtiquetaRegistrosProperty = Propiedad<ResumenEquiposVisual, string>(
+        nameof(EtiquetaRegistros), "Registros de equipo", (v, n) => v._registros.Etiqueta = n);
+    public string EtiquetaRegistros { get => (string)GetValue(EtiquetaRegistrosProperty); set => SetValue(EtiquetaRegistrosProperty, value); }
     public static readonly BindableProperty RegistrosProperty = Propiedad<ResumenEquiposVisual, int>(
         nameof(Registros), 0, (v, n) => v._registros.Valor = n);
     public static readonly BindableProperty UnidadesProperty = Propiedad<ResumenEquiposVisual, long>(

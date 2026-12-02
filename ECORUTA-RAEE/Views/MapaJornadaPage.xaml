@@ -2,31 +2,38 @@
 <ContentPage Style="{StaticResource CanvasVisual}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:views="clr-namespace:ECORUTA_RAEE.Views"
+             xmlns:models="clr-namespace:ECORUTA_RAEE.Models"
              x:Class="ECORUTA_RAEE.Views.MapaJornadaPage"
+             x:Name="PaginaMapa"
+             x:DataType="models:MapaJornada"
              Title="Mapa de la jornada">
     <Grid Padding="{StaticResource ScreenInsets}" RowDefinitions="Auto,3*,2*,Auto" RowSpacing="7">
         <VerticalStackLayout Spacing="3">
             <views:EncabezadoSecundario Titulo="{Binding Titulo}" Volver="Volver_Clicked" />
-            <Label Text="{Binding Estado}" Style="{StaticResource TextoVisual}" />
-            <Label Text="{Binding Metodo}" Style="{StaticResource TextoVisual}" />
+            <Label Text="{Binding Estado}" Style="{StaticResource VisualLabelStrong}" />
+            <Label x:Name="ResumenParadas" Style="{StaticResource FieldLabel}" />
+            <Label Text="{Binding Metodo}" Style="{StaticResource VisualCaption}" />
             <Label x:Name="Aviso" IsVisible="False" TextColor="{AppThemeBinding Light={StaticResource WarningText}, Dark={StaticResource NightAmber}}" />
             <Label x:Name="EstadoMapa" Text="Cargando jornada…" Style="{StaticResource TextoVisual}" />
+            <views:IndicadorCargaVisual x:Name="CargandoMapa" Mensaje="Preparando el mapa…" />
         </VerticalStackLayout>
         <WebView x:Name="Mapa" Grid.Row="1" Navigating="Mapa_Navigating" SemanticProperties.Hint="También puedes consultar las paradas en el listado debajo del mapa."
                  UserAgent="EcoRuta-RAEE/1.0 (INF-4316; MAUI Android)" />
         <CollectionView Grid.Row="2" ItemsSource="{Binding Paradas}" SelectionMode="None">
             <CollectionView.EmptyView>
-                <Label Text="Sin solicitudes para mostrar." Style="{StaticResource TextoVisual}" />
+                <views:MensajeVisual Titulo="Sin solicitudes para mostrar" Icono="punto" />
             </CollectionView.EmptyView>
             <CollectionView.ItemTemplate>
-                <DataTemplate>
+                <DataTemplate x:DataType="models:ParadaMapa">
                     <Border Style="{StaticResource TarjetaVisual}" Padding="9" Margin="0,0,0,6">
                         <VerticalStackLayout Spacing="2">
-                            <Button Text="{Binding Titulo}" Clicked="Parada_Clicked" CommandParameter="{Binding .}"
-                                    IsEnabled="{Binding Ubicada}" Style="{StaticResource AccionVisual}" />
-                            <Label Text="{Binding Direccion}" />
+                            <views:FilaInformacionVisual Titulo="{Binding Titulo}" Descripcion="{Binding Direccion}" Icono="punto" />
                             <Label Text="{Binding Detalle}" Style="{StaticResource TextoVisual}" />
                             <Label Text="{Binding Tramo}" IsVisible="{Binding MostrarTramo}" Style="{StaticResource TextoVisual}" />
+                            <Button Text="Centrar en el mapa" Clicked="Parada_Clicked" CommandParameter="{Binding .}"
+                                    IsVisible="{Binding Ubicada}"
+                                    IsEnabled="{Binding Source={x:Reference PaginaMapa}, Path=MapaListo, x:DataType=views:MapaJornadaPage}"
+                                    Style="{StaticResource AccionVisual}" />
                         </VerticalStackLayout>
                     </Border>
                 </DataTemplate>

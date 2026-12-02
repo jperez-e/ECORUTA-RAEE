@@ -175,10 +175,16 @@ internal static class PruebasJornadasTerritoriales
                 PlanificadorRutas.CalcularHuella(generada.Solicitudes) &&
             campo.Resumen.MunicipioId == "m-0204",
             "La ruta y la consulta de campo conservan exactamente las paradas seleccionadas.");
+        var resumenActivo = (await servicio.ObtenerPanelAsync()).Resumenes[activa.Id];
+        Verificar(resumenActivo.Paradas == activa.Solicitudes.Count &&
+            resumenActivo.Peso == activa.PesoTotal && resumenActivo.Orden == EstadoOrdenCampo.Vigente &&
+            resumenActivo.Metodo == MetodoRuta.VecinoMasCercano,
+            "El listado del gestor resume las asociaciones y usa el mismo criterio de vigencia que el detalle.");
         var editada = (await solicitudes.ObtenerPorIdAsync(a.Id))!;
         editada.Latitud = 18.75;
         Verificar(await solicitudes.ActualizarAsync(editada) &&
             (await servicio.ObtenerDetalleAsync(activa.Id)) is { RutaDesactualizada: true } &&
+            (await servicio.ObtenerPanelAsync()).Resumenes[activa.Id].Orden == EstadoOrdenCampo.Desactualizado &&
             await servicio.GenerarRutaAsync(activa.Id) is { Ruta: not null },
             "El cambio autorizado de coordenadas invalida la huella y permite regenerarla.");
         await db.CloseAsync();
@@ -203,6 +209,10 @@ internal static class PruebasJornadasTerritoriales
             (await servicio.ObtenerVistaMunicipalAsync("m-0204"))!.Solicitudes.Count == 4 &&
             await servicio.ObtenerConsultaCampoAsync(activa.Id) is null,
             "Cancelar conserva el historial y libera las solicitudes del municipio.");
+        var historial = await servicio.ObtenerPanelAsync();
+        Verificar(historial.Jornadas.Single(j => j.Id == activa.Id).Estado == JornadaRecoleccion.Cancelada &&
+            historial.Resumenes[activa.Id].Paradas == activa.Solicitudes.Count,
+            "La ficha cancelada conserva las paradas históricas sin reactivarlas para el recolector.");
         await auth.SalirAsync();
     }
 

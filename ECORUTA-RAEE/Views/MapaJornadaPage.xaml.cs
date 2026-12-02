@@ -17,6 +17,8 @@ public partial class MapaJornadaPage : ContentPage
     private readonly CancellationTokenSource _vida = new();
     private bool _iniciada;
     private bool _lista;
+    private bool _cerrando;
+    public bool MapaListo => _lista && !_cerrando;
 
     internal MapaJornadaPage(int jornadaId, bool consultaDeCampo = false, int? paradaInicial = null)
     {
@@ -43,15 +45,18 @@ public partial class MapaJornadaPage : ContentPage
             {
                 var fila = (await SolicitudService.Instancia.ObtenerVistaCiudadanaAsync(solicitudId)).SingleOrDefault();
                 if (fila?.Solicitud is { } s && Coordenadas.SonValidas(s))
-                    BindingContext = new MapaJornada("Ubicación de recogida", s.Estado, "",
+                    if (!_vida.IsCancellationRequested)
+                        BindingContext = new MapaJornada("Ubicación de recogida", s.Estado, "",
                         0, [new(s.Id, null, s.CodigoSolicitud, s.DireccionReferencia, s.LugarRecogida,
                             $"{s.PesoTotalEstimado:0.##} kg", null, s.Latitud, s.Longitud)]);
                 return;
             }
             if (_consultaDeCampo)
             {
-                BindingContext = await JornadaService.Instancia.ObtenerMapaCampoAsync(_jornadaId, _paradaInicial);
-                cambioDeJornada = BindingContext is null;
+                var mapaCampo = await JornadaService.Instancia.ObtenerMapaCampoAsync(_jornadaId, _paradaInicial);
+                if (!_vida.IsCancellationRequested)
+                    BindingContext = mapaCampo;
+                cambioDeJornada = mapaCampo is null;
                 return;
             }
             var jornada = await JornadaService.Instancia.ObtenerDetalleAsync(_jornadaId, incluirRutaCancelada: true);
@@ -69,18 +74,21 @@ public partial class MapaJornadaPage : ContentPage
 
         Aviso.IsVisible = datos.SinCoordenadas > 0;
         Aviso.Text = $"Ubicaciones incompletas · {datos.SinCoordenadas}. Consulta el listado y completa los puntos antes de la recogida en campo.";
+        ResumenParadas.Text = $"{datos.Paradas.Count - datos.SinCoordenadas} de {datos.Paradas.Count} puntos en el mapa";
         if (!datos.Paradas.Any(p => p.Ubicada))
         {
             EstadoMapa.Text = "No hay puntos para ubicar en el mapa.";
             return;
         }
 
+        CargandoMapa.Ocupado = true;
         try
         {
             bool internet = Connectivity.Current.NetworkAccess == NetworkAccess.Internet;
-            EstadoMapa.Text = internet ? "Cargando mapa…" : "Sin conexión. Puedes consultar todas las paradas.";
-            var recursos = await Task.WhenAll(LeerAsync("ruta.html"), LeerAsync("Leaflet/leaflet.css"),
-                LeerAsync("Leaflet/leaflet.js"), LeerAsync("ruta.js"));
+            EstadoMapa.Text = internet ? "" : "Sin conexión. Puedes consultar todas las paradas.";
+            var token = _vida.Token;
+            var recursos = await Task.WhenAll(LeerAsync("ruta.html", token), LeerAsync("Leaflet/leaflet.css", token),
+                LeerAsync("Leaflet/leaflet.js", token), LeerAsync("ruta.js", token));
             _vida.Token.ThrowIfCancellationRequested();
             string config = JsonSerializer.Serialize(new { sesion = _sesion, internet, paradas = datos.Paradas },
                 new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
@@ -97,23 +105,27 @@ public partial class MapaJornadaPage : ContentPage
                 _lista = sesion == _sesion || sesion == JsonSerializer.Serialize(_sesion);
             }
             Todas.IsEnabled = true;
+            OnPropertyChanged(nameof(MapaListo));
             if (_paradaInicial is int id && datos.Paradas.Any(p => p.Id == id && p.Ubicada))
                 await EjecutarMapaAsync(FormattableString.Invariant($"centrar({id})"));
             if (internet)
-                EstadoMapa.Text = "Toca un marcador o elige una parada del listado.";
+                EstadoMapa.Text = datos.Paradas.Any(p => p.Orden.HasValue)
+                    ? "Los números indican el orden guardado. Las líneas son tramos rectos."
+                    : "Los marcadores identifican ubicaciones individuales.";
         }
         catch (OperationCanceledException) when (_vida.IsCancellationRequested) { }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or OperationCanceledException)
         {
             EstadoMapa.Text = "No se pudo mostrar el mapa. El listado sigue disponible.";
         }
+        finally { CargandoMapa.Ocupado = false; }
     }
 
-    private static async Task<string> LeerAsync(string nombre)
+    private static async Task<string> LeerAsync(string nombre, CancellationToken cancelar)
     {
         using var archivo = await FileSystem.OpenAppPackageFileAsync("Mapa/" + nombre);
         using var lector = new StreamReader(archivo);
-        return await lector.ReadToEndAsync();
+        return await lector.ReadToEndAsync(cancelar);
     }
 
     private async void Mapa_Navigating(object? sender, WebNavigatingEventArgs e)
@@ -149,17 +161,31 @@ public partial class MapaJornadaPage : ContentPage
         catch (Exception) { EstadoMapa.Text = "No se pudo centrar el mapa. Consulta el listado."; }
     }
 
-    private async void Volver_Clicked(object? sender, EventArgs e)
+    private async void Volver_Clicked(object? sender, EventArgs e) => await CerrarAsync();
+
+    private async Task CerrarAsync()
     {
-        if (_vida.IsCancellationRequested)
+        if (_cerrando || !ReferenceEquals(Navigation.ModalStack.LastOrDefault(), this))
             return;
+        _cerrando = true;
         _vida.Cancel();
+        _lista = false;
+        OnPropertyChanged(nameof(MapaListo));
+        Mapa.Navigating -= Mapa_Navigating;
+        Mapa.Source = new UrlWebViewSource { Url = Origen };
         await Navigation.PopModalAsync();
     }
 
     protected override bool OnBackButtonPressed()
     {
-        _vida.Cancel();
-        return base.OnBackButtonPressed();
+        _ = CerrarAsync();
+        return true;
+    }
+
+    protected override void OnHandlerChanged()
+    {
+        base.OnHandlerChanged();
+        if (Handler is null && _iniciada)
+            _vida.Cancel();
     }
 }

@@ -1,164 +1,51 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<ContentPage
-    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
-    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-    xmlns:vm="clr-namespace:ECORUTA_RAEE.ViewModels"
-    xmlns:views="clr-namespace:ECORUTA_RAEE.Views"
-    x:Class="ECORUTA_RAEE.Views.JornadasPage"
-    Title="Jornadas" Style="{StaticResource CanvasVisual}">
-    <ScrollView x:Name="Listado">
-        <VerticalStackLayout Padding="{StaticResource ScreenInsets}" Spacing="{StaticResource SpaceGroup}">
-            <Border Style="{StaticResource CabeceraVisual}">
-                <VerticalStackLayout Spacing="6">
-                    <Label Text="Planifica las recogidas" Style="{StaticResource OnGreen}" FontSize="25" SemanticProperties.HeadingLevel="Level1" />
-                    <Grid ColumnDefinitions="*,*" RowDefinitions="Auto" ColumnSpacing="8" RowSpacing="8">
-                        <views:MetricaVisual Etiqueta="Grupos listos" Icono="listo" Valor="{Binding ZonasListas}" />
-                        <views:MetricaVisual Grid.Column="1" Etiqueta="Programadas" Icono="calendario" Tono="azul" Valor="{Binding JornadasProgramadas}" />
-                    </Grid>
-                </VerticalStackLayout>
-            </Border>
-            <ActivityIndicator IsVisible="{Binding Ocupado}" IsRunning="{Binding Ocupado}"
-                               Color="{StaticResource PrimaryGreen}" SemanticProperties.Description="Procesando jornadas" />
-            <Button x:Name="Configurar" Text="Criterios de programación" Clicked="Configurar_Clicked" Style="{StaticResource AccionVisual}" />
-            <Label Text="{Binding CriteriosVigentes}" Style="{StaticResource TextoVisual}" />
-            <Label Text="Basta alcanzar el mínimo de solicitudes elegibles o el mínimo de peso."
-                   Style="{StaticResource TextoVisual}" />
-            <Border x:Name="Umbrales" IsVisible="False" Style="{StaticResource TarjetaVisual}" Padding="{StaticResource CardPadding}">
-                <VerticalStackLayout Spacing="8">
-                    <Label Text="Umbrales por municipio o zona histórica" FontAttributes="Bold" TextColor="{AppThemeBinding Light={StaticResource ForestGreen}, Dark={StaticResource NightInk}}" />
-                    <Label Text="Se puede programar una jornada al alcanzar cualquiera de los dos mínimos."
-                           Style="{StaticResource TextoVisual}" />
-                    <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                        <VerticalStackLayout Spacing="4">
-                            <Label Text="Solicitudes" Style="{StaticResource TextoVisual}" />
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:views="clr-namespace:ECORUTA_RAEE.Views"
+             xmlns:vm="clr-namespace:ECORUTA_RAEE.ViewModels"
+             x:Class="ECORUTA_RAEE.Views.JornadasPage" x:DataType="vm:JornadasViewModel"
+             Title="Jornadas" Style="{StaticResource CanvasVisual}">
+    <Grid RowDefinitions="Auto,*" Padding="{StaticResource ScreenInsets}" RowSpacing="{StaticResource SpaceInline}">
+        <VerticalStackLayout Spacing="{StaticResource SpaceInline}">
+            <views:SelectorSegmentadoVisual x:Name="Selector" />
+            <views:PanelExpandibleVisual x:Name="Filtros" Titulo="Filtros y criterios">
+                <views:PanelExpandibleVisual.Cuerpo>
+                    <ScrollView MaximumHeightRequest="172">
+                        <VerticalStackLayout Spacing="{StaticResource SpaceInline}" IsEnabled="{Binding PuedeInteractuar}">
                             <views:MarcoCampo>
-                                <Entry Text="{Binding CantidadTexto, Mode=TwoWay}"
-                                   SemanticProperties.Description="Mínimo de solicitudes"
-                                   Keyboard="Numeric" ReturnType="Done" Style="{StaticResource CampoVisual}" />
+                                <Picker Title="Provincia o zona histórica" ItemsSource="{Binding FiltrosTerritoriales}"
+                                        SelectedItem="{Binding FiltroTerritorial, Mode=TwoWay}"
+                                        ItemDisplayBinding="{Binding Nombre, x:DataType=vm:FiltroJornadas}"
+                                        SemanticProperties.Description="Filtrar grupos por provincia o zona histórica" />
                             </views:MarcoCampo>
+                            <views:PanelExpandibleVisual Titulo="Umbrales de programación">
+                                <views:PanelExpandibleVisual.Cuerpo>
+                                    <VerticalStackLayout Spacing="{StaticResource SpaceInline}">
+                                        <Label Text="Basta alcanzar uno de estos mínimos." Style="{StaticResource TextoVisual}" />
+                                        <Label Text="Solicitudes elegibles" Style="{StaticResource FieldLabel}" />
+                                        <views:MarcoCampo Error="{Binding ErrorUmbrales}">
+                                            <Entry Text="{Binding CantidadTexto}" Keyboard="Numeric"
+                                                   SemanticProperties.Description="Mínimo de solicitudes elegibles" />
+                                        </views:MarcoCampo>
+                                        <Label Text="Peso estimado (kg)" Style="{StaticResource FieldLabel}" />
+                                        <views:MarcoCampo Error="{Binding ErrorUmbrales}">
+                                            <Entry Text="{Binding PesoTexto}" Keyboard="Numeric"
+                                                   SemanticProperties.Description="Peso mínimo en kilogramos" />
+                                        </views:MarcoCampo>
+                                        <Label Text="{Binding ErrorUmbrales}" Style="{StaticResource FieldError}" />
+                                        <Button Text="Guardar umbrales" Command="{Binding GuardarUmbralesCommand}" Style="{StaticResource AccionVisual}" />
+                                    </VerticalStackLayout>
+                                </views:PanelExpandibleVisual.Cuerpo>
+                            </views:PanelExpandibleVisual>
                         </VerticalStackLayout>
-                        <VerticalStackLayout Grid.Column="1" Spacing="4">
-                            <Label Text="Peso (kg)" Style="{StaticResource TextoVisual}" />
-                            <views:MarcoCampo>
-                                <Entry Text="{Binding PesoTexto, Mode=TwoWay}"
-                                   SemanticProperties.Description="Peso mínimo en kilogramos"
-                                   Keyboard="Numeric" ReturnType="Done" Style="{StaticResource CampoVisual}" />
-                            </views:MarcoCampo>
-                        </VerticalStackLayout>
-                    </Grid>
-                    <Border IsVisible="{Binding HayErrorUmbrales}" Style="{StaticResource PanelVisual}" BackgroundColor="{AppThemeBinding Light={StaticResource ErrorBackground}, Dark={StaticResource NightErrorSurface}}">
-                        <Label Text="{Binding ErrorUmbrales}" TextColor="{AppThemeBinding Light={StaticResource ErrorColor}, Dark={StaticResource NightError}}" />
-                    </Border>
-                    <Border IsVisible="{Binding HayAvisoUmbrales}" Style="{StaticResource PanelVisual}" BackgroundColor="{StaticResource SuccessBackground}">
-                        <Label Text="{Binding AvisoUmbrales}" TextColor="{AppThemeBinding Light={StaticResource PrimaryGreen}, Dark={StaticResource NightGreen}}" />
-                    </Border>
-                    <Button Text="Guardar umbrales" Command="{Binding GuardarUmbralesCommand}"
-                            IsEnabled="{Binding PuedeInteractuar}" Style="{StaticResource AccionVisual}" />
-                </VerticalStackLayout>
-            </Border>
-
-            <Label Text="Disponibilidad por municipio o zona histórica" Style="{StaticResource TituloVisual}" SemanticProperties.HeadingLevel="Level2" />
-            <views:MarcoCampo>
-                <Picker Title="Filtrar grupos por provincia" ItemsSource="{Binding FiltrosTerritoriales}"
-                        ItemDisplayBinding="{Binding Nombre, x:DataType=vm:FiltroJornadas}"
-                        SelectedItem="{Binding FiltroTerritorial, Mode=TwoWay}"
-                        SemanticProperties.Description="Filtrar disponibilidad por provincia, Distrito Nacional o zonas históricas" />
-            </views:MarcoCampo>
-            <Label Text="{Binding ZonasProximas, StringFormat='{0} grupos próximos al umbral en total'}" Style="{StaticResource TextoVisual}" />
-            <Label IsVisible="{Binding HaySolicitudesSinZona}"
-                   Text="{Binding SolicitudesSinZonaVisibles}"
-                   Style="{StaticResource TextoVisual}" />
-            <Label Text="{Binding UbicacionesPendientes, StringFormat='Ubicación por completar en solicitudes pendientes · {0}'}"
-                   Style="{StaticResource TextoVisual}" />
-            <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Zonas}">
-                <BindableLayout.EmptyView>
-                    <Border Style="{StaticResource PanelVisual}"><Label Text="No hay solicitudes elegibles para este filtro." Style="{StaticResource TextoVisual}" /></Border>
-                </BindableLayout.EmptyView>
-                <BindableLayout.ItemTemplate>
-                    <DataTemplate>
-                        <Border Style="{StaticResource TarjetaVisual}" Padding="{StaticResource CardPadding}">
-                            <VerticalStackLayout Spacing="10">
-                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                                    <Image Source="ui_punto.png" HeightRequest="32" WidthRequest="32" />
-                                    <Label Grid.Column="1" Text="{Binding Datos.ZonaVisible}" Style="{StaticResource TituloVisual}" VerticalOptions="Center" />
-                                </Grid>
-                                <Label Text="{Binding Datos.TipoAgrupacion}" Style="{StaticResource TextoVisual}" />
-                                <Border Style="{StaticResource PanelVisual}" HorizontalOptions="Start">
-                                    <Border.Triggers>
-                                        <DataTrigger TargetType="Border" Binding="{Binding Lista}" Value="True">
-                                            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource SuccessBackground}, Dark={StaticResource NightRaised}}" />
-                                        </DataTrigger>
-                                        <DataTrigger TargetType="Border" Binding="{Binding Proxima}" Value="True">
-                                            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource WarningBackground}, Dark={StaticResource NightWarningSurface}}" />
-                                        </DataTrigger>
-                                    </Border.Triggers>
-                                    <Label Text="{Binding Estado}" FontAttributes="Bold" TextColor="{AppThemeBinding Light={StaticResource ForestGreen}, Dark={StaticResource NightInk}}">
-                                        <Label.Triggers>
-                                            <DataTrigger TargetType="Label" Binding="{Binding Proxima}" Value="True">
-                                                <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource WarningText}, Dark={StaticResource NightAmber}}" />
-                                            </DataTrigger>
-                                        </Label.Triggers>
-                                    </Label>
-                                </Border>
-                                <Label Text="{Binding Cantidad}" Style="{StaticResource TextoVisual}" />
-                                <ProgressBar Progress="{Binding AvanceCantidad}" Style="{StaticResource ProgressTrack}"
-                                             SemanticProperties.Description="Progreso por cantidad de solicitudes" />
-                                <Label Text="{Binding Peso}" Style="{StaticResource TextoVisual}" />
-                                <ProgressBar Progress="{Binding AvancePeso}" ProgressColor="{StaticResource StatusBlue}" Style="{StaticResource ProgressTrack}"
-                                             SemanticProperties.Description="Progreso por peso en kilogramos" />
-                                <Label IsVisible="{Binding MostrarFaltantes}" Text="{Binding Faltantes}" Style="{StaticResource TextoVisual}" />
-                                <Button Text="{Binding Accion}" Style="{StaticResource AccionVisual}"
-                                        CommandParameter="{Binding Datos}"
-                                        Command="{Binding Path=PrevisualizarCommand, Source={RelativeSource Mode=FindAncestorBindingContext, AncestorType={x:Type vm:JornadasViewModel}}, x:DataType=vm:JornadasViewModel}">
-                                    <Button.Triggers>
-                                        <DataTrigger TargetType="Button" Binding="{Binding Lista}" Value="True">
-                                            <Setter Property="BackgroundColor" Value="{StaticResource PrimaryGreen}" />
-                                            <Setter Property="TextColor" Value="White" />
-                                        </DataTrigger>
-                                    </Button.Triggers>
-                                </Button>
-                            </VerticalStackLayout>
-                        </Border>
-                    </DataTemplate>
-                </BindableLayout.ItemTemplate>
-            </VerticalStackLayout>
-
-            <Label Text="Jornadas registradas" Style="{StaticResource TituloVisual}" />
-            <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Jornadas}">
-                <BindableLayout.EmptyView>
-                    <Border Style="{StaticResource PanelVisual}"><Label Text="Todavía no hay jornadas. Cuando una zona alcance un umbral, revisa su propuesta." Style="{StaticResource TextoVisual}" /></Border>
-                </BindableLayout.EmptyView>
-                <BindableLayout.ItemTemplate>
-                    <DataTemplate>
-                        <Border Style="{StaticResource TarjetaVisual}" Padding="{StaticResource CardPadding}">
-                            <VerticalStackLayout Spacing="5">
-                                <Label Text="{Binding Nombre}" FontAttributes="Bold" TextColor="{AppThemeBinding Light={StaticResource ForestGreen}, Dark={StaticResource NightInk}}" />
-                                <Label Text="{Binding TipoAgrupacion}" Style="{StaticResource TextoVisual}" />
-                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                                    <Image Source="ui_calendario.png" HeightRequest="30" WidthRequest="30">
-                                        <Image.Triggers>
-                                            <DataTrigger TargetType="Image" Binding="{Binding Estado}" Value="Cancelada">
-                                                <Setter Property="Source" Value="ui_cancelada.png" />
-                                            </DataTrigger>
-                                        </Image.Triggers>
-                                    </Image>
-                                    <Label Grid.Column="1" Text="{Binding Estado}" TextColor="{AppThemeBinding Light={StaticResource InkBlue}, Dark={StaticResource NightBlue}}" FontAttributes="Bold" VerticalOptions="Center">
-                                        <Label.Triggers>
-                                            <DataTrigger TargetType="Label" Binding="{Binding Estado}" Value="Cancelada">
-                                                <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource NightMuted}}" />
-                                            </DataTrigger>
-                                        </Label.Triggers>
-                                    </Label>
-                                </Grid>
-                                <Label Text="{Binding FechaProgramada, StringFormat='{0:dd/MM/yyyy}'}" Style="{StaticResource TextoVisual}" />
-                                <Button Text="Ver jornada" Style="{StaticResource AccionVisual}"
-                                        CommandParameter="{Binding .}"
-                                        Command="{Binding Path=AbrirCommand, Source={RelativeSource Mode=FindAncestorBindingContext, AncestorType={x:Type vm:JornadasViewModel}}, x:DataType=vm:JornadasViewModel}" />
-                            </VerticalStackLayout>
-                        </Border>
-                    </DataTemplate>
-                </BindableLayout.ItemTemplate>
-            </VerticalStackLayout>
+                    </ScrollView>
+                </views:PanelExpandibleVisual.Cuerpo>
+            </views:PanelExpandibleVisual>
+            <views:IndicadorCargaVisual Ocupado="{Binding Ocupado}" Mensaje="Procesando jornadas…" />
+            <views:MensajeVisual IsVisible="{Binding HayAvisoUmbrales}" Titulo="{Binding AvisoUmbrales}" Tono="Verde" />
+            <ContentView x:Name="Aviso" IsVisible="False" />
         </VerticalStackLayout>
-    </ScrollView>
+        <CollectionView x:Name="Listado" Grid.Row="1" SelectionMode="None" ItemSizingStrategy="MeasureAllItems"
+                        ItemsUpdatingScrollMode="KeepScrollOffset" Scrolled="Listado_Scrolled" />
+    </Grid>
 </ContentPage>

@@ -11,6 +11,8 @@ internal partial class JornadasViewModel : ObservableObject
 {
     private static readonly FiltroJornadas Todos = new("Todos los grupos");
     private IReadOnlyList<AvanceZona> _grupos = [];
+    internal IReadOnlyDictionary<int, ResumenJornadaCampo> Resumenes { get; private set; } = new Dictionary<int, ResumenJornadaCampo>();
+    [ObservableProperty] private string errorCarga = "";
 
     [ObservableProperty] private IReadOnlyList<FiltroJornadas> filtrosTerritoriales = [Todos];
     [ObservableProperty] private FiltroJornadas? filtroTerritorial = Todos;
@@ -27,7 +29,7 @@ internal partial class JornadasViewModel : ObservableObject
     private string avisoUmbrales = string.Empty;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(JornadasProgramadas))]
+    [NotifyPropertyChangedFor(nameof(JornadasProgramadas), nameof(JornadasCanceladas))]
     private IReadOnlyList<JornadaRecoleccion> jornadas = Array.Empty<JornadaRecoleccion>();
 
     [ObservableProperty] private string criteriosVigentes = string.Empty;
@@ -56,6 +58,7 @@ internal partial class JornadasViewModel : ObservableObject
     public int ZonasListas => _grupos.Count(z => z.Lista);
     public int ZonasProximas => _grupos.Count(z => z.Proxima);
     public int JornadasProgramadas => Jornadas.Count(j => j.Estado == JornadaRecoleccion.Programada);
+    public int JornadasCanceladas => Jornadas.Count(j => j.Estado == JornadaRecoleccion.Cancelada);
 
     public Task CargarPantallaAsync() => EjecutarAsync(CargarAsync);
 
@@ -75,6 +78,7 @@ internal partial class JornadasViewModel : ObservableObject
             .. catalogo.ObtenerProvincias().Select(p => new FiltroJornadas(p.NombreVisible, p.Id))];
         FiltroTerritorial = FiltrosTerritoriales.FirstOrDefault(f => f == vigente) ?? Todos;
         AplicarFiltro();
+        Resumenes = panel.Resumenes;
         Jornadas = panel.Jornadas;
         SinZonaEspecifica = panel.SinZonaEspecifica;
         UbicacionesPendientes = panel.UbicacionesPendientes;
@@ -123,7 +127,12 @@ internal partial class JornadasViewModel : ObservableObject
             return;
 
         Ocupado = true;
-        try { await OperacionBaseDatos.EjecutarAsync(operacion); }
+        try
+        {
+            ErrorCarga = "";
+            if (!await OperacionBaseDatos.EjecutarAsync(operacion))
+                ErrorCarga = "No se pudieron actualizar las jornadas. Reintenta para obtener datos recientes.";
+        }
         finally { Ocupado = false; }
     }
 

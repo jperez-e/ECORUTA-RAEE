@@ -7,84 +7,104 @@ namespace ECORUTA_RAEE.Views;
 
 internal sealed class JornadasCampoPage : ContentPage
 {
-    private readonly VerticalStackLayout _lista = new() { Spacing = EspacioGrupo };
-    private readonly Label _aviso = Texto("Cargando jornadas…");
-    private readonly ScrollView _scroll;
+    private readonly CollectionView _lista = new()
+    {
+        SelectionMode = SelectionMode.None, ItemSizingStrategy = ItemSizingStrategy.MeasureAllItems,
+        ItemsUpdatingScrollMode = ItemsUpdatingScrollMode.KeepScrollOffset
+    };
+    private readonly IndicadorCargaVisual _carga = new() { Mensaje = "Cargando jornadas…" };
+    private readonly ContentView _error = new();
     private IReadOnlyList<ResumenJornadaCampo>? _jornadas;
-    private double _posicion;
+    private int _primeraFila;
     private bool _cargando;
+    private bool _visible;
+    private bool _navegando;
 
     internal JornadasCampoPage()
     {
         Title = "Jornadas";
         Style = Estilo("CanvasVisual");
-        _lista.Children.Add(_aviso);
-        Content = _scroll = new ScrollView
+        _lista.ItemTemplate = new DataTemplate(() => new Fila(this));
+        _lista.Header = new EncabezadoSeccionVisual { Titulo = "Jornadas programadas",
+            Descripcion = "Recogidas disponibles para consulta de campo.", Margin = new Thickness(0, 0, 0, 8) };
+        _lista.Scrolled += (_, e) =>
         {
-            Content = new VerticalStackLayout
-            {
-                Padding = MargenPantalla, Spacing = EspacioGrupo,
-                Children = { Cabecera("Jornadas programadas", "Consulta las jornadas disponibles y sus paradas."), _lista }
-            }
+            if (e.FirstVisibleItemIndex >= 0)
+                _primeraFila = e.FirstVisibleItemIndex;
         };
+        var vista = new Grid { Padding = MargenPantalla, RowDefinitions = { new(GridLength.Auto), new(GridLength.Star) } };
+        vista.Add(new VerticalStackLayout { Children = { _carga, _error } });
+        vista.Add(_lista, row: 1);
+        Content = vista;
     }
 
     protected override async void OnAppearing()
     {
         base.OnAppearing();
-        if (_cargando)
-            return;
-        _cargando = true;
-        try
-        {
-            if (!await OperacionBaseDatos.EjecutarAsync(ActualizarAsync))
-            {
-                _aviso.Text = "No se pudieron actualizar las jornadas. Vuelve a abrir esta pestaña para reintentar.";
-                if (!_lista.Children.Contains(_aviso))
-                    _lista.Children.Insert(0, _aviso);
-            }
-        }
-        finally { _cargando = false; }
+        _visible = true;
+        await ActualizarAsync();
     }
 
     protected override void OnDisappearing()
     {
-        _posicion = _scroll.ScrollY;
+        _visible = false;
         base.OnDisappearing();
     }
 
     private async Task ActualizarAsync()
     {
-        var jornadas = await JornadaService.Instancia.ObtenerPortadaCampoAsync();
-        if (_jornadas?.SequenceEqual(jornadas) == true)
-        {
-            _lista.Children.Remove(_aviso);
-            if (_posicion > 0 && _scroll.ScrollY != _posicion)
-                await _scroll.ScrollToAsync(0, _posicion, animated: false);
+        if (_cargando)
             return;
-        }
-
-        _jornadas = jornadas;
-        _lista.Children.Clear();
-        if (jornadas.Count == 0)
-            _lista.Children.Add(Tarjeta(ConIcono("calendario", Texto("No hay jornadas programadas disponibles."))));
-        foreach (var jornada in jornadas)
+        _cargando = true;
+        _carga.Ocupado = true;
+        _error.Content = null;
+        try
         {
-            var totales = new Grid
+            IReadOnlyList<ResumenJornadaCampo> jornadas = [];
+            bool correcta = await OperacionBaseDatos.EjecutarAsync(async () =>
+                jornadas = await JornadaService.Instancia.ObtenerPortadaCampoAsync());
+            if (!_visible)
+                return;
+            if (!correcta)
             {
-                ColumnDefinitions = { new(GridLength.Star), new(GridLength.Star), new(GridLength.Star) }, ColumnSpacing = 6
-            };
-            totales.Add(Texto(jornada.ParadasVisibles));
-            totales.Add(Texto(ParadaCampo.UnidadesVisibles(jornada.Unidades)), 1, 0);
-            totales.Add(Texto($"{jornada.Peso:0.##} kg estimados"), 2, 0);
-            _lista.Children.Add(Tarjeta(ConIcono("camion", Texto(jornada.ZonaVisible, "TituloVisual")),
-                Texto(jornada.TipoAgrupacion),
-                EstadoVisual("Programada", "azul"),
-                ConIcono("calendario", Texto(jornada.Fecha.ToString("d 'de' MMMM 'de' yyyy"))),
-                totales, EstadoVisual(jornada.EstadoOrden, jornada.Orden == EstadoOrdenCampo.Vigente ? "verde" : "ambar"),
-                Boton("Ver jornada", () => Navigation.PushModalAsync(DetalleCampoPage.ParaJornada(jornada.Id)), true)));
+                _jornadas = null;
+                _lista.ItemsSource = null;
+                _lista.EmptyView = null;
+                _error.Content = Tarjeta(new MensajeVisual { Titulo = "No se pudieron cargar las jornadas", Tono = TonoVisual.Error },
+                    Boton("Reintentar", ActualizarAsync));
+                return;
+            }
+            if (_jornadas?.SequenceEqual(jornadas) == true)
+                return;
+            _jornadas = jornadas;
+            _lista.EmptyView = jornadas.Count == 0
+                ? new MensajeVisual { Titulo = "Sin jornadas programadas", Descripcion = "Las próximas jornadas disponibles aparecerán aquí.", Icono = "calendario" }
+                : null;
+            int posicion = _primeraFila;
+            _lista.ItemsSource = jornadas;
+            if (posicion > 0 && posicion < jornadas.Count)
+                _lista.ScrollTo(posicion, position: ScrollToPosition.Start, animate: false);
         }
-        if (_posicion > 0)
-            await _scroll.ScrollToAsync(0, _posicion, animated: false);
+        finally { _cargando = _carga.Ocupado = false; }
+    }
+
+    private async Task AbrirAsync(int id)
+    {
+        if (_navegando || Navigation.ModalStack.Count > 0)
+            return;
+        _navegando = true;
+        try { await Navigation.PushModalAsync(DetalleCampoPage.ParaJornada(id)); }
+        finally { _navegando = false; }
+    }
+
+    private sealed class Fila(JornadasCampoPage pagina) : ContentView
+    {
+        protected override void OnBindingContextChanged()
+        {
+            base.OnBindingContextChanged();
+            Content = BindingContext is ResumenJornadaCampo j
+                ? JornadasVisuales.Ficha(j, cancelada: false, () => pagina.AbrirAsync(j.Id)) : null;
+            Margin = new Thickness(0, 0, 0, DisenoVisual.Espacio);
+        }
     }
 }

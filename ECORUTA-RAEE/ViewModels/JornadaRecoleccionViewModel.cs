@@ -13,13 +13,22 @@ internal partial class JornadaRecoleccionViewModel : ObservableObject
     private string? _municipioId;
     private int? _jornadaId;
     private bool _seleccionIniciada;
+    private bool _seleccionEnLote;
+    private IReadOnlyDictionary<int, long> _unidades = new Dictionary<int, long>();
+
+    [ObservableProperty] private ZonaDisponible? disponibilidadTotal;
+    [ObservableProperty] private long unidadesSeleccionadas;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(PuedeInteractuar), nameof(PuedeCrear), nameof(MostrarParadas),
+        nameof(MostrarPreparacion), nameof(MostrarCandidatas))]
+    private bool errorCarga;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(EsVistaPreviaMunicipal), nameof(MostrarParadas), nameof(PuedeCrear))]
+    [NotifyPropertyChangedFor(nameof(EsVistaPreviaMunicipal), nameof(MostrarParadas), nameof(PuedeCrear),
+        nameof(MostrarPreparacion), nameof(MostrarCandidatas))]
     private bool esVistaPrevia;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PuedeCrear))]
+    [NotifyPropertyChangedFor(nameof(PuedeCrear), nameof(DispersionVisible))]
     private ZonaDisponible? disponibilidad;
 
     [ObservableProperty] private IReadOnlyList<CandidataJornada> candidatas = [];
@@ -30,9 +39,13 @@ internal partial class JornadaRecoleccionViewModel : ObservableObject
     [ObservableProperty] private string avisoDistancia = "";
 
     public bool EsVistaPreviaMunicipal => EsVistaPrevia && _municipioId is not null;
-    public bool MostrarParadas => !EsVistaPreviaMunicipal;
-    public bool PuedeCrear => !Ocupado && EsVistaPrevia && Disponibilidad?.AlcanzaUmbral == true;
-    public string DispersionVisible => $"Mayor separación entre dos puntos · {DispersionKm:0.##} km en línea recta";
+    public bool MostrarParadas => !EsVistaPreviaMunicipal && !ErrorCarga;
+    public bool MostrarPreparacion => EsVistaPrevia && !ErrorCarga;
+    public bool MostrarCandidatas => EsVistaPreviaMunicipal && !ErrorCarga;
+    public bool PuedeCrear => PuedeInteractuar && EsVistaPrevia && Disponibilidad?.AlcanzaUmbral == true;
+    public string DispersionVisible => Disponibilidad is { Cantidad: > 1 }
+        ? $"{DispersionKm:0.##} km en línea recta"
+        : "Selecciona al menos dos solicitudes para medir la separación.";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PuedeCancelar), nameof(TieneDetalle), nameof(PuedePlanificar))]
@@ -84,9 +97,9 @@ internal partial class JornadaRecoleccionViewModel : ObservableObject
     public bool HayCoordenadasIncompletas => CoordenadasIncompletas > 0;
     public bool HayConfirmacion => Confirmacion.Length > 0;
     public bool HayMensaje => Mensaje.Length > 0;
-    public bool PuedeInteractuar => !Ocupado;
-    public string ListaParadasTitulo => Paradas.Count > 0 && Paradas[0].Orden > 0
-        ? "Paradas en orden sugerido" : "Solicitudes de la jornada";
+    public bool PuedeInteractuar => !Ocupado && !ErrorCarga;
+    public string ListaParadasTitulo => MetodoVigente == MetodoRuta.Antiguedad ? "Paradas por antigüedad"
+        : Paradas.Count > 0 && Paradas[0].Orden > 0 ? "Paradas en orden sugerido" : "Solicitudes de la jornada";
 
     partial void OnFechaProgramadaChanged(DateTime value) => Mensaje = string.Empty;
 
@@ -101,13 +114,16 @@ internal partial class JornadaRecoleccionViewModel : ObservableObject
 
     public Task CargarPantallaAsync() => EjecutarAsync(CargarAsync);
 
+    [RelayCommand]
+    private Task Reintentar() => CargarPantallaAsync();
+
     private async Task CargarAsync()
     {
         Mensaje = string.Empty;
         Confirmacion = string.Empty;
         if (_jornadaId is int id)
         {
-            MostrarDetalle(await JornadaService.Instancia.ObtenerDetalleAsync(id, incluirUnidades: true));
+            MostrarDetalle(await JornadaService.Instancia.ObtenerDetalleAsync(id, incluirRutaCancelada: true, incluirUnidades: true));
             if (Jornada is null)
                 Mensaje = "La jornada ya no está disponible.";
         }
@@ -121,18 +137,21 @@ internal partial class JornadaRecoleccionViewModel : ObservableObject
                 return;
             }
             var anteriores = Candidatas.Where(c => c.Seleccionada).Select(c => c.Solicitud.Id).ToHashSet();
-            Candidatas = vista.Solicitudes.Select(s => new CandidataJornada(s,
+            _unidades = vista.Unidades;
+            Candidatas = vista.Solicitudes.Select(s => new CandidataJornada(s, UnidadesDe(s.Id),
                 !_seleccionIniciada || anteriores.Contains(s.Id), ActualizarSeleccion)).ToArray();
             _seleccionIniciada = true;
-            Disponibilidad = vista.Disponibilidad;
+            DisponibilidadTotal = Disponibilidad = vista.Disponibilidad;
             EsVistaPrevia = true;
             ActualizarSeleccion();
         }
         else if (_zona is not null)
         {
             var vista = await JornadaService.Instancia.ObtenerVistaPreviaAsync(_zona);
-            Disponibilidad = vista.Disponibilidad;
+            DisponibilidadTotal = Disponibilidad = vista.Disponibilidad;
             _solicitudes = vista.Solicitudes;
+            _unidades = vista.Unidades;
+            UnidadesSeleccionadas = _solicitudes.Sum(s => UnidadesDe(s.Id));
             Paradas = FilasSinPlan();
             EsVistaPrevia = true;
         }
@@ -154,7 +173,9 @@ internal partial class JornadaRecoleccionViewModel : ObservableObject
         var fecha = FechaProgramada;
         bool confirmada = await Shell.Current.DisplayAlertAsync(
             "Confirmar jornada",
-            $"Solicitudes que se asignarán: {ids.Length}. {disponibilidadActual.ZonaVisible}, {fecha:dd/MM/yyyy}.",
+            $"{disponibilidadActual.ZonaVisible} · {fecha:dd/MM/yyyy}\n\n" +
+            $"{PresentacionTexto.Cantidad(ids.Length, "solicitud", "solicitudes")} · {ParadaCampo.UnidadesVisibles(UnidadesSeleccionadas)} · " +
+            $"{disponibilidadActual.Peso:0.##} kg estimados\n{disponibilidadActual.EstadoUmbral}.",
             "Programar jornada", "Revisar");
         if (!confirmada)
             return;
@@ -233,7 +254,12 @@ internal partial class JornadaRecoleccionViewModel : ObservableObject
 
         Ocupado = true;
         Confirmacion = string.Empty;
-        try { await OperacionBaseDatos.EjecutarAsync(operacion); }
+        try
+        {
+            ErrorCarga = !await OperacionBaseDatos.EjecutarAsync(operacion);
+            if (ErrorCarga)
+                Mensaje = "No se pudieron actualizar los datos de la jornada. Reintenta antes de continuar.";
+        }
         finally { Ocupado = false; }
     }
 
@@ -242,6 +268,7 @@ internal partial class JornadaRecoleccionViewModel : ObservableObject
         UnidadesJornada = detalle?.UnidadesEquipos ?? 0;
         Jornada = detalle;
         _solicitudes = detalle?.Solicitudes ?? Array.Empty<SolicitudRecoleccion>();
+        _unidades = detalle?.UnidadesPorSolicitud ?? new Dictionary<int, long>();
         var ruta = detalle?.Ruta;
         Paradas = ruta?.Paradas ?? FilasSinPlan();
         DistanciaRecta = ruta is { Metodo: MetodoRuta.VecinoMasCercano } && ruta.Paradas.Any(p => p.TieneDistancia)
@@ -267,12 +294,31 @@ internal partial class JornadaRecoleccionViewModel : ObservableObject
     private IReadOnlyList<SolicitudRecoleccion> Seleccionadas() =>
         Candidatas.Where(c => c.Seleccionada).Select(c => c.Solicitud).ToArray();
 
+    internal long UnidadesDe(int solicitudId) => _unidades.GetValueOrDefault(solicitudId);
+    internal MetodoRuta? MetodoVigente => Jornada?.Ruta?.Metodo;
+
+    [RelayCommand]
+    private void CambiarSeleccionCompleta(bool marcada)
+    {
+        if (!EsVistaPreviaMunicipal || Ocupado || !Candidatas.Any(c => c.Seleccionada != marcada))
+            return;
+        _seleccionEnLote = true;
+        try
+        {
+            foreach (var candidata in Candidatas)
+                candidata.Seleccionada = marcada;
+        }
+        finally { _seleccionEnLote = false; }
+        ActualizarSeleccion();
+    }
+
     private void ActualizarSeleccion()
     {
-        if (Disponibilidad is not { } datos)
+        if (_seleccionEnLote || Disponibilidad is not { } datos)
             return;
         var seleccionadas = Seleccionadas();
         Disponibilidad = datos with { Cantidad = seleccionadas.Count, Peso = seleccionadas.Sum(s => s.PesoTotalEstimado) };
+        UnidadesSeleccionadas = seleccionadas.Sum(s => UnidadesDe(s.Id));
         DispersionKm = PlanificadorRutas.DispersionMaximaKm(seleccionadas);
         ActualizarAvisoDistancia();
     }
@@ -300,13 +346,13 @@ internal sealed partial class CandidataJornada : ObservableObject
 {
     private readonly Action _alCambiar;
     public SolicitudRecoleccion Solicitud { get; }
-    public string ConfirmacionPunto => FormattableString.Invariant(
-        $"Punto · {Solicitud.Latitud:0.######}, {Solicitud.Longitud:0.######}");
+    public long Unidades { get; }
+    public string Medidas => $"{ParadaCampo.UnidadesVisibles(Unidades)} · {Solicitud.PesoTotalEstimado:0.##} kg estimados";
 
     [ObservableProperty] private bool seleccionada;
 
-    internal CandidataJornada(SolicitudRecoleccion solicitud, bool seleccion, Action alCambiar) =>
-        (Solicitud, seleccionada, _alCambiar) = (solicitud, seleccion, alCambiar);
+    internal CandidataJornada(SolicitudRecoleccion solicitud, long unidades, bool seleccion, Action alCambiar) =>
+        (Solicitud, Unidades, seleccionada, _alCambiar) = (solicitud, unidades, seleccion, alCambiar);
 
     partial void OnSeleccionadaChanged(bool value) => _alCambiar();
 }

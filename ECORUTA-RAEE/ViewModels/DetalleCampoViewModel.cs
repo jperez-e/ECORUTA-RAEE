@@ -40,7 +40,7 @@ internal sealed class DetalleCampoViewModel(int jornadaId, int? solicitudId)
     private static object Valores(ParadaCampo parada)
     {
         var s = parada.Solicitud;
-        return (s.Id, s.CodigoSolicitud, s.Zona, s.DireccionReferencia, s.Latitud, s.Longitud,
+        return (s.Id, s.CodigoSolicitud, s.LugarRecogida, s.DireccionReferencia, s.Latitud, s.Longitud,
             s.NombreContacto, s.TelefonoContacto, s.PesoTotalEstimado, parada.Unidades);
     }
 }

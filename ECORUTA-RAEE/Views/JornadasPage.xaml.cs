@@ -1,35 +1,147 @@
+using ECORUTA_RAEE.Models;
 using ECORUTA_RAEE.ViewModels;
+using static ECORUTA_RAEE.Views.DisenoVisual;
+using static ECORUTA_RAEE.Views.TarjetasDemo;
 
 namespace ECORUTA_RAEE.Views;
 
 public partial class JornadasPage : ContentPage
 {
-    private readonly JornadasViewModel _viewModel;
-    private double _posicion;
+    private const string Disponibilidad = "Disponibilidad";
+    private const string Programadas = "Programadas";
+    private const string Canceladas = "Canceladas";
+    private readonly JornadasViewModel _viewModel = new();
+    private int _primeraFila;
+    private bool _listaCargada;
+    private bool _visible;
 
     public JornadasPage()
     {
         InitializeComponent();
-        BindingContext = _viewModel = new JornadasViewModel();
+        BindingContext = _viewModel;
+        Listado.ItemTemplate = new DataTemplate(() => new Fila(this));
+        Selector.Opciones = [Disponibilidad, Programadas, Canceladas];
+        Selector.Seleccion = Disponibilidad;
+        Selector.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(SelectorSegmentadoVisual.Seleccion))
+            {
+                _primeraFila = 0;
+                Mostrar();
+            }
+        };
+        _viewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(JornadasViewModel.Zonas) && _listaCargada && !_viewModel.Ocupado)
+            {
+                _primeraFila = 0;
+                Mostrar();
+            }
+            if (e.PropertyName == nameof(JornadasViewModel.Ocupado) && !_viewModel.Ocupado)
+            {
+                _listaCargada = true;
+                Mostrar();
+            }
+        };
     }
 
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        _visible = true;
         await _viewModel.CargarPantallaAsync();
-        if (_posicion > 0 && Listado.ScrollY != _posicion)
-            await Listado.ScrollToAsync(0, _posicion, animated: false);
     }
 
     protected override void OnDisappearing()
     {
-        _posicion = Listado.ScrollY;
+        _visible = false;
         base.OnDisappearing();
     }
 
-    private void Configurar_Clicked(object? sender, EventArgs e)
+    private void Listado_Scrolled(object? sender, ItemsViewScrolledEventArgs e)
     {
-        Umbrales.IsVisible = !Umbrales.IsVisible;
-        Configurar.Text = Umbrales.IsVisible ? "Ocultar criterios de programación" : "Criterios de programación";
+        if (e.FirstVisibleItemIndex >= 0)
+            _primeraFila = e.FirstVisibleItemIndex;
+    }
+
+    private void Mostrar()
+    {
+        if (!_visible)
+            return;
+        var seccion = Selector.Seleccion;
+        Filtros.IsVisible = seccion == Disponibilidad;
+        Aviso.IsVisible = _viewModel.ErrorCarga.Length > 0;
+        if (Aviso.IsVisible)
+        {
+            Aviso.Content = Tarjeta(new MensajeVisual { Titulo = _viewModel.ErrorCarga, Tono = TonoVisual.Error },
+                Boton("Reintentar", _viewModel.CargarPantallaAsync));
+            Listado.ItemsSource = null;
+            Listado.Header = Listado.EmptyView = null;
+            return;
+        }
+
+        var cabecera = new VerticalStackLayout { Spacing = Espacio, Margin = new Thickness(0, 0, 0, Espacio) };
+        object[] filas;
+        string vacio;
+        if (seccion == Disponibilidad)
+        {
+            filas = _viewModel.Zonas.Cast<object>().ToArray();
+            vacio = _viewModel.FiltroTerritorial is { ProvinciaId: not null } or { SoloHistoricas: true }
+                ? "Sin solicitudes elegibles para este filtro" : "Sin solicitudes elegibles para programar";
+            cabecera.Add(Distribuir(Metrica("Grupos listos · total", "listo", _viewModel.ZonasListas),
+                Metrica("Próximos al umbral · total", "umbral", _viewModel.ZonasProximas, "ambar")));
+            cabecera.Add(Texto($"Umbrales vigentes · {_viewModel.CriteriosVigentes}", "VisualCaption"));
+            if (!_viewModel.Zonas.Any(z => z.Lista) && filas.Length > 0)
+                cabecera.Add(MensajeVisual.Crear("Ningún grupo alcanza todavía un umbral en este filtro", "", "umbral", TonoVisual.Ambar));
+            if (_viewModel.HaySolicitudesSinZona)
+                cabecera.Add(Texto(_viewModel.SolicitudesSinZonaVisibles, "VisualCaption"));
+            if (_viewModel.UbicacionesPendientes > 0)
+                cabecera.Add(Texto($"Ubicaciones pendientes · {_viewModel.UbicacionesPendientes}", "VisualCaption"));
+        }
+        else
+        {
+            bool canceladas = seccion == Canceladas;
+            filas = _viewModel.Jornadas.Where(j => j.Estado == (canceladas ? JornadaRecoleccion.Cancelada : JornadaRecoleccion.Programada))
+                .Cast<object>().ToArray();
+            vacio = canceladas ? "Sin jornadas canceladas en el historial" : "Sin jornadas programadas";
+            cabecera.Add(Distribuir(Metrica("Programadas", "calendario", _viewModel.JornadasProgramadas, "azul"),
+                Metrica("Canceladas", "cancelada", _viewModel.JornadasCanceladas, "gris")));
+        }
+        Listado.Header = cabecera;
+        Listado.EmptyView = _listaCargada ? new MensajeVisual { Titulo = vacio, Icono = "calendario" } : null;
+        int posicion = _primeraFila;
+        Listado.ItemsSource = filas;
+        if (posicion > 0 && posicion < filas.Length)
+            Dispatcher.Dispatch(() => Listado.ScrollTo(posicion, position: ScrollToPosition.Start, animate: false));
+    }
+
+    private View CrearGrupo(AvanceZona grupo)
+    {
+        var datos = grupo.Datos;
+        View estado = grupo.Lista || grupo.Proxima
+            ? new EtiquetaEstadoVisual { Estado = grupo.Lista ? EstadoOperativoVisual.Disponible : EstadoOperativoVisual.ProximaAlUmbral }
+            : MensajeVisual.Crear("Por debajo del umbral", "", "umbral", TonoVisual.Neutro, compacto: true);
+        return Tarjeta(new FilaInformacionVisual { Titulo = datos.ZonaVisible, Descripcion = datos.TipoAgrupacion, Icono = "punto" },
+            estado, new MedidorUmbralesVisual { Cantidad = datos.Cantidad, MetaCantidad = datos.Umbrales.Cantidad,
+                Peso = datos.Peso, MetaPeso = datos.Umbrales.Peso },
+            Boton(grupo.Lista ? "Preparar jornada" : "Ver solicitudes",
+                () => _viewModel.PrevisualizarCommand.ExecuteAsync(datos), grupo.Lista));
+    }
+
+    private sealed class Fila(JornadasPage pagina) : ContentView
+    {
+        protected override void OnBindingContextChanged()
+        {
+            base.OnBindingContextChanged();
+            Content = BindingContext switch
+            {
+                AvanceZona grupo => pagina.CrearGrupo(grupo),
+                JornadaRecoleccion j when pagina._viewModel.Resumenes.TryGetValue(j.Id, out var resumen) =>
+                    JornadasVisuales.Ficha(resumen, j.Estado == JornadaRecoleccion.Cancelada,
+                        () => pagina._viewModel.AbrirCommand.ExecuteAsync(j)),
+                _ => null
+            };
+            Margin = new Thickness(0, 0, 0, Espacio);
+        }
     }
 }

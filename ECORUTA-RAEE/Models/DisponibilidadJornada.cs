@@ -29,8 +29,14 @@ internal sealed record PanelJornadas(
     UmbralesJornada Umbrales,
     IReadOnlyList<ZonaDisponible> Zonas,
     IReadOnlyList<JornadaRecoleccion> Jornadas,
-    int SinZonaEspecifica, int UbicacionesPendientes);
+    int SinZonaEspecifica, int UbicacionesPendientes)
+{
+    internal IReadOnlyDictionary<int, ResumenJornadaCampo> Resumenes { get; init; } = new Dictionary<int, ResumenJornadaCampo>();
+}
 
 internal sealed record VistaPreviaJornada(
     ZonaDisponible Disponibilidad,
-    IReadOnlyList<SolicitudRecoleccion> Solicitudes);
+    IReadOnlyList<SolicitudRecoleccion> Solicitudes)
+{
+    internal IReadOnlyDictionary<int, long> Unidades { get; init; } = new Dictionary<int, long>();
+}

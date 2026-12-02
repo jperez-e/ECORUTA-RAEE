@@ -1,192 +1,91 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<ContentPage Style="{StaticResource CanvasVisual}"
-    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
-    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-    xmlns:vm="clr-namespace:ECORUTA_RAEE.ViewModels"
-    xmlns:views="clr-namespace:ECORUTA_RAEE.Views"
-    x:Class="ECORUTA_RAEE.Views.JornadaDetallePage"
-    Shell.TabBarIsVisible="False"
-    Shell.FlyoutBehavior="Disabled"
-    Title="Jornada">
-    <ScrollView>
-        <VerticalStackLayout Padding="{StaticResource ScreenInsets}" Spacing="{StaticResource SpaceGroup}">
-            <ActivityIndicator IsVisible="{Binding Ocupado}" IsRunning="{Binding Ocupado}"
-                               Color="{StaticResource PrimaryGreen}" SemanticProperties.Description="Procesando jornada" />
-            <Border IsVisible="{Binding HayMensaje}" Style="{StaticResource PanelVisual}" BackgroundColor="{AppThemeBinding Light={StaticResource ErrorBackground}, Dark={StaticResource NightErrorSurface}}">
-                <Label Text="{Binding Mensaje}" TextColor="{AppThemeBinding Light={StaticResource ErrorColor}, Dark={StaticResource NightError}}" />
-            </Border>
-            <Border IsVisible="{Binding HayConfirmacion}" Style="{StaticResource PanelVisual}" BackgroundColor="{AppThemeBinding Light={StaticResource SuccessBackground}, Dark={StaticResource NightRaised}}">
-                <Label Text="{Binding Confirmacion}" TextColor="{AppThemeBinding Light={StaticResource PrimaryGreen}, Dark={StaticResource NightGreen}}" />
-            </Border>
-
-            <Border IsVisible="{Binding EsVistaPrevia}" Style="{StaticResource TarjetaVisual}" Padding="{StaticResource CardPadding}">
-                <VerticalStackLayout Spacing="8">
-                    <Label Text="Vista previa" Style="{StaticResource TextoVisual}" />
-                    <Label Text="{Binding Disponibilidad.ZonaVisible}" Style="{StaticResource PageTitle}" SemanticProperties.HeadingLevel="Level1" />
-                    <Label Text="{Binding Disponibilidad.TipoAgrupacion}" Style="{StaticResource TextoVisual}" />
-                    <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                        <Label Text="{Binding Disponibilidad.CantidadVisible}"
-                               Style="{StaticResource TextoVisual}" />
-                        <Label Grid.Column="1" Text="{Binding Disponibilidad.Peso, StringFormat='{0:0.##} kg para programar'}"
-                               Style="{StaticResource TextoVisual}" />
-                    </Grid>
-                    <Label Text="{Binding Disponibilidad.EstadoUmbral}" TextColor="{AppThemeBinding Light={StaticResource PrimaryGreen}, Dark={StaticResource NightGreen}}" />
-                </VerticalStackLayout>
-            </Border>
-
-            <Border IsVisible="{Binding TieneDetalle}" Style="{StaticResource GreenHero}">
-                <Border.Triggers>
-                    <DataTrigger TargetType="Border" Binding="{Binding Jornada.Estado}" Value="Cancelada">
-                        <Setter Property="BackgroundColor" Value="{StaticResource ForestGreen}" />
-                    </DataTrigger>
-                </Border.Triggers>
-                <VerticalStackLayout Spacing="8">
-                    <Label Text="{Binding Jornada.Estado}" Style="{StaticResource OnGreen}" />
-                    <Label Text="{Binding Jornada.ZonaVisible}" Style="{StaticResource OnGreen}" FontSize="25" SemanticProperties.HeadingLevel="Level1" />
-                    <Label Text="{Binding Jornada.TipoAgrupacion}" Style="{StaticResource OnGreen}" />
-                    <Label Text="{Binding Jornada.FechaCreacion, StringFormat='Creada el {0:dd/MM/yyyy}'}"
-                           Style="{StaticResource OnGreen}" />
-                    <Label Text="{Binding Jornada.FechaProgramada, StringFormat='Programada para el {0:dd/MM/yyyy}'}"
-                           Style="{StaticResource OnGreen}" />
-                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
-                        <Label Text="{Binding Jornada.ParadasVisibles}"
-                               Style="{StaticResource OnGreen}" />
-                        <Label Grid.Column="1" Text="{Binding UnidadesJornadaVisibles}" Style="{StaticResource OnGreen}" />
-                        <Label Grid.Column="2" Text="{Binding Jornada.PesoTotal, StringFormat='{0:0.##} kg estimados'}"
-                               Style="{StaticResource OnGreen}" />
-                    </Grid>
-                </VerticalStackLayout>
-            </Border>
-
-            <Border IsVisible="{Binding HayCoordenadasIncompletas}" Style="{StaticResource PanelVisual}"
-                    BackgroundColor="{AppThemeBinding Light={StaticResource WarningBackground}, Dark={StaticResource NightWarningSurface}}">
-                <Label TextColor="{AppThemeBinding Light={StaticResource WarningText}, Dark={StaticResource NightAmber}}"
-                       Text="{Binding CoordenadasIncompletas, StringFormat='Jornada con {0} ubicaciones incompletas. Consulta los puntos antes de la recogida en campo.'}" />
-            </Border>
-            <Border IsVisible="{Binding PuedePlanificar}" Style="{StaticResource TarjetaVisual}" Padding="{StaticResource CardPadding}">
-                <VerticalStackLayout Spacing="8">
-                    <Label Text="Planificación del recorrido" Style="{StaticResource TituloVisual}" />
-                    <Label Text="{Binding EstadoRuta}" Style="{StaticResource TextoVisual}" />
-                    <Label IsVisible="{Binding TieneDistancia}" Text="{Binding DistanciaRecta, StringFormat='{0:0.##} km en línea recta en total'}"
-                           Style="{StaticResource TituloVisual}" />
-                    <Button Text="{Binding AccionRuta}" Command="{Binding PlanificarRutaCommand}"
-                            IsEnabled="{Binding PuedeInteractuar}" Style="{StaticResource PrincipalVisual}" />
-                </VerticalStackLayout>
-            </Border>
-
-            <Button Text="Ver ruta en el mapa" Clicked="AbrirMapa_Clicked"
-                    IsVisible="{Binding TieneDetalle}" IsEnabled="{Binding PuedeInteractuar}"
-                    Style="{StaticResource AccionVisual}" />
-
-            <VerticalStackLayout IsVisible="{Binding EsVistaPreviaMunicipal}" Spacing="8">
-                <Label Text="Selecciona las solicitudes" Style="{StaticResource TituloVisual}" SemanticProperties.HeadingLevel="Level2" />
-                <VerticalStackLayout Spacing="8" IsEnabled="{Binding PuedeInteractuar}" BindableLayout.ItemsSource="{Binding Candidatas}">
-                    <BindableLayout.EmptyView>
-                        <Label Text="No hay solicitudes elegibles en este municipio." Style="{StaticResource TextoVisual}" />
-                    </BindableLayout.EmptyView>
-                    <BindableLayout.ItemTemplate>
-                        <DataTemplate x:DataType="vm:CandidataJornada">
-                            <Border Style="{StaticResource TarjetaVisual}" Padding="{StaticResource CardPadding}">
-                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                                    <CheckBox IsChecked="{Binding Seleccionada, Mode=TwoWay}" VerticalOptions="Start"
-                                              MinimumHeightRequest="48" MinimumWidthRequest="48"
-                                              SemanticProperties.Description="{Binding Solicitud.CodigoSolicitud, StringFormat='Incluir {0}'}" />
-                                    <VerticalStackLayout Grid.Column="1" Spacing="4">
-                                        <Label Text="{Binding Solicitud.CodigoSolicitud}" Style="{StaticResource TituloVisual}" />
-                                        <Label Text="{Binding Solicitud.LugarRecogida}" Style="{StaticResource TextoVisual}" />
-                                        <Label Text="{Binding Solicitud.DireccionReferencia}" Style="{StaticResource TextoVisual}" />
-                                        <Label Text="{Binding Solicitud.PesoTotalEstimado, StringFormat='{0:0.##} kg'}" Style="{StaticResource TextoVisual}" />
-                                        <Label Text="{Binding ConfirmacionPunto}" Style="{StaticResource TextoVisual}" />
-                                    </VerticalStackLayout>
-                                </Grid>
-                            </Border>
-                        </DataTemplate>
-                    </BindableLayout.ItemTemplate>
-                </VerticalStackLayout>
-                <Border Style="{StaticResource TarjetaVisual}">
-                    <VerticalStackLayout Spacing="6">
-                        <Label Text="Dispersión de la selección" Style="{StaticResource TituloVisual}" />
-                        <Label Text="{Binding DispersionVisible}" Style="{StaticResource TextoVisual}" />
-                        <Label Text="Referencia de revisión (km, opcional)" Style="{StaticResource FieldLabel}" />
-                        <views:MarcoCampo>
-                            <Entry Text="{Binding ReferenciaDistancia, Mode=TwoWay}" Keyboard="Numeric"
-                                   Style="{StaticResource CampoVisual}" SemanticProperties.Description="Referencia opcional de separación en kilómetros" />
-                        </views:MarcoCampo>
-                        <Label Text="{Binding AvisoDistancia}" Style="{StaticResource TextoVisual}" />
-                    </VerticalStackLayout>
-                </Border>
-            </VerticalStackLayout>
-            <Label IsVisible="{Binding MostrarParadas}" Text="{Binding ListaParadasTitulo}" Style="{StaticResource TituloVisual}" />
-            <VerticalStackLayout IsVisible="{Binding MostrarParadas}" Spacing="8" BindableLayout.ItemsSource="{Binding Paradas}">
-                <BindableLayout.EmptyView>
-                    <Border Style="{StaticResource PanelVisual}">
-                        <Label Text="Esta jornada no tiene solicitudes para mostrar." Style="{StaticResource TextoVisual}" />
-                    </Border>
-                </BindableLayout.EmptyView>
-                <BindableLayout.ItemTemplate>
-                    <DataTemplate>
-                        <Border Style="{StaticResource TarjetaVisual}" Padding="12">
-                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                                <Border Style="{StaticResource PanelVisual}" Padding="8" MinimumWidthRequest="38"
-                                        VerticalOptions="Start" BackgroundColor="{StaticResource PrimaryGreen}">
-                                    <Border.Triggers>
-                                        <DataTrigger TargetType="Border" Binding="{Binding Orden}" Value="0">
-                                            <Setter Property="IsVisible" Value="False" />
-                                        </DataTrigger>
-                                    </Border.Triggers>
-                                    <Label Text="{Binding Orden}" Style="{StaticResource OnGreen}" HorizontalOptions="Center"
-                                           SemanticProperties.Description="{Binding Orden, StringFormat='Parada {0}'}" />
-                                </Border>
-                            <VerticalStackLayout Grid.Column="1" Spacing="6">
-                                <Label Text="{Binding Solicitud.CodigoSolicitud}" Style="{StaticResource TextoVisual}" />
-                                <Label Text="{Binding Solicitud.DireccionReferencia}" TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource NightInk}}"
-                                       FontAttributes="Bold" FontSize="16" />
-                                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                                    <Label Text="{Binding Solicitud.LugarRecogida}" Style="{StaticResource TextoVisual}" />
-                                    <Label Grid.Column="1" Text="{Binding Solicitud.PesoTotalEstimado, StringFormat='{0:0.##} kg vigentes'}"
-                                           Style="{StaticResource TextoVisual}" />
-                                </Grid>
-                                <Label IsVisible="{Binding TieneDistancia}"
-                                       Text="{Binding DistanciaKm, StringFormat='{0:0.###} km en línea recta desde la parada anterior'}"
-                                       Style="{StaticResource TextoVisual}" />
-                                <Label Text="Teléfono disponible" Style="{StaticResource TextoVisual}">
-                                    <Label.Triggers>
-                                        <DataTrigger TargetType="Label" Binding="{Binding Solicitud.TelefonoContacto}" Value="{x:Null}">
-                                            <Setter Property="Text" Value="Sin teléfono registrado" />
-                                        </DataTrigger>
-                                    </Label.Triggers>
-                                </Label>
-                                <Button Text="Ver detalles" Clicked="DetalleSolicitud_Clicked" CommandParameter="{Binding Solicitud}" Style="{StaticResource AccionVisual}" />
-                                <Button Text="Editar solicitud"
-                                        IsVisible="{Binding Path=PuedePlanificar, Source={RelativeSource Mode=FindAncestorBindingContext, AncestorType={x:Type vm:JornadaRecoleccionViewModel}}, x:DataType=vm:JornadaRecoleccionViewModel}"
-                                        Command="{Binding Path=EditarSolicitudCommand, Source={RelativeSource Mode=FindAncestorBindingContext, AncestorType={x:Type vm:JornadaRecoleccionViewModel}}, x:DataType=vm:JornadaRecoleccionViewModel}"
-                                        CommandParameter="{Binding Solicitud}" Style="{StaticResource AccionVisual}" />
-                            </VerticalStackLayout>
-                            </Grid>
-                        </Border>
-                    </DataTemplate>
-                </BindableLayout.ItemTemplate>
-            </VerticalStackLayout>
-
-            <Border IsVisible="{Binding EsVistaPrevia}" Style="{StaticResource TarjetaVisual}" Padding="{StaticResource CardPadding}">
-                <VerticalStackLayout Spacing="8">
-                    <Label Text="{Binding Disponibilidad.EstadoUmbral}" Style="{StaticResource TextoVisual}" />
-                    <Label Text="Fecha de recogida" Style="{StaticResource TituloVisual}" />
-                    <Label Text="Elige hoy o una fecha posterior." Style="{StaticResource TextoVisual}" />
-                    <views:MarcoCampo>
-                        <DatePicker Date="{Binding FechaProgramada, Mode=TwoWay}" Format="dd/MM/yyyy"
-                                MinimumHeightRequest="48" BackgroundColor="{StaticResource EntryBackground}"
-                                SemanticProperties.Description="Fecha de recogida" TextColor="{AppThemeBinding Light={StaticResource ForestGreen}, Dark={StaticResource NightInk}}" />
-                    </views:MarcoCampo>
-                    <Button Text="Programar jornada" Command="{Binding CrearJornadaCommand}"
-                            IsEnabled="{Binding PuedeCrear}" Style="{StaticResource PrincipalVisual}" />
-                </VerticalStackLayout>
-            </Border>
-            <Label IsVisible="{Binding PuedeCancelar}" Style="{StaticResource TextoVisual}"
-                   Text="Cancelar libera las solicitudes. Podrán incluirse en otra jornada si cumplen los criterios." />
-            <Button IsVisible="{Binding PuedeCancelar}" Text="Cancelar jornada"
-                    Command="{Binding CancelarJornadaCommand}"
-                    IsEnabled="{Binding PuedeInteractuar}" Style="{StaticResource DangerButton}" />
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:ECORUTA_RAEE.ViewModels"
+             xmlns:views="clr-namespace:ECORUTA_RAEE.Views"
+             x:Class="ECORUTA_RAEE.Views.JornadaDetallePage" x:DataType="vm:JornadaRecoleccionViewModel"
+             Title="Jornada" Shell.TabBarIsVisible="False" Shell.FlyoutBehavior="Disabled" Style="{StaticResource CanvasVisual}">
+    <Grid Padding="{StaticResource ScreenInsets}" RowDefinitions="Auto,*,Auto" RowSpacing="{StaticResource SpaceInline}">
+        <VerticalStackLayout Spacing="6">
+            <views:FilaInformacionVisual IsVisible="{Binding MostrarPreparacion}" Titulo="{Binding DisponibilidadTotal.ZonaVisible}"
+                                         Descripcion="{Binding DisponibilidadTotal.TipoAgrupacion}" Icono="calendario" />
+            <views:IndicadorCargaVisual Ocupado="{Binding Ocupado}" Mensaje="Procesando jornada…" />
+            <views:MensajeVisual IsVisible="{Binding HayMensaje}" Titulo="{Binding Mensaje}" Tono="Ambar" />
+            <Button IsVisible="{Binding ErrorCarga}" Text="Reintentar" Command="{Binding ReintentarCommand}" Style="{StaticResource AccionVisual}" />
+            <views:MensajeVisual IsVisible="{Binding HayConfirmacion}" Titulo="{Binding Confirmacion}" Tono="Verde" />
         </VerticalStackLayout>
-    </ScrollView>
+        <CollectionView Grid.Row="1" IsVisible="{Binding MostrarCandidatas}"
+                        ItemsSource="{Binding Candidatas}" IsEnabled="{Binding PuedeInteractuar}"
+                        SelectionMode="None" ItemSizingStrategy="MeasureAllItems">
+            <CollectionView.Header>
+                <VerticalStackLayout Spacing="{StaticResource SpaceInline}" Margin="0,0,0,8">
+                    <views:EncabezadoSeccionVisual Titulo="Preparar jornada" />
+                    <Label Text="{Binding DisponibilidadTotal.CantidadVisible, StringFormat='Disponibles en el municipio · {0}'}" Style="{StaticResource VisualLabelStrong}" />
+                    <views:ResumenEquiposVisual Registros="{Binding Disponibilidad.Cantidad}" EtiquetaRegistros="Solicitudes seleccionadas"
+                                                Unidades="{Binding UnidadesSeleccionadas}" Peso="{Binding Disponibilidad.Peso}" />
+                    <views:MedidorUmbralesVisual Cantidad="{Binding Disponibilidad.Cantidad}" MetaCantidad="{Binding Disponibilidad.Umbrales.Cantidad}"
+                                                 Peso="{Binding Disponibilidad.Peso}" MetaPeso="{Binding Disponibilidad.Umbrales.Peso}" />
+                    <Label Text="{Binding Disponibilidad.EstadoUmbral}" Style="{StaticResource VisualLabelStrong}" />
+                    <views:FilaInformacionVisual Titulo="Dispersión de la selección" Descripcion="{Binding DispersionVisible}" Icono="ruta" />
+                    <views:PanelExpandibleVisual Titulo="Dispersión y referencia de revisión">
+                        <views:PanelExpandibleVisual.Cuerpo>
+                            <VerticalStackLayout Spacing="6">
+                                <Label Text="Es la mayor separación entre dos puntos seleccionados. Se mide en línea recta." Style="{StaticResource VisualCaption}" />
+                                <views:MarcoCampo>
+                                    <Entry Text="{Binding ReferenciaDistancia}" Keyboard="Numeric" Placeholder="Referencia opcional (km)"
+                                           SemanticProperties.Description="Referencia orientativa de separación en kilómetros" />
+                                </views:MarcoCampo>
+                                <Label Text="{Binding AvisoDistancia}" Style="{StaticResource TextoVisual}" />
+                            </VerticalStackLayout>
+                        </views:PanelExpandibleVisual.Cuerpo>
+                    </views:PanelExpandibleVisual>
+                    <views:EncabezadoSeccionVisual Titulo="Solicitudes elegibles" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="{StaticResource SpaceInline}">
+                        <Button Text="Seleccionar todas" Command="{Binding CambiarSeleccionCompletaCommand}" Style="{StaticResource AccionVisual}">
+                            <Button.CommandParameter><x:Boolean>True</x:Boolean></Button.CommandParameter>
+                        </Button>
+                        <Button Grid.Column="1" Text="Limpiar selección" Command="{Binding CambiarSeleccionCompletaCommand}" Style="{StaticResource QuietAction}">
+                            <Button.CommandParameter><x:Boolean>False</x:Boolean></Button.CommandParameter>
+                        </Button>
+                    </Grid>
+                </VerticalStackLayout>
+            </CollectionView.Header>
+            <CollectionView.EmptyView>
+                <views:MensajeVisual Titulo="Sin solicitudes elegibles en este municipio" Icono="panel" />
+            </CollectionView.EmptyView>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="vm:CandidataJornada">
+                    <Border Style="{StaticResource TarjetaVisual}" Margin="0,0,0,8">
+                        <Border.Triggers>
+                            <DataTrigger TargetType="Border" Binding="{Binding Seleccionada}" Value="True">
+                                <Setter Property="Stroke" Value="{AppThemeBinding Light={StaticResource PrimaryGreen}, Dark={StaticResource NightGreen}}" />
+                                <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource SuccessBackground}, Dark={StaticResource MetricGreenNight}}" />
+                            </DataTrigger>
+                        </Border.Triggers>
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                            <CheckBox IsChecked="{Binding Seleccionada, Mode=TwoWay}" VerticalOptions="Center"
+                                      MinimumHeightRequest="{StaticResource TouchMin}" MinimumWidthRequest="{StaticResource TouchMin}"
+                                      SemanticProperties.Description="{Binding Solicitud.CodigoSolicitud, StringFormat='Incluir {0} en la jornada'}" />
+                            <VerticalStackLayout Grid.Column="1" Spacing="3">
+                                <Label Text="{Binding Solicitud.CodigoSolicitud}" Style="{StaticResource VisualLabelStrong}" />
+                                <Label Text="{Binding Solicitud.LugarRecogida}" Style="{StaticResource TextoVisual}" />
+                                <Label Text="{Binding Solicitud.DireccionReferencia}" Style="{StaticResource VisualCaption}" />
+                                <Label Text="{Binding Medidas}" Style="{StaticResource VisualLabelStrong}" />
+                            </VerticalStackLayout>
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+        <views:SecuenciaParadasVisual x:Name="Secuencia" Grid.Row="1" IsVisible="{Binding MostrarParadas}"
+                                     IsEnabled="{Binding PuedeInteractuar}" />
+        <VerticalStackLayout Grid.Row="2" Spacing="4" IsVisible="{Binding MostrarPreparacion}">
+            <Label Text="Fecha de recogida" Style="{StaticResource FieldLabel}" />
+            <views:MarcoCampo>
+                <DatePicker Date="{Binding FechaProgramada, Mode=TwoWay}" Format="dd/MM/yyyy"
+                            IsEnabled="{Binding PuedeInteractuar}" SemanticProperties.Description="Fecha de recogida" />
+            </views:MarcoCampo>
+            <Button Text="Programar jornada" Command="{Binding CrearJornadaCommand}" IsEnabled="{Binding PuedeCrear}" Style="{StaticResource PrincipalVisual}" />
+        </VerticalStackLayout>
+    </Grid>
 </ContentPage>

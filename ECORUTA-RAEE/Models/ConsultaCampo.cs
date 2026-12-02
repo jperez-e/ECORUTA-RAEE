@@ -6,13 +6,14 @@ internal sealed record PortadaRecolector(int Jornadas, int Paradas, ResumenJorna
 
 internal sealed record ResumenJornadaCampo(int Id, string Zona, DateTime Fecha, int Paradas,
     long Unidades, double Peso, EstadoOrdenCampo Orden, int UbicacionesIncompletas, int SinTelefono,
-    string? MunicipioId = null)
+    string? MunicipioId = null, MetodoRuta? Metodo = null)
 {
     internal string TipoAgrupacion => MunicipioId is null ? "Zona histórica" : "Jornada municipal";
     internal string ZonaVisible => MunicipioId is null ? Zona : PresentacionTexto.NombreTerritorial(Zona);
     internal string ParadasVisibles => PresentacionTexto.Cantidad(Paradas, "parada", "paradas");
     internal string EstadoOrden => Orden switch
     {
+        EstadoOrdenCampo.Vigente when Metodo == MetodoRuta.Antiguedad => "Orden por antigüedad",
         EstadoOrdenCampo.Vigente => "Orden de paradas disponible",
         EstadoOrdenCampo.Desactualizado => "Orden desactualizado",
         _ => "Orden de paradas pendiente"
