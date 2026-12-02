@@ -21,4 +21,7 @@ internal sealed record PortadaSolicitudesCiudadanas(int Total, double Peso, int 
     internal int Recogidas { get; init; }
     internal int Incidencias { get; init; }
     internal int EnRecoleccion { get; init; }
+    internal int EnRevision { get; init; }
+    internal int Completadas { get; init; }
+    internal IReadOnlyList<ResumenSolicitudCiudadana> PorConfirmar { get; init; } = [];
 }

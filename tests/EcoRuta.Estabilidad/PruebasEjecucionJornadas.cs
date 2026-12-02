@@ -6,6 +6,7 @@ internal static class PruebasEjecucionJornadas
 {
     internal static void RestaurarEsquemaV9(SQLiteConnection c)
     {
+        PruebasConfirmacionCiudadana.RestaurarEsquemaV10(c);
         var triggers = c.QueryScalars<string>("""
             SELECT name FROM sqlite_schema WHERE type='trigger' AND
                 (name GLOB 'ProtegerEjecucion_*' OR name IN
@@ -31,7 +32,7 @@ internal static class PruebasEjecucionJornadas
     {
         string ruta = Path.Combine(Microsoft.Maui.Storage.FileSystem.AppDataDirectory, $"ejecucion-{Guid.NewGuid():N}.db3");
         var inicial = await new EcoRutaDatabase(ruta).GetConnectionAsync();
-        Verificar(await inicial.ExecuteScalarAsync<int>("PRAGMA user_version") == 10, "SQLite vacío debe alcanzar v10.");
+        Verificar(await inicial.ExecuteScalarAsync<int>("PRAGMA user_version") == 11, "SQLite vacío debe alcanzar v11.");
         await inicial.CloseAsync();
         using (var v9 = new SQLiteConnection(ruta))
         {
@@ -65,7 +66,7 @@ internal static class PruebasEjecucionJornadas
             fallida.Execute("DROP INDEX UX_Ejecucion_EnCurso");
         }
         var db = await baseMigrada.GetConnectionAsync();
-        Verificar(await db.ExecuteScalarAsync<int>("PRAGMA user_version") == 10 &&
+        Verificar(await db.ExecuteScalarAsync<int>("PRAGMA user_version") == 11 &&
             await db.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM EventosEjecucionJornada") == 0 &&
             await db.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM Sesiones") == 1 &&
             await db.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM JornadaSolicitudes p JOIN Residuos r ON r.SolicitudId=p.SolicitudId WHERE p.Activa=1 AND p.OrdenRuta=1") == 1 &&

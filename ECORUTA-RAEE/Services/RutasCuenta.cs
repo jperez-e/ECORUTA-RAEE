@@ -11,7 +11,7 @@ internal static class RutasCuenta
     {
         "solicitudes", "SolicitudesPage", "residuos", "ResiduosPage",
         "jornadas", "JornadasPage", "estadisticas", "EstadisticasPage", "recolectores", "RecolectoresPage",
-        "ResiduoFormPage", "ResiduosSolicitudPage", "JornadaDetallePage"
+        "ResiduoFormPage", "ResiduosSolicitudPage", "JornadaDetallePage", "casos-recogida", "CasosRecogidaPage"
     };
 
     internal static bool Permite(RolUsuario perfil, string ruta)

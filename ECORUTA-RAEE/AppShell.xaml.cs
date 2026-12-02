@@ -59,6 +59,7 @@ public partial class AppShell : Shell
         {
             AgregarEntradaLateral("Residuos electrónicos", "residuos", "equipo", () => new ResiduosPage());
             AgregarEntradaLateral("Recolectores", "recolectores", "camion", () => new RecolectoresPage());
+            AgregarEntradaLateral("Incidencias de recogida", "casos-recogida", "advertencia", () => new CasosRecogidaPage());
         }
     }
 

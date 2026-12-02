@@ -121,7 +121,7 @@ public partial class EstadisticasPage : ContentPage
         });
         Detalle.Add(Distribuir(
             Metrica("Estado registrado Pendiente", "reloj", indicadores.Pendientes, "ambar"),
-            Metrica("Recogidas programadas", "calendario", panel.Jornadas.SolicitudesAsignadas, "azul", "Solicitudes asignadas a jornadas activas"),
+            Metrica("Solicitudes en jornadas activas", "calendario", panel.Jornadas.SolicitudesAsignadas, "azul", "Jornadas programadas o en curso"),
             Metrica("Registros de equipos", "equipo", indicadores.RegistrosResiduos, "violeta")));
 
         Detalle.Add(new EncabezadoSeccionVisual { Titulo = "Jornadas" });
@@ -131,9 +131,18 @@ public partial class EstadisticasPage : ContentPage
         Detalle.Add(Distribuir(
             Metrica("Jornadas en curso", "ruta", panel.Jornadas.EnCurso, "azul"),
             Metrica("Jornadas finalizadas", "listo", panel.Jornadas.Finalizadas),
-            Metrica("Paradas atendidas", "punto", panel.Jornadas.Atendidas),
-            Metrica("Recogidas registradas · por confirmar", "equipo", panel.Jornadas.Recogidas),
-            Metrica("Incidencias", "advertencia", panel.Jornadas.Incidencias, "ambar")));
+            Metrica("Paradas atendidas", "punto", panel.Jornadas.Atendidas)));
+        Detalle.Add(new EncabezadoSeccionVisual { Titulo = "Resultados de recogida",
+            Descripcion = "Cada intento pertenece a una jornada iniciada. Las confirmaciones y reprogramaciones cuentan solicitudes únicas." });
+        Detalle.Add(Distribuir(
+            Metrica("Intentos de recogida", "ruta", panel.Jornadas.Intentos),
+            Metrica("Recogidas registradas", "equipo", panel.Jornadas.Recogidas),
+            Metrica("Recogidas por confirmar", "reloj", panel.Jornadas.PorConfirmar, "ambar"),
+            Metrica("Confirmadas por ciudadanos", "listo", panel.Jornadas.Confirmadas),
+            Metrica("Incidencias pendientes", "advertencia", panel.Jornadas.IncidenciasPendientes, "ambar"),
+            Metrica("Incidencias resueltas", "listo", panel.Jornadas.IncidenciasResueltas),
+            Metrica("Inconformidades", "advertencia", panel.Jornadas.Inconformidades, "ambar"),
+            Metrica("Solicitudes reprogramadas", "calendario", panel.Jornadas.Reprogramadas, "azul")));
         Detalle.Add(Alertas(panel));
     }
 

@@ -60,7 +60,7 @@ internal sealed partial class DetalleCampoPage
             ? $"{j.ZonaVisible} · {j.Fecha:dd/MM/yyyy}\nResponsable: {j.Recolector}\n{j.ParadasVisibles} · {ParadaCampo.UnidadesVisibles(j.Unidades)} · {j.Peso:0.##} kg estimados\n{orden}{advertencia}"
             : $"{j.ParadasVisibles} · {consulta.Recogidas} recogidas y {consulta.Incidencias} incidencias\n" +
               $"Inicio: {inicio.ToLocalTime():g} · Duración: {Math.Max(0, (int)duracion.TotalMinutes)} min\n" +
-              $"{consulta.Recogidas} recogidas pendientes de confirmación ciudadana.";
+              $"{consulta.Resultados.Values.Count(r => r.EstadoSeguimiento == "Recogida pendiente de confirmación")} recogidas pendientes de confirmación ciudadana.";
         if (!await DisplayAlertAsync(titulo, resumen, "Confirmar", "Volver"))
             return null;
         if (!MismaCuenta(actorId))

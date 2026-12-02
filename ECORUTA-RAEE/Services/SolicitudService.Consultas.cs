@@ -14,12 +14,13 @@ public partial class SolicitudService
     private const string OrigenConFecha = """
         FROM Solicitudes s
         LEFT JOIN JornadaSolicitudes js ON js.SolicitudId = s.Id AND js.Activa = 1
-        LEFT JOIN JornadasOperativas j ON j.Id = js.JornadaId AND j.Estado <> ?
-        LEFT JOIN ResultadosParada r ON r.JornadaId = j.Id AND r.SolicitudId = s.Id
+        LEFT JOIN JornadasOperativas j ON j.Id = COALESCE(js.JornadaId, (
+            SELECT rr.JornadaId FROM ResultadosParada rr WHERE rr.SolicitudId=s.Id ORDER BY rr.JornadaId DESC LIMIT 1
+        ))
+        LEFT JOIN SeguimientoIntentos r ON r.JornadaId = j.Id AND r.SolicitudId = s.Id
         """;
     private const string EstadoCampo = """
-        CASE r.Tipo WHEN 'Recogida' THEN 'Recogida pendiente de confirmación' WHEN 'Incidencia' THEN 'Incidencia'
-        ELSE CASE j.Estado WHEN 'En curso' THEN 'En recolección' ELSE j.Estado END END
+        COALESCE(r.Estado, CASE j.Estado WHEN 'En curso' THEN 'En recolección' ELSE j.Estado END)
         """;
     private const string OrdenPagina = "ORDER BY s.FechaRegistro DESC, s.Id DESC LIMIT ? OFFSET ?";
     private const string TieneTelefono = "length(trim(COALESCE(s.TelefonoContacto, ''))) > 0";
@@ -36,13 +37,23 @@ public partial class SolicitudService
         int pagina, string busqueda = "", CancellationToken cancelar = default, AmbitoTerritorial territorio = default)
     {
         var ciudadano = Autenticacion.Instancia.Exigir(RolUsuario.Ciudadano);
-        return await LeerConsistenteAsync(c => LeerPaginaCiudadana(c, ciudadano.Id, pagina, busqueda, territorio), cancelar);
+        return await LeerConsistenteAsync(c =>
+        {
+            if (!SeguimientoRecogidaService.ActorVigente(c, ciudadano))
+                throw new UnauthorizedAccessException();
+            return LeerPaginaCiudadana(c, ciudadano.Id, pagina, busqueda, territorio);
+        }, cancelar);
     }
 
     internal async Task<PortadaSolicitudesCiudadanas> ObtenerPortadaCiudadanaAsync()
     {
         var ciudadano = Autenticacion.Instancia.Exigir(RolUsuario.Ciudadano);
-        return await LeerConsistenteAsync(c => LeerPortadaCiudadana(c, ciudadano.Id), default);
+        return await LeerConsistenteAsync(c =>
+        {
+            if (!SeguimientoRecogidaService.ActorVigente(c, ciudadano))
+                throw new UnauthorizedAccessException();
+            return LeerPortadaCiudadana(c, ciudadano.Id);
+        }, default);
     }
 
     internal async Task<IReadOnlyList<SolicitudCiudadana>> ObtenerVistaCiudadanaAsync(int id)
@@ -50,16 +61,22 @@ public partial class SolicitudService
         var actor = Autenticacion.Instancia.Exigir(RolUsuario.Ciudadano, RolUsuario.Gestor);
         return await LeerConsistenteAsync<IReadOnlyList<SolicitudCiudadana>>(c =>
         {
+            if (!SeguimientoRecogidaService.ActorVigente(c, actor))
+                throw new UnauthorizedAccessException();
             var propietario = Propietario(actor);
-            const string detalle = $"SELECT s.*, j.FechaProgramada, u.Nombre AS RecolectorResponsable, {EstadoCampo} AS EstadoCampo, r.FechaUtc AS FechaResultadoUtc {OrigenConFecha} " +
-                "LEFT JOIN RecolectorJornadaVigente a ON a.JornadaId = j.Id LEFT JOIN Usuarios u ON u.Id = a.RecolectorId";
+            const string detalle = $"SELECT s.*, j.Id AS JornadaId, j.FechaProgramada, u.Nombre AS RecolectorResponsable, {EstadoCampo} AS EstadoCampo, r.FechaUtc AS FechaResultadoUtc {OrigenConFecha} " +
+                "LEFT JOIN RecolectorJornadaVigente a ON a.JornadaId = j.Id LEFT JOIN Usuarios u ON u.Id = COALESCE(r.RecolectorId,a.RecolectorId)";
             var fila = propietario.HasValue
                 ? c.Query<FilaCiudadana>($"{detalle} WHERE s.Id = ? AND s.UsuarioId = ?",
-                    JornadaRecoleccion.Cancelada, id, propietario.Value).SingleOrDefault()
+                    id, propietario.Value).SingleOrDefault()
                 : c.Query<FilaCiudadana>($"{detalle} WHERE s.Id = ?",
-                    JornadaRecoleccion.Cancelada, id).SingleOrDefault();
+                    id).SingleOrDefault();
             return fila is null ? [] : [new SolicitudCiudadana(fila, LeerEquipos(c, id), fila.FechaProgramada, fila.RecolectorResponsable)
-                { EstadoCampo = fila.EstadoCampo, FechaResultadoUtc = fila.FechaResultadoUtc }];
+                {
+                    EstadoCampo = fila.EstadoCampo, FechaResultadoUtc = fila.FechaResultadoUtc,
+                    JornadaParaResponder = propietario.HasValue && fila.EstadoCampo == "Recogida pendiente de confirmación" ? fila.JornadaId : null,
+                    Intentos = SeguimientoRecogidaService.LeerIntentos(c, id)
+                }];
         }, default);
     }
 
@@ -83,14 +100,14 @@ public partial class SolicitudService
     {
         string termino = CatalogoTerritorial.NormalizarNombre(busqueda);
         bool filtrar = termino.Length != 0 || filtro != FiltroGestion.Todas;
-        var argumentos = new List<object> { JornadaRecoleccion.Cancelada };
+        var argumentos = new List<object>();
         string condicion = territorio.Condicion("s", argumentos);
         string donde = $"WHERE {condicion}";
         if (filtrar)
         {
             donde += $"""
              AND ecoruta_filtrar(s.CodigoSolicitud, s.Zona, s.SectorOtraZona, s.DireccionReferencia,
-                s.Estado, s.Latitud, s.Longitud, j.FechaProgramada IS NOT NULL,
+                s.Estado, s.Latitud, s.Longitud, js.JornadaId IS NOT NULL,
                 ({TieneTelefono}), s.MunicipioTerritorialId, s.DistritoMunicipalId, s.SectorLocalidad, ?, ?, {EstadoCampo})
             """;
             argumentos.Add((int)filtro);
@@ -98,19 +115,22 @@ public partial class SolicitudService
         }
         int total = filtrar
             ? c.ExecuteScalar<int>($"SELECT COUNT(*) {OrigenConFecha} {donde}", argumentos.ToArray())
-            : c.ExecuteScalar<int>($"SELECT COUNT(*) FROM Solicitudes s {donde}", argumentos.Skip(1).ToArray());
+            : c.ExecuteScalar<int>($"SELECT COUNT(*) FROM Solicitudes s {donde}", argumentos.ToArray());
         var datos = PaginaSolicitudes<SolicitudGestion>.Preparar(total, pagina);
         if (total == 0)
             return datos;
 
         var filas = c.Query<SolicitudGestion>($"""
-            SELECT {CamposResumen}, j.FechaProgramada, ({TieneTelefono}) AS TieneTelefono, {EstadoCampo} AS EstadoCampo
+            SELECT {CamposResumen}, j.FechaProgramada, ({TieneTelefono}) AS TieneTelefono, {EstadoCampo} AS EstadoCampo,
+                   js.JornadaId IS NOT NULL AS ReservaVigente,
+                   EXISTS(SELECT 1 FROM JornadaSolicitudes p JOIN EjecucionJornadas e ON e.JornadaId=p.JornadaId
+                          WHERE p.SolicitudId=s.Id) AS ProtegidaPorHistorial
             {OrigenConFecha} {donde} {OrdenPagina}
             """, [.. argumentos, datos.Tamano, datos.Desplazamiento]);
         var equipos = LeerTotalesEquipos(c, filas);
         foreach (var fila in filas)
         {
-            fila.EnJornadaActiva = fila.TieneFecha;
+            fila.EnJornadaActiva = fila.ReservaVigente;
             var totales = equipos.GetValueOrDefault(fila.Id);
             fila.Unidades = totales?.Unidades ?? 0;
             fila.RegistrosEquipos = totales?.Registros ?? 0;
@@ -149,28 +169,36 @@ public partial class SolicitudService
             """;
         var total = c.Query<TotalesPortada>($"""
             SELECT COUNT(*) AS Total, COALESCE(SUM(s.PesoTotalEstimado), 0) AS Peso,
-                   COUNT(CASE WHEN s.Estado = 'Pendiente' AND (j.Estado IS NULL OR j.Estado='Programada') THEN 1 END) AS Pendientes,
+                   COUNT(CASE WHEN s.Estado='Pendiente' AND (j.Id IS NULL OR r.Estado='Pendiente de reprogramación') THEN 1 END) AS Pendientes,
                    COUNT(CASE WHEN j.Estado = 'Programada' THEN 1 END) AS Programadas,
-                   COUNT(CASE WHEN r.Tipo = 'Recogida' THEN 1 END) AS Recogidas,
-                   COUNT(CASE WHEN r.Tipo = 'Incidencia' THEN 1 END) AS Incidencias,
+                   COUNT(CASE WHEN r.Estado='Recogida pendiente de confirmación' THEN 1 END) AS Recogidas,
+                   COUNT(CASE WHEN r.Estado='Incidencia' THEN 1 END) AS Incidencias,
+                   COUNT(CASE WHEN r.Estado='En revisión' THEN 1 END) AS EnRevision,
+                   COUNT(CASE WHEN r.Estado='Completada' THEN 1 END) AS Completadas,
                    COUNT(CASE WHEN j.Estado='En curso' AND r.Tipo IS NULL THEN 1 END) AS EnRecoleccion,
                    COUNT(CASE WHEN {porCompletar} THEN 1 END) AS PorCompletar
             {OrigenConFecha} {donde}
-            """, JornadaRecoleccion.Cancelada, propietario).Single();
+            """, propietario).Single();
         var proxima = total.Programadas == 0 ? null
             : LeerResumenesCiudadanos(c, $"{donde} AND j.Estado='Programada' AND j.FechaProgramada >= ?", [propietario, DateTime.Today], 1, 0,
                 orden: "ORDER BY j.FechaProgramada, s.Id LIMIT ? OFFSET ?").FirstOrDefault();
         return new(total.Total, total.Peso, total.Pendientes, total.Programadas, total.PorCompletar,
             total.Total == 0 ? [] : LeerResumenesCiudadanos(c, donde, [propietario], 3, 0),
             total.PorCompletar == 0 ? [] : LeerResumenesCiudadanos(c, $"{donde} AND ({porCompletar})", [propietario], 3, 0),
-            proxima) { Recogidas = total.Recogidas, Incidencias = total.Incidencias, EnRecoleccion = total.EnRecoleccion };
+            proxima)
+        {
+            Recogidas = total.Recogidas, Incidencias = total.Incidencias, EnRecoleccion = total.EnRecoleccion,
+            EnRevision = total.EnRevision, Completadas = total.Completadas,
+            PorConfirmar = total.Recogidas == 0 ? [] : LeerResumenesCiudadanos(c,
+                $"{donde} AND r.Estado='Recogida pendiente de confirmación'", [propietario], 3, 0)
+        };
     }
 
     private static IReadOnlyList<ResumenSolicitudCiudadana> LeerResumenesCiudadanos(SQLiteConnection c,
         string donde, object[] argumentos, int limite, long desplazamiento, string orden = OrdenPagina)
     {
         var filas = c.Query<FilaCiudadana>($"SELECT {CamposResumen}, j.FechaProgramada, {EstadoCampo} AS EstadoCampo, r.FechaUtc AS FechaResultadoUtc {OrigenConFecha} {donde} {orden}",
-            [JornadaRecoleccion.Cancelada, .. argumentos, limite, desplazamiento]);
+            [.. argumentos, limite, desplazamiento]);
         var equipos = LeerTotalesEquipos(c, filas);
         return filas.Select(fila =>
         {
@@ -217,7 +245,8 @@ public partial class SolicitudService
             string termino = Texto(v[13]);
             bool coincide = fila.Coincide((FiltroGestion)raw.sqlite3_value_int(v[12])) &&
                 (termino.Length == 0 || CoincideTexto(termino, fila.CodigoSolicitud, fila.ZonaHistorica,
-                    fila.ZonaVisible, fila.DireccionReferencia, fila.DisponibilidadOperativa, fila.EstadoGestion));
+                    fila.ZonaVisible, fila.DireccionReferencia,
+                    fila.EstadoCampo is null ? fila.DisponibilidadOperativa : "", fila.EstadoGestion));
             raw.sqlite3_result_int(ctx, coincide ? 1 : 0);
         });
         Registrar("ecoruta_elegible", 7, static (ctx, _, v) =>
@@ -261,6 +290,7 @@ public partial class SolicitudService
         public string? EstadoCampo { get; set; }
         public long? FechaResultadoUtc { get; set; }
         public string? RecolectorResponsable { get; set; }
+        public int? JornadaId { get; set; }
         public DateTime? FechaProgramada { get; set; }
     }
 
@@ -281,5 +311,7 @@ public partial class SolicitudService
         public int Incidencias { get; set; }
         public int EnRecoleccion { get; set; }
         public int PorCompletar { get; set; }
+        public int EnRevision { get; set; }
+        public int Completadas { get; set; }
     }
 }

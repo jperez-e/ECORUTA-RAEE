@@ -8,9 +8,11 @@ internal static class TarjetaSolicitudVisual
 {
     internal static Border Ciudadana(ResumenSolicitudCiudadana fila, INavigation navegacion)
     {
+        bool confirmar = fila.EstadoCampo == "Recogida pendiente de confirmación";
         var acciones = new List<View>
         {
-            Boton("Ver detalles", () => navegacion.PushModalAsync(new ConsultaCiudadanaPage(fila)))
+            Boton(confirmar ? "Revisar recogida" : "Ver detalles",
+                () => navegacion.PushModalAsync(new ConsultaCiudadanaPage(fila)), confirmar)
         };
         if (fila.PuedeGestionarUbicacion)
             acciones.Add(Boton(fila.PuedeCompletarPunto ? "Completar ubicación" : "Confirmar territorio",
@@ -42,7 +44,10 @@ internal static class TarjetaSolicitudVisual
                 "equipo", TonoVisual.Neutro, compacto: true),
             MensajeVisual.Crear($"{solicitud.PesoTotalEstimado:0.##} kg", "Peso estimado", "peso", TonoVisual.Neutro, compacto: true)));
         if (fecha is { } programada)
-            tarjeta.Add(MensajeVisual.Crear($"Recogida · {programada:dd/MM/yyyy}", "", "calendario", TonoVisual.Azul, compacto: true));
+        {
+            string etiqueta = estado == "Pendiente de reprogramación" ? "Último intento" : "Fecha programada";
+            tarjeta.Add(MensajeVisual.Crear($"{etiqueta} · {programada:dd/MM/yyyy}", "", "calendario", TonoVisual.Azul, compacto: true));
+        }
         if (solicitud.UbicacionPendiente && estado != "Ubicación pendiente")
             tarjeta.Add(MensajeVisual.Crear("Ubicación por completar", "", "sin_ubicacion", TonoVisual.Ambar, compacto: true));
         if (solicitud.MostrarAvisoTerritorio && solicitud.AvisoTerritorio != estado)
@@ -57,8 +62,9 @@ internal static class TarjetaSolicitudVisual
     {
         "Programada" => new EtiquetaEstadoVisual { Estado = EstadoOperativoVisual.Programada },
         "En recolección" => MensajeVisual.Crear(estado, "", "ruta", TonoVisual.Azul, compacto: true),
-        "Recogida pendiente de confirmación" => MensajeVisual.Crear(estado, "", "listo", TonoVisual.Verde, compacto: true),
-        "Incidencia" => MensajeVisual.Crear(estado, "", "advertencia", TonoVisual.Ambar, compacto: true),
+        "Completada" or "Recogida confirmada" => MensajeVisual.Crear(estado, "", "listo", TonoVisual.Verde, compacto: true),
+        "Recogida pendiente de confirmación" or "Pendiente de reprogramación" => MensajeVisual.Crear(estado, "", "reloj", TonoVisual.Azul, compacto: true),
+        "Incidencia" or "En revisión" or "Inconformidad reportada" => MensajeVisual.Crear(estado, "", "advertencia", TonoVisual.Ambar, compacto: true),
         "Disponible para jornada" => new EtiquetaEstadoVisual { Estado = EstadoOperativoVisual.Disponible },
         "Territorio por confirmar" => new EtiquetaEstadoVisual { Estado = EstadoOperativoVisual.TerritorioPorConfirmar },
         "Ubicación pendiente" => new EtiquetaEstadoVisual { Estado = EstadoOperativoVisual.SinUbicacion },

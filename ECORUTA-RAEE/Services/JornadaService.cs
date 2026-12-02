@@ -11,6 +11,10 @@ internal sealed partial class JornadaService
     private const string FiltroDisponible = """
         s.Estado = 'Pendiente'
         AND NOT EXISTS (SELECT 1 FROM JornadaSolicitudes js WHERE js.SolicitudId = s.Id AND js.Activa = 1)
+        AND COALESCE((
+            SELECT i.Resolucion IS 'Reprogramar' FROM SeguimientoIntentos i
+            WHERE i.SolicitudId=s.Id ORDER BY i.JornadaId DESC LIMIT 1
+        ),1)
         """;
     private const string OrdenDisponibilidad = " ORDER BY s.FechaRegistro, s.Id";
 
@@ -284,13 +288,14 @@ internal sealed partial class JornadaService
             LEFT JOIN RecolectorJornadaVigente responsable ON responsable.JornadaId = j.Id
             JOIN Solicitudes s ON s.Id = js.SolicitudId
             LEFT JOIN (
-                SELECT r.SolicitudId, SUM(r.Cantidad) AS Unidades
-                FROM Residuos r JOIN JornadaSolicitudes a ON a.SolicitudId = r.SolicitudId AND a.Activa = 1
+                SELECT a.JornadaId, r.SolicitudId, SUM(r.Cantidad) AS Unidades
+                FROM Residuos r JOIN JornadaSolicitudes a ON a.SolicitudId = r.SolicitudId
                 JOIN JornadasOperativas aj ON aj.Id = a.JornadaId AND aj.Estado {estados}
-                {(jornadaId.HasValue ? "WHERE a.JornadaId = ?" : "")}
-                GROUP BY r.SolicitudId
-            ) e ON e.SolicitudId = s.Id
-            WHERE js.Activa = 1 AND j.Estado {estados}{filtro} AND (? IS NULL OR responsable.RecolectorId = ?)
+                WHERE (a.Activa=1 OR aj.Estado='Finalizada')
+                  {(jornadaId.HasValue ? "AND a.JornadaId = ?" : "")}
+                GROUP BY a.JornadaId,r.SolicitudId
+            ) e ON e.SolicitudId = s.Id AND e.JornadaId=js.JornadaId
+            WHERE (js.Activa=1 OR j.Estado='Finalizada') AND j.Estado {estados}{filtro} AND (? IS NULL OR responsable.RecolectorId = ?)
             ORDER BY s.FechaRegistro, s.Id
             """, [.. argumentos, .. argumentos, recolectorId!, recolectorId!]);
     }

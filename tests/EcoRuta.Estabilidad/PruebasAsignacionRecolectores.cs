@@ -21,7 +21,7 @@ internal static class PruebasAsignacionRecolectores
     {
         string ruta = Path.Combine(Microsoft.Maui.Storage.FileSystem.AppDataDirectory, $"asignacion-{Guid.NewGuid():N}.db3");
         var nueva = await new EcoRutaDatabase(ruta).GetConnectionAsync();
-        Verificar(await nueva.ExecuteScalarAsync<int>("PRAGMA user_version") == 10, "Una instalación nueva alcanza v10.");
+        Verificar(await nueva.ExecuteScalarAsync<int>("PRAGMA user_version") == 11, "Una instalación nueva alcanza v11.");
         await nueva.CloseAsync();
         using (var v8 = new SQLiteConnection(ruta))
         {
@@ -53,7 +53,7 @@ internal static class PruebasAsignacionRecolectores
         }
 
         var db = await database.GetConnectionAsync();
-        Verificar(await db.ExecuteScalarAsync<int>("PRAGMA user_version") == 10 &&
+        Verificar(await db.ExecuteScalarAsync<int>("PRAGMA user_version") == 11 &&
             await db.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM HistorialRecolectoresJornada") == 0 &&
             await db.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM Jornadas WHERE Estado='Cancelada'") == 1 &&
             await db.ExecuteScalarAsync<string>("SELECT HuellaRuta FROM Jornadas WHERE Id=1") == "huella-fixture" &&

@@ -103,13 +103,7 @@ internal sealed partial class EcoRutaDatabase
             CrearProteccion(c, tabla, evento, $"EXISTS (SELECT 1 FROM EjecucionJornadas WHERE JornadaId IN ({claves}))");
         }
 
-        foreach (var tabla in new[] { "Solicitudes", "Residuos" })
-        foreach (var evento in tabla == "Solicitudes" ? new[] { "UPDATE", "DELETE" } : new[] { "INSERT", "UPDATE", "DELETE" })
-        {
-            string claves = evento == "UPDATE" && tabla == "Residuos" ? "OLD.SolicitudId,NEW.SolicitudId"
-                : $"{(evento == "INSERT" ? "NEW" : "OLD")}.{(tabla == "Solicitudes" ? "Id" : "SolicitudId")}";
-            CrearProteccion(c, tabla, evento, $"EXISTS (SELECT 1 FROM JornadaSolicitudes p JOIN EjecucionJornadas e ON e.JornadaId=p.JornadaId WHERE p.Activa=1 AND p.SolicitudId IN ({claves}))");
-        }
+        ProtegerDatosSolicitudes(c, conservarHistoricos: false);
         CrearProteccion(c, "EjecucionJornadas", "DELETE", "1");
         CrearProteccion(c, "ResultadosParada", "UPDATE", "1");
         CrearProteccion(c, "ResultadosParada", "DELETE", "1");
@@ -123,7 +117,24 @@ internal sealed partial class EcoRutaDatabase
             """);
     }
 
-    private static void CrearProteccion(SQLiteConnection c, string tabla, string evento, string condicion) =>
+    internal static void ProtegerDatosSolicitudes(SQLiteConnection c, bool conservarHistoricos)
+    {
+        foreach (var tabla in new[] { "Solicitudes", "Residuos" })
+        foreach (var evento in tabla == "Solicitudes" ? new[] { "UPDATE", "DELETE" } : new[] { "INSERT", "UPDATE", "DELETE" })
+        {
+            string columna = tabla == "Solicitudes" ? "Id" : "SolicitudId";
+            string claves = evento == "UPDATE" ? $"OLD.{columna},NEW.{columna}"
+                : $"{(evento == "INSERT" ? "NEW" : "OLD")}.{columna}";
+            string reserva = conservarHistoricos ? "" : "p.Activa=1 AND ";
+            c.Execute($"DROP TRIGGER IF EXISTS ProtegerEjecucion_{tabla}_{evento}");
+            CrearProteccion(c, tabla, evento, $"""
+                EXISTS (SELECT 1 FROM JornadaSolicitudes p JOIN EjecucionJornadas e ON e.JornadaId=p.JornadaId
+                        WHERE {reserva}p.SolicitudId IN ({claves}))
+                """);
+        }
+    }
+
+    internal static void CrearProteccion(SQLiteConnection c, string tabla, string evento, string condicion) =>
         c.Execute($"""
             CREATE TRIGGER ProtegerEjecucion_{tabla}_{evento} BEFORE {evento} ON {tabla}
             WHEN {condicion}

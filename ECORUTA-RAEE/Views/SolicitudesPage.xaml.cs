@@ -65,16 +65,17 @@ public partial class SolicitudesPage : ContentPage, IQueryAttributable
         {
             if (Navigation.ModalStack.Count > 0)
                 return Task.CompletedTask;
+            var acciones = new List<AccionPanelVisual>();
+            if (!fila.ProtegidaPorHistorial)
+                acciones.Add(new("Editar solicitud", "editar", _viewModel.EditarCommand, fila));
+            acciones.Add(new("Ver equipos asociados", "equipo", _viewModel.VerResiduosCommand, fila));
+            if (!fila.ProtegidaPorHistorial)
+                acciones.Add(new("Eliminar solicitud", "eliminar", _viewModel.EliminarCommand, fila, Destructiva: true));
             return Navigation.PushModalAsync(new PanelAccionesVisual
             {
                 Title = $"Acciones · {fila.CodigoSolicitud}",
                 Descripcion = fila.EstadoGestion,
-                Acciones =
-                [
-                    new("Editar solicitud", "editar", _viewModel.EditarCommand, fila),
-                    new("Ver equipos asociados", "equipo", _viewModel.VerResiduosCommand, fila),
-                    new("Eliminar solicitud", "eliminar", _viewModel.EliminarCommand, fila, Destructiva: true)
-                ],
+                Acciones = acciones,
                 RestaurarFoco = () => Dispatcher.Dispatch(() =>
                 {
                     if (ReferenceEquals(tarjeta.BindingContext, fila) && origen.Handler is not null)

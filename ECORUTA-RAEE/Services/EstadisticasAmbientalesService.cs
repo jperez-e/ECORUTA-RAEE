@@ -140,12 +140,31 @@ internal sealed class EstadisticasAmbientalesService
             WHERE js.Activa = 1 AND j.Estado IN ('Programada','En curso') AND {condicionSolicitudes}
             """, argumentosSolicitudes);
         var resultados = c.Query<ResumenJornadasAmbiental>($"""
-            SELECT COUNT(DISTINCT CASE WHEN r.Tipo='Recogida' THEN r.SolicitudId END) AS Recogidas,
-                   COUNT(DISTINCT CASE WHEN r.Tipo='Incidencia' THEN r.SolicitudId END) AS Incidencias
-            FROM ResultadosParada r JOIN Solicitudes s ON s.Id=r.SolicitudId WHERE {condicionSolicitudes}
+            SELECT COUNT(*) AS Intentos,
+                   COUNT(CASE WHEN i.Tipo='Recogida' THEN 1 END) AS Recogidas,
+                   COUNT(CASE WHEN i.Tipo='Incidencia' THEN 1 END) AS Incidencias,
+                   COUNT(CASE WHEN i.Estado='Recogida pendiente de confirmación' THEN 1 END) AS PorConfirmar,
+                   COUNT(DISTINCT CASE WHEN i.Respuesta='Confirmacion' THEN p.SolicitudId END) AS Confirmadas,
+                   COUNT(CASE WHEN i.Tipo='Incidencia' AND i.Resolucion IS NULL THEN 1 END) AS IncidenciasPendientes,
+                   COUNT(CASE WHEN i.Tipo='Incidencia' AND i.Resolucion IS NOT NULL THEN 1 END) AS IncidenciasResueltas,
+                   COUNT(CASE WHEN i.Respuesta='Inconformidad' THEN 1 END) AS Inconformidades,
+                   COUNT(DISTINCT CASE WHEN i.Resolucion='Reprogramar' AND EXISTS (
+                       SELECT 1 FROM JornadaSolicitudes n WHERE n.SolicitudId=p.SolicitudId AND n.JornadaId>p.JornadaId
+                   ) THEN p.SolicitudId END) AS Reprogramadas
+            FROM EjecucionJornadas e JOIN JornadaSolicitudes p ON p.JornadaId=e.JornadaId
+            JOIN Solicitudes s ON s.Id=p.SolicitudId
+            LEFT JOIN SeguimientoIntentos i ON i.JornadaId=p.JornadaId AND i.SolicitudId=p.SolicitudId
+            WHERE {condicionSolicitudes}
             """, argumentosSolicitudes).Single();
         jornadas.Recogidas = resultados.Recogidas;
         jornadas.Incidencias = resultados.Incidencias;
+        jornadas.Intentos = resultados.Intentos;
+        jornadas.PorConfirmar = resultados.PorConfirmar;
+        jornadas.Confirmadas = resultados.Confirmadas;
+        jornadas.IncidenciasPendientes = resultados.IncidenciasPendientes;
+        jornadas.IncidenciasResueltas = resultados.IncidenciasResueltas;
+        jornadas.Inconformidades = resultados.Inconformidades;
+        jornadas.Reprogramadas = resultados.Reprogramadas;
         return jornadas;
     }
 

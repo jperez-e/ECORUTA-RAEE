@@ -13,8 +13,10 @@ public partial class SolicitudesViewModel : ListadoPaginadoViewModel<SolicitudGe
 
     public IReadOnlyList<string> Filtros { get; } =
     [
-        "Todas las solicitudes", "Disponibles para jornada", "Incluidas en jornada activa",
-        "Ubicación por completar", "Otra zona", "Programadas sin teléfono"
+        "Todas las solicitudes", "Disponibles para jornada", "Recogidas programadas",
+        "Ubicación por completar", "Otra zona", "Programadas sin teléfono",
+        "Recogidas por confirmar", "En revisión o con incidencia", "Pendientes de reprogramación", "Completadas",
+        "Cerradas sin recogida confirmada"
     ];
 
     protected override bool HayFiltros => FiltroSeleccionado > 0;
@@ -43,7 +45,8 @@ public partial class SolicitudesViewModel : ListadoPaginadoViewModel<SolicitudGe
 
     private static object ValoresVisibles(SolicitudGestion s) =>
         (s.Id, s.CodigoSolicitud, s.ZonaVisible, s.DireccionReferencia, s.EstadoGestion, s.Unidades,
-            s.PesoTotalEstimado, s.TieneTelefono, s.FechaProgramada, s.RegistrosEquipos, s.AvisoTerritorio, s.UbicacionPendiente);
+            s.PesoTotalEstimado, s.TieneTelefono, s.FechaProgramada, s.RegistrosEquipos, s.AvisoTerritorio,
+            s.UbicacionPendiente, s.ProtegidaPorHistorial);
 
     // CREATE: navegar al formulario vacío.
     [RelayCommand]

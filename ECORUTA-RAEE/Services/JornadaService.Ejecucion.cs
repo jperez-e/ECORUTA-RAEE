@@ -59,7 +59,10 @@ internal sealed partial class JornadaService
     }
 
     private static IReadOnlyDictionary<int, ResultadoParada> LeerResultados(SQLiteConnection c, int id) =>
-        c.Query<ResultadoParada>("SELECT SolicitudId,Tipo,FechaUtc,RecolectorId,Motivo,Observaciones FROM ResultadosParada WHERE JornadaId=?", id)
+        c.Query<ResultadoParada>("""
+            SELECT SolicitudId,Tipo,FechaUtc,RecolectorId,Motivo,Observaciones,Respuesta,Resolucion,Estado AS EstadoSeguimiento
+            FROM SeguimientoIntentos WHERE JornadaId=?
+            """, id)
             .ToDictionary(r => r.SolicitudId);
 
     private static ProgresoJornada LeerProgreso(SQLiteConnection c, int id) =>

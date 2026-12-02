@@ -2,7 +2,11 @@ using ECORUTA_RAEE.Services;
 
 namespace ECORUTA_RAEE.Models;
 
-internal enum FiltroGestion { Todas, Disponibles, Programadas, SinUbicacion, OtraZona, ProgramadasSinTelefono }
+internal enum FiltroGestion
+{
+    Todas, Disponibles, Programadas, SinUbicacion, OtraZona, ProgramadasSinTelefono,
+    PorConfirmar, EnRevision, PorReprogramar, Completadas, Cerradas
+}
 
 public sealed class SolicitudGestion : SolicitudRecoleccion
 {
@@ -10,6 +14,8 @@ public sealed class SolicitudGestion : SolicitudRecoleccion
     [SQLite.Ignore] public int RegistrosEquipos { get; internal set; }
     public DateTime? FechaProgramada { get; set; }
     public bool TieneTelefono { get; set; }
+    public bool ReservaVigente { get; set; }
+    public bool ProtegidaPorHistorial { get; set; }
     public bool TieneFecha => FechaProgramada.HasValue;
     public string ContactoVisible => TieneTelefono ? "Teléfono disponible" : "Sin teléfono registrado";
     public string ZonaVisible => LugarRecogida;
@@ -26,11 +32,16 @@ public sealed class SolicitudGestion : SolicitudRecoleccion
 
     internal bool Coincide(FiltroGestion filtro) => filtro switch
     {
-        FiltroGestion.Disponibles => ElegibilidadRecogida.EsElegible(this),
+        FiltroGestion.Disponibles => (EstadoCampo is null or "Pendiente de reprogramación") && ElegibilidadRecogida.EsElegible(this),
         FiltroGestion.Programadas => EstadoCampo == "Programada" || (EstadoCampo is null && EnJornadaActiva),
         FiltroGestion.SinUbicacion => UbicacionPendiente,
         FiltroGestion.OtraZona => !TerritorioConfirmado && Zona.Equals(ElegibilidadRecogida.OtraZona, StringComparison.OrdinalIgnoreCase),
         FiltroGestion.ProgramadasSinTelefono => (EstadoCampo is "Programada" or "En recolección" || (EstadoCampo is null && EnJornadaActiva)) && !TieneTelefono,
+        FiltroGestion.PorConfirmar => EstadoCampo == "Recogida pendiente de confirmación",
+        FiltroGestion.EnRevision => EstadoCampo is "Incidencia" or "En revisión",
+        FiltroGestion.PorReprogramar => EstadoCampo == "Pendiente de reprogramación",
+        FiltroGestion.Completadas => EstadoCampo == "Completada",
+        FiltroGestion.Cerradas => EstadoCampo == "Cerrada sin recogida confirmada",
         _ => true
     };
 }

@@ -29,9 +29,9 @@ internal static class PruebasEstadisticasTerritoriales
             db = await new EcoRutaDatabase(ruta).GetConnectionAsync();
             await db.RunInTransactionAsync(c =>
             {
-                Comprobar(c.ExecuteScalar<int>("PRAGMA user_version") == 10 &&
+                Comprobar(c.ExecuteScalar<int>("PRAGMA user_version") == 11 &&
                     EstadisticasAmbientalesService.LeerPanel(c, LagunasAzua).Indicadores.Solicitudes == 12,
-                    "La reapertura en v10 conserva datos y filtros.");
+                    "La reapertura en v11 conserva datos y filtros.");
                 if (medir)
                     Medir(c);
             });

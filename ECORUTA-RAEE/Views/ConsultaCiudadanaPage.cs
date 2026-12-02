@@ -14,6 +14,7 @@ internal sealed class ConsultaCiudadanaPage : ContentPage
     private readonly ScrollView _scroll;
     private double _posicion;
     private bool _cargando;
+    private bool _respondiendo;
     private readonly bool _esGestion;
 
     internal ConsultaCiudadanaPage(int solicitudId) : this(solicitudId, esGestion: true, confirmacion: false) { }
@@ -35,6 +36,11 @@ internal sealed class ConsultaCiudadanaPage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        await CargarAsync();
+    }
+
+    private async Task CargarAsync()
+    {
         if (_cargando)
             return;
         _cargando = true;
@@ -48,9 +54,11 @@ internal sealed class ConsultaCiudadanaPage : ContentPage
                     await _scroll.ScrollToAsync(0, _posicion, animated: false);
             }))
             {
-                _aviso.Text = "No se pudieron actualizar los datos. Vuelve a abrir la consulta para reintentar.";
-                if (!_contenido.Children.Contains(_aviso))
-                    _contenido.Insert(0, _aviso);
+                _contenido.Clear();
+                _contenido.Add(new EncabezadoSecundario(Title, () => Navigation.PopModalAsync()));
+                _aviso.Text = "No se pudieron actualizar los datos.";
+                _contenido.Add(_aviso);
+                _contenido.Add(Boton("Reintentar", CargarAsync));
             }
         }
         finally { _cargando = false; }
@@ -80,7 +88,8 @@ internal sealed class ConsultaCiudadanaPage : ContentPage
             if (fila.FechaProgramada is { } fecha)
             {
                 var recogida = new List<View> { DisenoVisual.Fila(new BloqueFechaVisual { Fecha = fecha },
-                    new FilaInformacionVisual { Titulo = "Fecha programada", Descripcion = $"{fecha:dd/MM/yyyy} · {fila.ZonaConSector}", Icono = "calendario" }) };
+                    new FilaInformacionVisual { Titulo = estado == "Pendiente de reprogramación" ? "Último intento programado" : "Fecha programada",
+                        Descripcion = $"{fecha:dd/MM/yyyy} · {fila.ZonaConSector}", Icono = "calendario" }) };
                 if (fila.RecolectorResponsable is { } responsable)
                     recogida.Add(new FilaInformacionVisual { Titulo = responsable, Descripcion = "Recolector responsable", Icono = "persona" });
                 if (fila.FechaResultadoUtc is long ticks)
@@ -126,9 +135,93 @@ internal sealed class ConsultaCiudadanaPage : ContentPage
             if (fila.Equipos.Count == 0)
                 equipos.Add(Texto("Sin equipos asociados."));
             _contenido.Add(Tarjeta(equipos.ToArray()));
+            MostrarSeguimiento(fila);
         }
         if (filas.Count == 0)
             _contenido.Add(new MensajeVisual { Titulo = "La solicitud ya no está disponible", Tono = TonoVisual.Ambar });
+    }
+
+    private void MostrarSeguimiento(SolicitudCiudadana fila)
+    {
+        if (fila.JornadaParaResponder is int jornada && !_esGestion)
+        {
+            _contenido.Add(Tarjeta(
+                new EncabezadoSeccionVisual { Titulo = "¿Recogieron tus equipos?", Descripcion = "Confirma si recibiste el servicio." },
+                Boton("Confirmar recogida", () => ResponderAsync(fila, jornada, confirmar: true), true),
+                Boton("Reportar inconformidad", () => ResponderAsync(fila, jornada, confirmar: false))));
+        }
+        if (fila.Intentos.Count == 0)
+            return;
+        _contenido.Add(new EncabezadoSeccionVisual { Titulo = "Seguimiento de la recogida" });
+        _contenido.Add(Tarjeta(new FilaInformacionVisual { Titulo = "Solicitud registrada", Icono = "panel",
+            Descripcion = fila.Solicitud.FechaRegistro.ToString("g") }));
+        foreach (var intento in fila.Intentos)
+        {
+            var eventos = new List<View>
+            {
+                new FilaInformacionVisual { Titulo = intento.EstadoJornada == JornadaRecoleccion.Cancelada
+                    ? "Programación cancelada" : "Fecha programada",
+                    Descripcion = $"{intento.FechaProgramada:d} · {intento.Recolector ?? "Pendiente de asignación"}", Icono = "calendario" }
+            };
+            var hitos = new List<(long Utc, string Titulo, string? Detalle)>();
+            if (intento.InicioUtc is long inicio)
+                hitos.Add((inicio, "Jornada iniciada", null));
+            if (intento.FechaUtc is long resultado)
+                hitos.Add((resultado, intento.Tipo == "Recogida" ? "Recogida registrada" : "Incidencia registrada", intento.Motivo));
+            if (intento.FechaRespuestaUtc is long respuesta)
+                hitos.Add((respuesta, intento.Respuesta == "Confirmacion" ? "Recogida confirmada" : "Inconformidad reportada", intento.DescripcionCiudadana));
+            if (intento.FinUtc is long fin)
+                hitos.Add((fin, "Jornada finalizada", null));
+            if (intento.FechaResolucionUtc is long resolucion)
+                hitos.Add((resolucion, intento.Resolucion == "Reprogramar" ? "Nueva programación autorizada" : "Caso cerrado sin recogida confirmada",
+                    intento.Justificacion));
+            eventos.AddRange(hitos.OrderBy(h => h.Utc).Select(h => Evento(h.Titulo, h.Utc, h.Detalle)));
+            _contenido.Add(Tarjeta(eventos.ToArray()));
+        }
+    }
+
+    private static View Evento(string titulo, long utc, string? descripcion) => new FilaInformacionVisual
+    {
+        Titulo = titulo, Icono = "reloj",
+        Descripcion = string.Join(" · ", new[] { new DateTime(utc, DateTimeKind.Utc).ToLocalTime().ToString("g"), descripcion }
+            .Where(x => !string.IsNullOrWhiteSpace(x)))
+    };
+
+    private async Task ResponderAsync(SolicitudCiudadana fila, int jornada, bool confirmar)
+    {
+        if (_respondiendo || _cargando)
+            return;
+        _respondiendo = true;
+        try
+        {
+            string? descripcion = null;
+            if (!confirmar)
+            {
+                descripcion = await DisplayPromptAsync("Reportar inconformidad", "Describe lo ocurrido con la recogida.",
+                    "Continuar", "Volver", maxLength: 500);
+                if (descripcion is null)
+                    return;
+                if (string.IsNullOrWhiteSpace(descripcion))
+                {
+                    await DisplayAlertAsync("Descripción necesaria", "Describe el problema antes de enviar el reporte.", "Entendido");
+                    return;
+                }
+            }
+            if (!await DisplayAlertAsync(confirmar ? "Confirmar recogida" : "Enviar inconformidad",
+                confirmar ? $"Confirma que entregaste los equipos de {fila.Solicitud.CodigoSolicitud} al recolector."
+                    : $"El gestor revisará tu reporte sobre {fila.Solicitud.CodigoSolicitud}.",
+                confirmar ? "Confirmar recogida" : "Enviar reporte", "Volver"))
+                return;
+            bool aplicada = false;
+            bool correcta = await OperacionBaseDatos.EjecutarAsync(async () =>
+                aplicada = await SeguimientoRecogidaService.ResponderAsync(jornada, fila.Solicitud.Id, confirmar, descripcion));
+            if (correcta)
+                await DisplayAlertAsync(aplicada ? (confirmar ? "Recogida confirmada" : "Reporte registrado") : "La solicitud cambió",
+                    aplicada ? (confirmar ? "Gracias por confirmar la recogida de tus equipos." : "Puedes consultar el estado del reporte en el seguimiento.")
+                        : "El intento ya no está disponible para esta acción.", "Aceptar");
+            await CargarAsync();
+        }
+        finally { _respondiendo = false; }
     }
 
     private static string AccionUbicacion(ResumenSolicitudCiudadana fila) =>

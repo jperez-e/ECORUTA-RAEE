@@ -133,11 +133,23 @@ internal sealed class PortadaDemoPage : ContentPage
                 Metrica("Pendientes de recogida", "reloj", portada.Pendientes, "ambar"),
                 Metrica("Con recogida programada", "calendario", portada.Programadas, "azul"),
                 Metrica("Peso estimado registrado", "peso", $"{portada.Peso:0.##} kg", "violeta")));
-            if (portada.EnRecoleccion + portada.Recogidas + portada.Incidencias > 0)
+            if (portada.EnRecoleccion + portada.Recogidas + portada.Incidencias + portada.EnRevision + portada.Completadas > 0)
                 _contenido.Add(Distribuir(Metrica("En recolección", "ruta", portada.EnRecoleccion, "azul"),
                     Metrica("Recogidas por confirmar", "equipo", portada.Recogidas),
-                    Metrica("Incidencias", "advertencia", portada.Incidencias, "ambar")));
+                    Metrica("Incidencias", "advertencia", portada.Incidencias, "ambar"),
+                    Metrica("En revisión", "reloj", portada.EnRevision, "ambar"),
+                    Metrica("Completadas", "listo", portada.Completadas)));
             var destacados = new HashSet<int>();
+            if (portada.Recogidas > 0)
+            {
+                _contenido.Add(new EncabezadoSeccionVisual { Titulo = "Confirma tus recogidas",
+                    Descripcion = PresentacionTexto.Cantidad(portada.Recogidas, "recogida por confirmar", "recogidas por confirmar") });
+                foreach (var fila in portada.PorConfirmar)
+                {
+                    _contenido.Add(TarjetaCiudadana(fila));
+                    destacados.Add(fila.Solicitud.Id);
+                }
+            }
             if (portada.Proxima is { } proxima)
             {
                 _contenido.Add(new EncabezadoSeccionVisual { Titulo = "Próxima recogida programada" });
@@ -189,7 +201,9 @@ internal sealed class PortadaDemoPage : ContentPage
         if (fila.PuedeGestionarUbicacion)
             detalles.Add(Boton(fila.PuedeCompletarPunto ? "Completar ubicación" : "Confirmar territorio",
                 () => Navigation.PushModalAsync(new CompletarUbicacionPage(fila.Solicitud.Id)), true));
-        detalles.Add(Boton("Ver detalles", () => Navigation.PushModalAsync(new ConsultaCiudadanaPage(fila))));
+        bool porConfirmar = fila.EstadoCampo == "Recogida pendiente de confirmación";
+        detalles.Add(Boton(porConfirmar ? "Revisar recogida" : "Ver detalles",
+            () => Navigation.PushModalAsync(new ConsultaCiudadanaPage(fila)), porConfirmar));
         return Tarjeta(detalles);
     }
 

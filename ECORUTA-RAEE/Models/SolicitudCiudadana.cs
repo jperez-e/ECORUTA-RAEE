@@ -2,7 +2,11 @@ namespace ECORUTA_RAEE.Models;
 
 internal sealed record SolicitudCiudadana(SolicitudRecoleccion Solicitud,
     IReadOnlyList<ResiduoElectronico> Equipos, DateTime? FechaProgramada = null, string? RecolectorResponsable = null)
-    : ResumenSolicitudCiudadana(Solicitud, Equipos.Count, Equipos.Sum(equipo => (long)equipo.Cantidad), FechaProgramada);
+    : ResumenSolicitudCiudadana(Solicitud, Equipos.Count, Equipos.Sum(equipo => (long)equipo.Cantidad), FechaProgramada)
+{
+    internal int? JornadaParaResponder { get; init; }
+    internal IReadOnlyList<IntentoRecogida> Intentos { get; init; } = [];
+}
 
 internal record ResumenSolicitudCiudadana(SolicitudRecoleccion Solicitud, int Registros, long Unidades,
     DateTime? FechaProgramada)
@@ -25,6 +29,10 @@ internal record ResumenSolicitudCiudadana(SolicitudRecoleccion Solicitud, int Re
         "Recogida pendiente de confirmación" => "El recolector registró la recogida. Está pendiente de confirmación ciudadana.",
         "Incidencia" => "El recolector registró una incidencia. El gestor puede consultar el resultado.",
         "En recolección" => "La jornada está en curso.",
+        "En revisión" => "El gestor revisará el resultado de la recogida.",
+        "Completada" => "Confirmaste la recogida de tus equipos.",
+        "Pendiente de reprogramación" => "El gestor autorizó un nuevo intento. La fecha está pendiente.",
+        "Cerrada sin recogida confirmada" => "El gestor cerró el caso sin confirmación de recogida.",
         _ => PasoProgramacion
     };
 

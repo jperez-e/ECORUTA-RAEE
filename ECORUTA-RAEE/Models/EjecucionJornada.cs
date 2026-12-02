@@ -8,8 +8,16 @@ internal sealed class ResultadoParada
     public string? Observaciones { get; set; }
     public long FechaUtc { get; set; }
     public int RecolectorId { get; set; }
+    public string? Respuesta { get; set; }
+    public string? Resolucion { get; set; }
+    public string? EstadoSeguimiento { get; set; }
     public bool Recogida => Tipo == "Recogida";
-    public string Estado => Recogida ? "Recogida pendiente de confirmación" : "Incidencia";
+    public string Estado => Respuesta == "Confirmacion" ? "Recogida confirmada"
+        : Respuesta == "Inconformidad" ? (Resolucion is null ? "Inconformidad reportada" : "Inconformidad resuelta")
+        : !Recogida ? (Resolucion is null ? "Incidencia" : "Incidencia resuelta")
+        : Resolucion == "Cerrar" ? "Caso cerrado sin recogida confirmada"
+        : EstadoSeguimiento == "En revisión" ? "Recogida en revisión"
+        : "Recogida pendiente de confirmación";
     public DateTime FechaLocal => new DateTime(FechaUtc, DateTimeKind.Utc).ToLocalTime();
 }
 

@@ -16,6 +16,13 @@ internal sealed class ResumenJornadasAmbiental
     public int Finalizadas { get; set; }
     public int Recogidas { get; set; }
     public int Incidencias { get; set; }
+    public int Intentos { get; set; }
+    public int PorConfirmar { get; set; }
+    public int Confirmadas { get; set; }
+    public int IncidenciasPendientes { get; set; }
+    public int IncidenciasResueltas { get; set; }
+    public int Inconformidades { get; set; }
+    public int Reprogramadas { get; set; }
     public int Atendidas => Recogidas + Incidencias;
 }
 
