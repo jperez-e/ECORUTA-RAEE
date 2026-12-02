@@ -24,9 +24,10 @@ internal sealed partial class JornadaService
     }
 
     internal async Task<JornadaRecoleccion?> CrearMunicipalAsync(string municipioId, DateTime fecha,
-        IReadOnlyCollection<int> idsConfirmados)
+        IReadOnlyCollection<int> idsConfirmados, int recolectorId = 0, int jornadasConfirmadas = 0,
+        ResumenProgramacion? resumenConfirmado = null)
     {
-        Autenticacion.Instancia.Exigir(RolUsuario.Gestor);
+        var gestor = Autenticacion.Instancia.Exigir(RolUsuario.Gestor);
         var ids = idsConfirmados.ToHashSet();
         if (fecha.Date < DateTime.Today || ids.Count == 0 || ids.Count != idsConfirmados.Count)
             return null;
@@ -38,8 +39,11 @@ internal sealed partial class JornadaService
         await db.RunInTransactionAsync(c =>
         {
             var seleccion = LeerCandidatasMunicipio(c, municipioId).Where(s => ids.Contains(s.Id)).ToList();
+            var umbrales = LeerUmbrales(c);
             if (fecha.Date < DateTime.Today || seleccion.Count != ids.Count ||
-                !ResumirMunicipio(territorio, seleccion, LeerUmbrales(c)).AlcanzaUmbral)
+                !PuedeAsignar(c, gestor.Id, recolectorId, fecha, jornadasConfirmadas) ||
+                !ResumirMunicipio(territorio, seleccion, umbrales).AlcanzaUmbral ||
+                !CoincideProgramacion(c, resumenConfirmado, seleccion, umbrales))
                 return;
 
             var jornada = new JornadaRecoleccion
@@ -48,6 +52,7 @@ internal sealed partial class JornadaService
                 FechaCreacion = DateTime.Now, FechaProgramada = fecha.Date, Solicitudes = seleccion
             };
             InsertarConSolicitudes(c, jornada);
+            GuardarResponsable(c, jornada.Id, gestor.Id, recolectorId);
             resultado = jornada;
         });
         return resultado;

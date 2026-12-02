@@ -41,6 +41,11 @@
                     </ScrollView>
                 </views:PanelExpandibleVisual.Cuerpo>
             </views:PanelExpandibleVisual>
+            <views:MarcoCampo x:Name="MarcoRecolector" IsVisible="False">
+                <Picker x:Name="FiltroRecolector" Title="Filtrar por recolector"
+                        ItemDisplayBinding="{Binding Nombre, x:DataType=vm:FiltroRecolectorJornada}"
+                        SemanticProperties.Description="Filtrar por recolector responsable" />
+            </views:MarcoCampo>
             <views:IndicadorCargaVisual Ocupado="{Binding Ocupado}" Mensaje="Procesando jornadas…" />
             <views:MensajeVisual IsVisible="{Binding HayAvisoUmbrales}" Titulo="{Binding AvisoUmbrales}" Tono="Verde" />
             <ContentView x:Name="Aviso" IsVisible="False" />

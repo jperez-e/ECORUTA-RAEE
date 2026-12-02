@@ -14,6 +14,7 @@ internal partial class JornadaRecoleccionViewModel : ObservableObject
     private int? _jornadaId;
     private bool _seleccionIniciada;
     private bool _seleccionEnLote;
+    private int _consultaRecolectores;
     private IReadOnlyDictionary<int, long> _unidades = new Dictionary<int, long>();
 
     [ObservableProperty] private ZonaDisponible? disponibilidadTotal;
@@ -42,7 +43,17 @@ internal partial class JornadaRecoleccionViewModel : ObservableObject
     public bool MostrarParadas => !EsVistaPreviaMunicipal && !ErrorCarga;
     public bool MostrarPreparacion => EsVistaPrevia && !ErrorCarga;
     public bool MostrarCandidatas => EsVistaPreviaMunicipal && !ErrorCarga;
-    public bool PuedeCrear => PuedeInteractuar && EsVistaPrevia && Disponibilidad?.AlcanzaUmbral == true;
+    public bool PuedeCrear => PuedeInteractuar && EsVistaPrevia && Disponibilidad?.AlcanzaUmbral == true &&
+        Recolector is not null && Recolectores.Contains(Recolector);
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(PuedeCrear), nameof(HayRecolectores), nameof(AvisoRecolectores))]
+    private IReadOnlyList<RecolectorDisponible> recolectores = [];
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(PuedeCrear), nameof(ResponsableVisible))]
+    private RecolectorDisponible? recolector;
+    public bool HayRecolectores => Recolectores.Count > 0;
+    public string AvisoRecolectores => HayRecolectores
+        ? "Elige un recolector activo para la fecha seleccionada."
+        : "Sin recolectores disponibles. Revisa las cuentas activas o actualiza esta pantalla.";
+    public string ResponsableVisible => Recolector?.Etiqueta ?? "Ningún recolector seleccionado";
     public string DispersionVisible => Disponibilidad is { Cantidad: > 1 }
         ? $"{DispersionKm:0.##} km en línea recta"
         : "Selecciona al menos dos solicitudes para medir la separación.";
@@ -101,12 +112,34 @@ internal partial class JornadaRecoleccionViewModel : ObservableObject
     public string ListaParadasTitulo => MetodoVigente == MetodoRuta.Antiguedad ? "Paradas por antigüedad"
         : Paradas.Count > 0 && Paradas[0].Orden > 0 ? "Paradas en orden sugerido" : "Solicitudes de la jornada";
 
-    partial void OnFechaProgramadaChanged(DateTime value) => Mensaje = string.Empty;
+    async partial void OnFechaProgramadaChanged(DateTime value)
+    {
+        Mensaje = string.Empty;
+        if (EsVistaPrevia && !await OperacionBaseDatos.EjecutarAsync(CargarRecolectoresAsync) && FechaProgramada == value)
+            Mensaje = "No se pudo consultar la disponibilidad de recolectores.";
+    }
+
+    private async Task CargarRecolectoresAsync()
+    {
+        int consulta = ++_consultaRecolectores;
+        int? elegido = Recolector?.Id;
+        Recolectores = [];
+        var opciones = await JornadaService.Instancia.RecolectoresDisponiblesAsync(FechaProgramada);
+        if (consulta != _consultaRecolectores)
+            return;
+        Recolector = opciones.FirstOrDefault(r => r.Id == elegido);
+        Recolectores = opciones;
+    }
 
     public void Preparar(string? zona, int? id, string? municipioId = null)
     {
         if (_municipioId != municipioId || _zona != zona || _jornadaId != id)
+        {
             _seleccionIniciada = false;
+            Recolector = null;
+            Recolectores = [];
+            _consultaRecolectores++;
+        }
         _zona = zona;
         _jornadaId = id;
         _municipioId = municipioId;
@@ -155,12 +188,15 @@ internal partial class JornadaRecoleccionViewModel : ObservableObject
             Paradas = FilasSinPlan();
             EsVistaPrevia = true;
         }
+        if (EsVistaPrevia)
+            await CargarRecolectoresAsync();
     }
 
     [RelayCommand]
     private Task CrearJornada() => EjecutarAsync(async () =>
     {
-        if (Disponibilidad is not { AlcanzaUmbral: true } disponibilidadActual || !EsVistaPrevia)
+        if (Disponibilidad is not { AlcanzaUmbral: true } disponibilidadActual || !EsVistaPrevia ||
+            Recolector is not { } responsable || !Recolectores.Contains(responsable))
             return;
 
         if (FechaProgramada.Date < DateTime.Today)
@@ -171,22 +207,24 @@ internal partial class JornadaRecoleccionViewModel : ObservableObject
 
         var ids = (_municipioId is null ? _solicitudes : Seleccionadas()).Select(s => s.Id).ToArray();
         var fecha = FechaProgramada;
+        var resumen = new ResumenProgramacion(UnidadesSeleccionadas, disponibilidadActual.Peso, disponibilidadActual.Umbrales);
         bool confirmada = await Shell.Current.DisplayAlertAsync(
             "Confirmar jornada",
-            $"{disponibilidadActual.ZonaVisible} · {fecha:dd/MM/yyyy}\n\n" +
+            $"{disponibilidadActual.ZonaVisible} · {fecha:dd/MM/yyyy}\nRecolector responsable: {responsable.Nombre}\n\n" +
             $"{PresentacionTexto.Cantidad(ids.Length, "solicitud", "solicitudes")} · {ParadaCampo.UnidadesVisibles(UnidadesSeleccionadas)} · " +
-            $"{disponibilidadActual.Peso:0.##} kg estimados\n{disponibilidadActual.EstadoUmbral}.",
-            "Programar jornada", "Revisar");
+            $"{disponibilidadActual.Peso:0.##} kg estimados\n{disponibilidadActual.EstadoUmbral}." +
+            (responsable.Jornadas > 0 ? $"\n\n{responsable.Etiqueta} para la misma fecha. Confirma si deseas continuar." : ""),
+            "Confirmar y programar", "Revisar");
         if (!confirmada)
             return;
 
         var creada = _municipioId is { } municipio
-            ? await JornadaService.Instancia.CrearMunicipalAsync(municipio, fecha, ids)
-            : await JornadaService.Instancia.CrearAsync(_zona!, fecha, ids);
+            ? await JornadaService.Instancia.CrearMunicipalAsync(municipio, fecha, ids, responsable.Id, responsable.Jornadas, resumen)
+            : await JornadaService.Instancia.CrearAsync(_zona!, fecha, ids, responsable.Id, responsable.Jornadas, resumen);
         if (creada is null)
         {
             await CargarAsync();
-            Mensaje = "La disponibilidad o los umbrales cambiaron. Revisa las solicitudes actualizadas.";
+            Mensaje = "Cambió la disponibilidad, el recolector o los umbrales. Revisa los datos actualizados.";
             return;
         }
 

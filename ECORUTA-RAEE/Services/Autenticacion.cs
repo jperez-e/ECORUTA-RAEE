@@ -265,6 +265,8 @@ internal sealed partial class Autenticacion(EcoRutaDatabase database, TimeProvid
         await db.RunInTransactionAsync(c =>
         {
             Exigir(RolUsuario.Gestor);
+            if (!activo && JornadaService.LeerJornadasAsignadas(c, id) is { Count: > 0 } asignadas)
+                throw new RecolectorConJornadasException(asignadas);
             ComprobarRecolector(c.Execute("UPDATE Usuarios SET Activo = ? WHERE Id = ? AND Rol = 'Recolector'", activo, id));
             if (!activo)
                 Revocar(c, id);

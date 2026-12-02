@@ -14,6 +14,7 @@ public partial class JornadasPage : ContentPage
     private int _primeraFila;
     private bool _listaCargada;
     private bool _visible;
+    private bool _cargandoFiltro;
 
     public JornadasPage()
     {
@@ -22,6 +23,13 @@ public partial class JornadasPage : ContentPage
         Listado.ItemTemplate = new DataTemplate(() => new Fila(this));
         Selector.Opciones = [Disponibilidad, Programadas, Canceladas];
         Selector.Seleccion = Disponibilidad;
+        FiltroRecolector.SelectedIndexChanged += (_, _) =>
+        {
+            if (_cargandoFiltro)
+                return;
+            _primeraFila = 0;
+            Mostrar();
+        };
         Selector.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(SelectorSegmentadoVisual.Seleccion))
@@ -40,9 +48,21 @@ public partial class JornadasPage : ContentPage
             if (e.PropertyName == nameof(JornadasViewModel.Ocupado) && !_viewModel.Ocupado)
             {
                 _listaCargada = true;
+                CargarFiltroRecolectores();
                 Mostrar();
             }
         };
+    }
+
+    private void CargarFiltroRecolectores()
+    {
+        var vigente = FiltroRecolector.SelectedItem as FiltroRecolectorJornada;
+        var opciones = _viewModel.FiltrosRecolectores.ToArray();
+        _cargandoFiltro = true;
+        FiltroRecolector.ItemsSource = opciones;
+        FiltroRecolector.SelectedItem = opciones.FirstOrDefault(f => vigente is not null &&
+            f.Id == vigente.Id && f.SoloPendientes == vigente.SoloPendientes) ?? opciones[0];
+        _cargandoFiltro = false;
     }
 
     protected override async void OnAppearing()
@@ -70,6 +90,7 @@ public partial class JornadasPage : ContentPage
             return;
         var seccion = Selector.Seleccion;
         Filtros.IsVisible = seccion == Disponibilidad;
+        MarcoRecolector.IsVisible = seccion != Disponibilidad;
         Aviso.IsVisible = _viewModel.ErrorCarga.Length > 0;
         if (Aviso.IsVisible)
         {
@@ -101,9 +122,17 @@ public partial class JornadasPage : ContentPage
         else
         {
             bool canceladas = seccion == Canceladas;
+            var filtro = FiltroRecolector.SelectedItem as FiltroRecolectorJornada;
             filas = _viewModel.Jornadas.Where(j => j.Estado == (canceladas ? JornadaRecoleccion.Cancelada : JornadaRecoleccion.Programada))
+                .Where(j => _viewModel.Resumenes.TryGetValue(j.Id, out var resumen) && (filtro switch
+                {
+                    { SoloPendientes: true } => !canceladas && resumen.RecolectorId is null,
+                    { Id: int id } => resumen.RecolectorId == id,
+                    _ => true
+                }))
                 .Cast<object>().ToArray();
-            vacio = canceladas ? "Sin jornadas canceladas en el historial" : "Sin jornadas programadas";
+            vacio = filtro is { Id: not null } or { SoloPendientes: true } ? "Sin jornadas que coincidan con el filtro"
+                : canceladas ? "Sin jornadas canceladas en el historial" : "Sin jornadas programadas";
             cabecera.Add(Distribuir(Metrica("Programadas", "calendario", _viewModel.JornadasProgramadas, "azul"),
                 Metrica("Canceladas", "cancelada", _viewModel.JornadasCanceladas, "gris")));
         }
@@ -138,7 +167,7 @@ public partial class JornadasPage : ContentPage
                 AvanceZona grupo => pagina.CrearGrupo(grupo),
                 JornadaRecoleccion j when pagina._viewModel.Resumenes.TryGetValue(j.Id, out var resumen) =>
                     JornadasVisuales.Ficha(resumen, j.Estado == JornadaRecoleccion.Cancelada,
-                        () => pagina._viewModel.AbrirCommand.ExecuteAsync(j)),
+                        () => pagina._viewModel.AbrirCommand.ExecuteAsync(j), mostrarResponsable: true),
                 _ => null
             };
             Margin = new Thickness(0, 0, 0, Espacio);

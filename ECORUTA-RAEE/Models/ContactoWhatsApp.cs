@@ -2,13 +2,18 @@ namespace ECORUTA_RAEE.Models;
 
 internal static class ContactoWhatsApp
 {
-    internal static Uri? Preparar(SolicitudRecoleccion solicitud)
+    internal static string? NormalizarTelefono(SolicitudRecoleccion solicitud)
     {
         var telefono = solicitud.TelefonoContacto;
         if (!DatosContacto.TryNormalizarTelefono(telefono, false, out var numero) &&
             !DatosContacto.TryNormalizarTelefono(telefono, true, out numero))
             return null;
-        if (numero is null)
+        return numero;
+    }
+
+    internal static Uri? Preparar(SolicitudRecoleccion solicitud)
+    {
+        if (NormalizarTelefono(solicitud) is not { } numero)
             return null;
 
         var nombre = DatosContacto.NormalizarNombre(solicitud.NombreContacto);

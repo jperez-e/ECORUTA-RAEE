@@ -78,8 +78,13 @@ internal sealed class ConsultaCiudadanaPage : ContentPage
                 Registros = fila.Registros, Unidades = fila.Unidades, Peso = solicitud.PesoTotalEstimado
             }));
             if (fila.FechaProgramada is { } fecha)
-                _contenido.Add(Tarjeta(DisenoVisual.Fila(new BloqueFechaVisual { Fecha = fecha },
-                    new FilaInformacionVisual { Titulo = "Recogida programada", Descripcion = fila.ZonaConSector, Icono = "calendario" })));
+            {
+                var recogida = new List<View> { DisenoVisual.Fila(new BloqueFechaVisual { Fecha = fecha },
+                    new FilaInformacionVisual { Titulo = "Recogida programada", Descripcion = $"{fecha:dd/MM/yyyy} · {fila.ZonaConSector}", Icono = "calendario" }) };
+                if (fila.RecolectorResponsable is { } responsable)
+                    recogida.Add(new FilaInformacionVisual { Titulo = responsable, Descripcion = "Recolector responsable", Icono = "persona" });
+                _contenido.Add(Tarjeta(recogida.ToArray()));
+            }
             if (!_esGestion && fila.PuedeGestionarUbicacion)
                 _contenido.Add(Boton(AccionUbicacion(fila), () => Navigation.PushModalAsync(new CompletarUbicacionPage(solicitud.Id)), true));
             if (_confirmacion)

@@ -59,6 +59,10 @@ internal partial class JornadasViewModel : ObservableObject
     public int ZonasProximas => _grupos.Count(z => z.Proxima);
     public int JornadasProgramadas => Jornadas.Count(j => j.Estado == JornadaRecoleccion.Programada);
     public int JornadasCanceladas => Jornadas.Count(j => j.Estado == JornadaRecoleccion.Cancelada);
+    internal IReadOnlyList<FiltroRecolectorJornada> FiltrosRecolectores =>
+        [new("Todos los recolectores"), new("Pendientes de asignación", SoloPendientes: true),
+            .. Resumenes.Values.Where(j => j.RecolectorId.HasValue).DistinctBy(j => j.RecolectorId)
+                .OrderBy(j => j.Recolector).ThenBy(j => j.RecolectorId).Select(j => new FiltroRecolectorJornada(j.Recolector!, j.RecolectorId))];
 
     public Task CargarPantallaAsync() => EjecutarAsync(CargarAsync);
 
@@ -152,6 +156,7 @@ internal partial class JornadasViewModel : ObservableObject
 }
 
 internal sealed record FiltroJornadas(string Nombre, string? ProvinciaId = null, bool SoloHistoricas = false);
+internal sealed record FiltroRecolectorJornada(string Nombre, int? Id = null, bool SoloPendientes = false);
 
 internal sealed record AvanceZona(ZonaDisponible Datos)
 {

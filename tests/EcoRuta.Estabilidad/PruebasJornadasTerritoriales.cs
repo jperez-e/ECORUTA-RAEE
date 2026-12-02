@@ -6,6 +6,7 @@ internal static class PruebasJornadasTerritoriales
 {
     internal static void RestaurarEsquemaV7(SQLiteConnection c)
     {
+        PruebasAsignacionRecolectores.RestaurarEsquemaV8(c);
         c.Execute("DROP TRIGGER ValidarAsignacionJornada");
         c.Execute("DROP TRIGGER ValidarMunicipioJornada");
         c.Execute("DROP TRIGGER ProtegerMunicipioJornada");
@@ -66,7 +67,7 @@ internal static class PruebasJornadasTerritoriales
             interrumpida.Execute("ALTER TABLE Jornadas DROP COLUMN MunicipioTerritorialId");
         }
         var v8 = await database.GetConnectionAsync();
-        Verificar(await v8.ExecuteScalarAsync<int>("PRAGMA user_version") == 8 &&
+        Verificar(await v8.ExecuteScalarAsync<int>("PRAGMA user_version") == 9 &&
             await v8.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM TerritoriosJornada WHERE MunicipioPadreId IS NULL") == 158 &&
             await v8.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM TerritoriosJornada WHERE MunicipioPadreId IS NOT NULL") == 235 &&
             await v8.FindAsync<JornadaRecoleccion>(3) is { MunicipioTerritorialId: null, Zona: "Herrera" } &&
@@ -95,6 +96,7 @@ internal static class PruebasJornadasTerritoriales
         await auth.EntrarAsync(gestor, clave, false);
         await auth.CrearRecolectorAsync(new("Campo de prueba", recolector, null), clave);
 
+        int responsable = (await auth.RecolectoresAsync()).Single().Id;
         var servicio = JornadaService.Instancia;
         var solicitudes = SolicitudService.Instancia;
         var db = await EcoRutaDatabase.Instance.GetConnectionAsync();
@@ -137,26 +139,27 @@ internal static class PruebasJornadasTerritoriales
         var previa = await servicio.ObtenerVistaMunicipalAsync("m-0204") ?? throw new InvalidOperationException();
         Verificar(previa.Solicitudes.Select(s => s.Id).ToHashSet().SetEquals([a.Id, b.Id, c.Id, sobrante.Id]) &&
             PlanificadorRutas.DispersionMaximaKm([a, b, c]) > 10 &&
-            await servicio.CrearMunicipalAsync("m-0204", DateTime.Today, [a.Id, b.Id]) is null &&
-            await servicio.CrearMunicipalAsync("m-0204", DateTime.Today, [a.Id, b.Id, homonimo.Id]) is null &&
-            await servicio.CrearMunicipalAsync("m-0204", DateTime.Today, [a.Id, a.Id, c.Id]) is null &&
-            await servicio.CrearMunicipalAsync("dm-020402", DateTime.Today, [a.Id]) is null,
+            await servicio.CrearMunicipalAsync("m-0204", DateTime.Today, [a.Id, b.Id], responsable) is null &&
+            await servicio.CrearMunicipalAsync("m-0204", DateTime.Today, [a.Id, b.Id, homonimo.Id], responsable) is null &&
+            await servicio.CrearMunicipalAsync("m-0204", DateTime.Today, [a.Id, a.Id, c.Id], responsable) is null &&
+            await servicio.CrearMunicipalAsync("dm-020402", DateTime.Today, [a.Id], responsable) is null,
             "Solo se acepta un subconjunto distinto, del mismo municipio y que alcance un umbral.");
         await servicio.GuardarUmbralesAsync(new(4, 60));
-        Verificar(await servicio.CrearMunicipalAsync("m-0204", DateTime.Today, [a.Id, b.Id, c.Id]) is null &&
-            await servicio.CrearMunicipalAsync("m-0901", DateTime.Today, [homonimo.Id]) is null,
+        Verificar(await servicio.CrearMunicipalAsync("m-0204", DateTime.Today, [a.Id, b.Id, c.Id], responsable) is null &&
+            await servicio.CrearMunicipalAsync("m-0901", DateTime.Today, [homonimo.Id], responsable) is null,
             "Se revalidan los umbrales vigentes y los dos modos de alcanzarlos.");
         await servicio.GuardarUmbralesAsync(new(3, 50));
 
         var simultaneas = await Task.WhenAll(
-            servicio.CrearMunicipalAsync("m-0204", DateTime.Today, [a.Id, b.Id, c.Id]),
-            servicio.CrearMunicipalAsync("m-0204", DateTime.Today, [a.Id, c.Id, sobrante.Id]));
+            servicio.CrearMunicipalAsync("m-0204", DateTime.Today, [a.Id, b.Id, c.Id], responsable),
+            servicio.CrearMunicipalAsync("m-0204", DateTime.Today.AddDays(1), [a.Id, c.Id, sobrante.Id], responsable));
         var activa = simultaneas.OfType<JornadaRecoleccion>().Single();
         var enRuta = activa.Solicitudes.Select(s => s.Id).ToHashSet();
         Verificar(enRuta.Count == 3 && activa.MunicipioTerritorialId == "m-0204" &&
             (await servicio.ObtenerVistaMunicipalAsync("m-0204"))!.Solicitudes.Count == 1,
             "Dos programaciones solapadas solo pueden asignar las solicitudes una vez.");
-        var porPeso = await servicio.CrearMunicipalAsync("m-0101", DateTime.Today, [dn.Id]);
+        int cargaHoy = (await servicio.RecolectoresDisponiblesAsync(DateTime.Today)).Single(r => r.Id == responsable).Jornadas;
+        var porPeso = await servicio.CrearMunicipalAsync("m-0101", DateTime.Today, [dn.Id], responsable, cargaHoy);
         Verificar(porPeso is not null, "Distrito Nacional puede programarse solo por peso.");
         await RechazarAsync<SQLiteException>(() => db.ExecuteAsync(
             "INSERT INTO JornadaSolicitudes VALUES (?,?,1,NULL,NULL)", activa.Id, homonimo.Id));
@@ -201,7 +204,7 @@ internal static class PruebasJornadasTerritoriales
         Verificar(await servicio.ObtenerConsultaCampoAsync(activa.Id, a.Id) is not null &&
             await servicio.ObtenerConsultaCampoAsync(activa.Id, homonimo.Id) is null,
             "Campo consulta sus paradas y el mapa mediante los permisos existentes.");
-        await RechazarAsync<UnauthorizedAccessException>(() => servicio.CrearMunicipalAsync("m-0901", DateTime.Today, [homonimo.Id]));
+        await RechazarAsync<UnauthorizedAccessException>(() => servicio.CrearMunicipalAsync("m-0901", DateTime.Today, [homonimo.Id], responsable));
         await RechazarAsync<UnauthorizedAccessException>(() => servicio.GenerarRutaAsync(activa.Id));
         await auth.SalirAsync();
         await auth.EntrarAsync(gestor, clave, false);

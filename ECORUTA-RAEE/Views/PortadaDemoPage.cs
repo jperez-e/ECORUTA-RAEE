@@ -175,14 +175,16 @@ internal sealed class PortadaDemoPage : ContentPage
             return;
         if (campo.Jornadas == 0)
         {
-            _contenido.Add(new MensajeVisual { Titulo = "Aún no hay jornadas programadas", Icono = "calendario",
-                Descripcion = "Las próximas jornadas disponibles aparecerán aquí." });
+            _contenido.Add(new MensajeVisual { Titulo = "Todavía no tienes jornadas asignadas", Icono = "calendario",
+                Descripcion = "El gestor te asignará las próximas recogidas." });
         }
         else
         {
             _contenido.Add(Distribuir(
-                Metrica("Jornadas programadas disponibles", "calendario", campo.Jornadas, "azul"),
-                Metrica("Paradas programadas", "punto", campo.Paradas)));
+                Metrica("Mis jornadas", "calendario", campo.Jornadas, "azul"),
+                Metrica("Mis paradas", "punto", campo.Paradas),
+                Metrica("Unidades por recoger", "equipo", campo.Unidades),
+                Metrica("Peso estimado", "peso", $"{campo.Peso:0.##} kg")));
             var proxima = campo.Proxima;
             _contenido.Add(new EncabezadoSeccionVisual { Titulo = "Próxima jornada" });
             if (proxima is null)

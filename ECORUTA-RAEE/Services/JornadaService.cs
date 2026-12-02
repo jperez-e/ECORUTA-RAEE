@@ -65,9 +65,10 @@ internal sealed partial class JornadaService
     }
 
     public async Task<JornadaRecoleccion?> CrearAsync(
-        string zona, DateTime fechaProgramada, IReadOnlyCollection<int> idsConfirmados)
+        string zona, DateTime fechaProgramada, IReadOnlyCollection<int> idsConfirmados,
+        int recolectorId = 0, int jornadasConfirmadas = 0, ResumenProgramacion? resumenConfirmado = null)
     {
-        Autenticacion.Instancia.Exigir(RolUsuario.Gestor);
+        var gestor = Autenticacion.Instancia.Exigir(RolUsuario.Gestor);
         if (!EsZonaEspecifica(zona) || fechaProgramada.Date < DateTime.Today)
             return null;
 
@@ -78,7 +79,9 @@ internal sealed partial class JornadaService
             string zonaNormalizada = zona.Trim();
             var solicitudes = LeerDisponibles(connection, zonaNormalizada);
             var umbrales = LeerUmbrales(connection);
-            if (!ResumirZona(zonaNormalizada, solicitudes, umbrales).AlcanzaUmbral
+            if (fechaProgramada.Date < DateTime.Today || !PuedeAsignar(connection, gestor.Id, recolectorId, fechaProgramada, jornadasConfirmadas)
+                || !ResumirZona(zonaNormalizada, solicitudes, umbrales).AlcanzaUmbral
+                || !CoincideProgramacion(connection, resumenConfirmado, solicitudes, umbrales)
                 || idsConfirmados.Count != solicitudes.Count
                 || !idsConfirmados.ToHashSet().SetEquals(solicitudes.Select(s => s.Id)))
                 return;
@@ -91,6 +94,7 @@ internal sealed partial class JornadaService
                 Solicitudes = solicitudes
             };
             InsertarConSolicitudes(connection, jornada);
+            GuardarResponsable(connection, jornada.Id, gestor.Id, recolectorId);
             creada = jornada;
         });
         return creada;
@@ -105,6 +109,8 @@ internal sealed partial class JornadaService
         await db.RunInTransactionAsync(connection =>
         {
             jornada = LeerDetalle(connection, id);
+            if (jornada is not null)
+                jornada.Responsable = LeerResponsable(connection, id);
             if (jornada is not null && (jornada.Estado == JornadaRecoleccion.Programada || incluirRutaCancelada))
                 LeerRuta(connection, jornada);
             if (incluirUnidades && jornada is not null)
@@ -122,16 +128,12 @@ internal sealed partial class JornadaService
 
     internal async Task<MapaJornada?> ObtenerMapaCampoAsync(int jornadaId, int? paradaInicial)
     {
-        Autenticacion.Instancia.Exigir(RolUsuario.Recolector, RolUsuario.Gestor);
+        var actor = Autenticacion.Instancia.Exigir(RolUsuario.Recolector, RolUsuario.Gestor);
         var db = await EcoRutaDatabase.Instance.GetConnectionAsync();
         MapaJornada? mapa = null;
         await db.RunInTransactionAsync(c =>
         {
-            if (c.ExecuteScalar<int>("SELECT EXISTS(SELECT 1 FROM Jornadas WHERE Id = ? AND Estado = ?)",
-                jornadaId, JornadaRecoleccion.Programada) == 0 ||
-                (paradaInicial is int id && c.ExecuteScalar<int>("""
-                    SELECT EXISTS(SELECT 1 FROM JornadaSolicitudes WHERE JornadaId = ? AND SolicitudId = ? AND Activa = 1)
-                    """, jornadaId, id) == 0))
+            if (!PuedeVerMapaCampo(c, actor, jornadaId, paradaInicial))
                 return;
 
             var jornada = LeerDetalle(c, jornadaId);
@@ -155,58 +157,79 @@ internal sealed partial class JornadaService
 
     internal async Task<IReadOnlyList<ResumenJornadaCampo>> ObtenerPortadaCampoAsync()
     {
-        Autenticacion.Instancia.Exigir(RolUsuario.Recolector, RolUsuario.Gestor);
+        var actor = Autenticacion.Instancia.Exigir(RolUsuario.Recolector, RolUsuario.Gestor);
         var db = await EcoRutaDatabase.Instance.GetConnectionAsync();
         IReadOnlyList<ResumenJornadaCampo> resultado = [];
-        await db.RunInTransactionAsync(connection => resultado = LeerPortadaCampo(connection));
+        await db.RunInTransactionAsync(connection =>
+        {
+            if (PuedeConsultarCampo(connection, actor))
+                resultado = LeerPortadaCampo(connection, actor.Rol == RolUsuario.Recolector ? actor.Id : null);
+        });
         return resultado;
     }
 
     internal async Task<PortadaRecolector> ObtenerResumenPortadaCampoAsync()
     {
-        Autenticacion.Instancia.Exigir(RolUsuario.Recolector, RolUsuario.Gestor);
+        var actor = Autenticacion.Instancia.Exigir(RolUsuario.Recolector, RolUsuario.Gestor);
         var db = await EcoRutaDatabase.Instance.GetConnectionAsync();
-        PortadaRecolector resultado = null!;
+        PortadaRecolector resultado = new(0, 0, null);
         var fecha = DateTime.Today;
         await db.RunInTransactionAsync(connection =>
         {
+            if (!PuedeConsultarCampo(connection, actor))
+                return;
+            int? recolector = actor.Rol == RolUsuario.Recolector ? actor.Id : null;
             var totales = connection.Query<TotalesPortadaCampo>("""
-                SELECT COUNT(DISTINCT j.Id) AS Jornadas, COUNT(js.SolicitudId) AS Paradas
-                FROM Jornadas j LEFT JOIN JornadaSolicitudes js ON js.JornadaId = j.Id AND js.Activa = 1
-                WHERE j.Estado = ?
-                """, JornadaRecoleccion.Programada).Single();
+                WITH propias AS (
+                    SELECT j.Id FROM Jornadas j LEFT JOIN RecolectorJornadaVigente a ON a.JornadaId = j.Id
+                    WHERE j.Estado = 'Programada' AND (? IS NULL OR a.RecolectorId = ?)
+                ), solicitudes AS (
+                    SELECT js.SolicitudId FROM JornadaSolicitudes js JOIN propias j ON j.Id = js.JornadaId
+                    WHERE js.Activa = 1
+                )
+                SELECT (SELECT COUNT(*) FROM propias) AS Jornadas, COUNT(*) AS Paradas,
+                       COALESCE(SUM(s.PesoTotalEstimado), 0) AS Peso,
+                       (SELECT COALESCE(SUM(r.Cantidad), 0) FROM Residuos r JOIN solicitudes p ON p.SolicitudId = r.SolicitudId) AS Unidades
+                FROM solicitudes p JOIN Solicitudes s ON s.Id = p.SolicitudId
+                """, recolector!, recolector!).Single();
             var proxima = connection.Query<JornadaCampoFila>("""
-                SELECT Id, Zona, MunicipioTerritorialId, FechaProgramada, HuellaRuta, MetodoRuta
-                FROM Jornadas WHERE Estado = ? AND FechaProgramada >= ?
-                ORDER BY FechaProgramada, Id LIMIT 1
-                """, JornadaRecoleccion.Programada, fecha).SingleOrDefault();
+                SELECT j.Id, j.Zona, j.MunicipioTerritorialId, j.FechaProgramada, j.HuellaRuta, j.MetodoRuta FROM Jornadas j
+                LEFT JOIN RecolectorJornadaVigente a ON a.JornadaId = j.Id
+                WHERE j.Estado = 'Programada' AND j.FechaProgramada >= ? AND (? IS NULL OR a.RecolectorId = ?)
+                ORDER BY j.FechaProgramada, j.Id LIMIT 1
+                """, fecha, recolector!, recolector!).SingleOrDefault();
             resultado = new(totales.Jornadas, totales.Paradas,
-                proxima is null ? null : PrepararCampo(proxima, LeerParadasCampo(connection, proxima.Id)).Resumen);
+                proxima is null ? null : PrepararCampo(proxima, LeerParadasCampo(connection, proxima.Id)).Resumen,
+                totales.Unidades, totales.Peso);
         });
         return resultado;
     }
 
-    internal static IReadOnlyList<ResumenJornadaCampo> LeerPortadaCampo(SQLiteConnection connection)
+    internal static IReadOnlyList<ResumenJornadaCampo> LeerPortadaCampo(SQLiteConnection connection, int? recolectorId = null)
     {
         var jornadas = connection.Query<JornadaCampoFila>("""
-            SELECT Id, Zona, MunicipioTerritorialId, FechaProgramada, HuellaRuta, MetodoRuta FROM Jornadas
-            WHERE Estado = ? ORDER BY FechaProgramada, Id
-            """, JornadaRecoleccion.Programada);
-        var paradas = LeerParadasCampo(connection, null).ToLookup(p => p.JornadaId);
+            SELECT j.Id, j.Zona, j.MunicipioTerritorialId, j.FechaProgramada, j.HuellaRuta, j.MetodoRuta FROM Jornadas j
+            LEFT JOIN RecolectorJornadaVigente a ON a.JornadaId = j.Id
+            WHERE j.Estado = ? AND (? IS NULL OR a.RecolectorId = ?) ORDER BY j.FechaProgramada, j.Id
+            """, JornadaRecoleccion.Programada, recolectorId!, recolectorId!);
+        var paradas = LeerParadasCampo(connection, null, recolectorId).ToLookup(p => p.JornadaId);
         return jornadas.Select(j => PrepararCampo(j, paradas[j.Id].ToArray()).Resumen).ToArray();
     }
 
     internal async Task<ConsultaCampo?> ObtenerConsultaCampoAsync(int jornadaId, int? solicitudId = null)
     {
-        Autenticacion.Instancia.Exigir(RolUsuario.Recolector, RolUsuario.Gestor);
+        var actor = Autenticacion.Instancia.Exigir(RolUsuario.Recolector, RolUsuario.Gestor);
         var db = await EcoRutaDatabase.Instance.GetConnectionAsync();
         ConsultaCampo? resultado = null;
         await db.RunInTransactionAsync(connection =>
         {
+            if (!PuedeConsultarCampo(connection, actor))
+                return;
             var jornada = connection.Query<JornadaCampoFila>("""
-                SELECT Id, Zona, MunicipioTerritorialId, FechaProgramada, HuellaRuta, MetodoRuta FROM Jornadas
-                WHERE Id = ? AND Estado = ?
-                """, jornadaId, JornadaRecoleccion.Programada).SingleOrDefault();
+                SELECT j.Id, j.Zona, j.MunicipioTerritorialId, j.FechaProgramada, j.HuellaRuta, j.MetodoRuta FROM Jornadas j
+                LEFT JOIN RecolectorJornadaVigente a ON a.JornadaId = j.Id
+                WHERE j.Id = ? AND j.Estado = ? AND (? = 1 OR a.RecolectorId = ?)
+                """, jornadaId, JornadaRecoleccion.Programada, actor.Rol == RolUsuario.Gestor, actor.Id).SingleOrDefault();
             if (jornada is null)
                 return;
 
@@ -234,7 +257,7 @@ internal sealed partial class JornadaService
         return resultado;
     }
 
-    private static List<ParadaCampoFila> LeerParadasCampo(SQLiteConnection connection, int? jornadaId)
+    private static List<ParadaCampoFila> LeerParadasCampo(SQLiteConnection connection, int? jornadaId, int? recolectorId = null)
     {
         string filtro = jornadaId.HasValue ? " AND js.JornadaId = ?" : "";
         object[] argumentos = jornadaId is int id ? [JornadaRecoleccion.Programada, id] : [JornadaRecoleccion.Programada];
@@ -242,6 +265,7 @@ internal sealed partial class JornadaService
             SELECT js.JornadaId, js.OrdenRuta, {ColumnasParadaCampo}, COALESCE(e.Unidades, 0) AS Unidades
             FROM JornadaSolicitudes js
             JOIN Jornadas j ON j.Id = js.JornadaId
+            LEFT JOIN RecolectorJornadaVigente responsable ON responsable.JornadaId = j.Id
             JOIN Solicitudes s ON s.Id = js.SolicitudId
             LEFT JOIN (
                 SELECT r.SolicitudId, SUM(r.Cantidad) AS Unidades
@@ -250,9 +274,9 @@ internal sealed partial class JornadaService
                 {(jornadaId.HasValue ? "WHERE a.JornadaId = ?" : "")}
                 GROUP BY r.SolicitudId
             ) e ON e.SolicitudId = s.Id
-            WHERE js.Activa = 1 AND j.Estado = ?{filtro}
+            WHERE js.Activa = 1 AND j.Estado = ?{filtro} AND (? IS NULL OR responsable.RecolectorId = ?)
             ORDER BY s.FechaRegistro, s.Id
-            """, [.. argumentos, .. argumentos]);
+            """, [.. argumentos, .. argumentos, recolectorId!, recolectorId!]);
     }
 
     private static ConsultaCampo PrepararCampo(JornadaCampoFila jornada, IReadOnlyList<ParadaCampoFila> filas)
@@ -266,7 +290,7 @@ internal sealed partial class JornadaService
         return new(new ResumenJornadaCampo(jornada.Id, jornada.Zona, jornada.FechaProgramada, filas.Count,
                 filas.Sum(p => p.Unidades), filas.Sum(p => p.PesoTotalEstimado), estado,
                 filas.Count(p => p.UbicacionPendiente), filas.Count(p => !p.TieneTelefono), jornada.MunicipioTerritorialId,
-                vigente ? (MetodoRuta?)jornada.MetodoRuta : null), vigente,
+                vigente ? (MetodoRuta?)jornada.MetodoRuta : null, jornada.RecolectorId, jornada.Recolector), vigente,
             (vigente ? ordenadas : filas).Select(p => new ParadaCampo(p, p.Unidades)).ToArray(), []);
     }
 
@@ -278,12 +302,16 @@ internal sealed partial class JornadaService
         public DateTime FechaProgramada { get; set; }
         public string? HuellaRuta { get; set; }
         public int? MetodoRuta { get; set; }
+        public int? RecolectorId { get; set; }
+        public string? Recolector { get; set; }
     }
 
     private sealed class TotalesPortadaCampo
     {
         public int Jornadas { get; set; }
         public int Paradas { get; set; }
+        public long Unidades { get; set; }
+        public double Peso { get; set; }
     }
 
     private sealed class ParadaCampoFila : SolicitudRecoleccion

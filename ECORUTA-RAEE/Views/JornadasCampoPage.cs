@@ -25,8 +25,8 @@ internal sealed class JornadasCampoPage : ContentPage
         Title = "Jornadas";
         Style = Estilo("CanvasVisual");
         _lista.ItemTemplate = new DataTemplate(() => new Fila(this));
-        _lista.Header = new EncabezadoSeccionVisual { Titulo = "Jornadas programadas",
-            Descripcion = "Recogidas disponibles para consulta de campo.", Margin = new Thickness(0, 0, 0, 8) };
+        _lista.Header = new EncabezadoSeccionVisual { Titulo = "Mis jornadas",
+            Descripcion = "Recogidas programadas a tu nombre.", Margin = new Thickness(0, 0, 0, 8) };
         _lista.Scrolled += (_, e) =>
         {
             if (e.FirstVisibleItemIndex >= 0)
@@ -78,7 +78,7 @@ internal sealed class JornadasCampoPage : ContentPage
                 return;
             _jornadas = jornadas;
             _lista.EmptyView = jornadas.Count == 0
-                ? new MensajeVisual { Titulo = "Sin jornadas programadas", Descripcion = "Las próximas jornadas disponibles aparecerán aquí.", Icono = "calendario" }
+                ? new MensajeVisual { Titulo = "Todavía no tienes jornadas asignadas", Descripcion = "El gestor te asignará las próximas recogidas.", Icono = "calendario" }
                 : null;
             int posicion = _primeraFila;
             _lista.ItemsSource = jornadas;

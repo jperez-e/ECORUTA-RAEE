@@ -11,14 +11,14 @@ internal sealed class RecolectoresPage : ContentPage
     private readonly IndicadorCargaVisual _carga = new() { Mensaje = "Cargando cuentas…" };
     private bool _cargando;
 
-    internal RecolectoresPage()
+    internal RecolectoresPage(bool modal = false)
     {
         Title = "Recolectores";
         Style = Estilo("CanvasVisual");
         _lista.ItemTemplate = new DataTemplate(() => new Ficha(this));
         var estructura = new Grid { Padding = MargenPantalla, RowSpacing = EspacioGrupo,
             RowDefinitions = { new(GridLength.Auto), new(GridLength.Star) } };
-        estructura.Add(new VerticalStackLayout
+        var acciones = new VerticalStackLayout
         {
             Spacing = EspacioGrupo, Children =
             {
@@ -26,7 +26,10 @@ internal sealed class RecolectoresPage : ContentPage
                 Boton("Nuevo recolector", () => Navigation.PushModalAsync(new CuentaFormPage(ModoCuenta.CrearRecolector)), true),
                 _carga
             }
-        });
+        };
+        if (modal)
+            acciones.Insert(0, new EncabezadoSecundario("Recolectores", () => Navigation.PopModalAsync()));
+        estructura.Add(acciones);
         estructura.Add(_lista, row: 1);
         Content = estructura;
     }
@@ -65,7 +68,18 @@ internal sealed class RecolectoresPage : ContentPage
                 cuenta.Activo ? "Se revocarán las sesiones recordadas de la cuenta." : "Podrá volver a iniciar sesión.",
                 "Confirmar", "Volver"))
                 return;
-            if (await OperacionBaseDatos.EjecutarAsync(() => Autenticacion.Instancia.EstadoRecolectorAsync(cuenta.Id, !cuenta.Activo)))
+            if (await OperacionBaseDatos.EjecutarAsync(async () =>
+            {
+                try { await Autenticacion.Instancia.EstadoRecolectorAsync(cuenta.Id, !cuenta.Activo); }
+                catch (RecolectorConJornadasException bloqueo)
+                {
+                    var filas = bloqueo.Jornadas.Select(j =>
+                        $"#{j.Id} · {PresentacionTexto.NombreTerritorial(j.Zona)} · {j.FechaProgramada:dd/MM/yyyy}");
+                    await DisplayAlertAsync("Recolector con jornadas programadas",
+                        "Reasigna o cancela estas jornadas antes de desactivar la cuenta.\n\n" + string.Join("\n", filas),
+                        "Entendido");
+                }
+            }))
                 await CargarAsync();
         });
         cambiarEstado.Style = Estilo(cuenta.Activo ? "DangerButton" : "AccionVisual");
@@ -78,7 +92,7 @@ internal sealed class RecolectoresPage : ContentPage
             MensajeVisual.Crear(cuenta.Activo ? "Cuenta activa" : "Cuenta desactivada", "",
                 cuenta.Activo ? "listo" : "cancelada", cuenta.Activo ? TonoVisual.Verde : TonoVisual.Neutro, compacto: true),
             new FilaInformacionVisual { Titulo = "Teléfono", Descripcion = cuenta.Telefono ?? "Sin teléfono registrado", Icono = "telefono" },
-            DisenoVisual.Distribuir(editar, restablecer),
+            editar, restablecer,
             cambiarEstado);
         tarjeta.Margin = new Thickness(0, 0, 0, DisenoVisual.Espacio);
         return tarjeta;

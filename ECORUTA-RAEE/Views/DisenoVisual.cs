@@ -81,10 +81,10 @@ internal static class DisenoVisual
                 grid.RowDefinitions.Add(new(GridLength.Auto));
             for (int i = 0; i < vistas.Length; i++)
             {
-                if (!grid.Children.Contains(vistas[i]))
-                    grid.Add(vistas[i]);
                 Grid.SetRow(vistas[i], i / columnas);
                 Grid.SetColumn(vistas[i], i % columnas);
+                if (!grid.Children.Contains(vistas[i]))
+                    grid.Add(vistas[i]);
             }
         }
     }

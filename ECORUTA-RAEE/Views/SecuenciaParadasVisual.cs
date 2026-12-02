@@ -61,13 +61,17 @@ public sealed class SecuenciaParadasVisual : CollectionView
                 var principal = new Button
                 {
                     Text = parada.Accion, Style = Estilo("AccionVisual"),
+                    LineBreakMode = LineBreakMode.WordWrap,
                     Command = parada.Comando, CommandParameter = parada.Parametro
                 };
-                tarjeta.Add(parada.ComandoSecundario is null ? principal : Distribuir(principal, new Button
-                {
-                    Text = parada.AccionSecundaria, Style = Estilo("QuietAction"),
-                    Command = parada.ComandoSecundario, CommandParameter = parada.Parametro
-                }));
+                tarjeta.Add(principal);
+                if (parada.ComandoSecundario is not null)
+                    tarjeta.Add(new Button
+                    {
+                        Text = parada.AccionSecundaria, Style = Estilo("QuietAction"),
+                        LineBreakMode = LineBreakMode.WordWrap,
+                        Command = parada.ComandoSecundario, CommandParameter = parada.Parametro
+                    });
             }
             Content = Fila(punto, Tarjeta(tarjeta));
             Margin = new Thickness(0, 0, 0, Espacio);

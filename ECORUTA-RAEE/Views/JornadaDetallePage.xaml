@@ -39,6 +39,7 @@
                             </VerticalStackLayout>
                         </views:PanelExpandibleVisual.Cuerpo>
                     </views:PanelExpandibleVisual>
+                    <ContentView x:Name="ProgramacionMunicipal" />
                     <views:EncabezadoSeccionVisual Titulo="Solicitudes elegibles" />
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="{StaticResource SpaceInline}">
                         <Button Text="Seleccionar todas" Command="{Binding CambiarSeleccionCompletaCommand}" Style="{StaticResource AccionVisual}">
@@ -79,13 +80,7 @@
         </CollectionView>
         <views:SecuenciaParadasVisual x:Name="Secuencia" Grid.Row="1" IsVisible="{Binding MostrarParadas}"
                                      IsEnabled="{Binding PuedeInteractuar}" />
-        <VerticalStackLayout Grid.Row="2" Spacing="4" IsVisible="{Binding MostrarPreparacion}">
-            <Label Text="Fecha de recogida" Style="{StaticResource FieldLabel}" />
-            <views:MarcoCampo>
-                <DatePicker Date="{Binding FechaProgramada, Mode=TwoWay}" Format="dd/MM/yyyy"
-                            IsEnabled="{Binding PuedeInteractuar}" SemanticProperties.Description="Fecha de recogida" />
-            </views:MarcoCampo>
-            <Button Text="Programar jornada" Command="{Binding CrearJornadaCommand}" IsEnabled="{Binding PuedeCrear}" Style="{StaticResource PrincipalVisual}" />
-        </VerticalStackLayout>
+        <Button Grid.Row="2" IsVisible="{Binding MostrarPreparacion}" Text="Confirmar y programar jornada"
+                LineBreakMode="WordWrap" Command="{Binding CrearJornadaCommand}" IsEnabled="{Binding PuedeCrear}" Style="{StaticResource PrincipalVisual}" />
     </Grid>
 </ContentPage>

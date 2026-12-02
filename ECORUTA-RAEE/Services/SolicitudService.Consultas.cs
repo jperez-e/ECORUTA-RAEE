@@ -46,12 +46,14 @@ public partial class SolicitudService
         return await LeerConsistenteAsync<IReadOnlyList<SolicitudCiudadana>>(c =>
         {
             var propietario = Propietario(actor);
+            const string detalle = $"SELECT s.*, j.FechaProgramada, u.Nombre AS RecolectorResponsable {OrigenConFecha} " +
+                "LEFT JOIN RecolectorJornadaVigente a ON a.JornadaId = j.Id LEFT JOIN Usuarios u ON u.Id = a.RecolectorId";
             var fila = propietario.HasValue
-                ? c.Query<FilaCiudadana>($"SELECT s.*, j.FechaProgramada {OrigenConFecha} WHERE s.Id = ? AND s.UsuarioId = ?",
+                ? c.Query<FilaCiudadana>($"{detalle} WHERE s.Id = ? AND s.UsuarioId = ?",
                     JornadaRecoleccion.Programada, id, propietario.Value).SingleOrDefault()
-                : c.Query<FilaCiudadana>($"SELECT s.*, j.FechaProgramada {OrigenConFecha} WHERE s.Id = ?",
+                : c.Query<FilaCiudadana>($"{detalle} WHERE s.Id = ?",
                     JornadaRecoleccion.Programada, id).SingleOrDefault();
-            return fila is null ? [] : [new SolicitudCiudadana(fila, LeerEquipos(c, id), fila.FechaProgramada)];
+            return fila is null ? [] : [new SolicitudCiudadana(fila, LeerEquipos(c, id), fila.FechaProgramada, fila.RecolectorResponsable)];
         }, default);
     }
 
@@ -245,6 +247,7 @@ public partial class SolicitudService
 
     private sealed class FilaCiudadana : SolicitudRecoleccion
     {
+        public string? RecolectorResponsable { get; set; }
         public DateTime? FechaProgramada { get; set; }
     }
 

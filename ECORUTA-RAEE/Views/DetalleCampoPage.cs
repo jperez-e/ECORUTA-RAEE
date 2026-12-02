@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.Maui.ApplicationModel.Communication;
 using ECORUTA_RAEE.Models;
 using ECORUTA_RAEE.Services;
 using ECORUTA_RAEE.ViewModels;
@@ -182,25 +183,29 @@ internal sealed class DetalleCampoPage : ContentPage
             JornadasVisuales.Orden(consulta.Resumen.Orden, consulta.Resumen.Metodo)));
 
         bool tienePunto = DestinoNavegacion.PuntoDe(solicitud) is not null;
-        bool tieneWhatsApp = ContactoWhatsApp.Preparar(solicitud) is not null;
+        bool tieneContacto = ContactoWhatsApp.NormalizarTelefono(solicitud) is not null;
         if (tienePunto)
         {
             var abrirMapa = Boton("Cómo llegar", () => ConParadaAsync(AbrirMapaExternoAsync), true);
             SemanticProperties.SetDescription(abrirMapa, "Cómo llegar. Abre Google Maps con las coordenadas de esta parada.");
             _contenido.Add(abrirMapa);
         }
-        if (tieneWhatsApp)
+        if (tieneContacto)
         {
+            var llamar = Boton("Llamar", () => ConParadaAsync(AbrirMarcadorAsync));
+            SemanticProperties.SetHint(llamar, "Abre el marcador con el número preparado.");
             var contactar = Boton("Contactar por WhatsApp", () => ConParadaAsync(AbrirWhatsAppAsync));
+            contactar.LineBreakMode = LineBreakMode.WordWrap;
             SemanticProperties.SetHint(contactar, "Prepara un mensaje para que puedas revisarlo y enviarlo en WhatsApp.");
+            _contenido.Add(llamar);
             _contenido.Add(contactar);
         }
 
         var contacto = new List<View> { new EncabezadoSeccionVisual { Titulo = "Contacto de recogida" },
             new FilaInformacionVisual { Titulo = solicitud.NombreContacto ?? "Sin nombre registrado",
                 Descripcion = solicitud.TelefonoContacto ?? "Sin teléfono registrado", Icono = "persona" } };
-        if (!tieneWhatsApp)
-            contacto.Add(EstadoVisual("No hay un teléfono válido para abrir WhatsApp. Coordina con el gestor.", "ambar"));
+        if (!tieneContacto)
+            contacto.Add(EstadoVisual("No hay un teléfono válido para contactar. Coordina con el gestor.", "ambar"));
 
         var ubicacion = new List<View> { new EncabezadoSeccionVisual { Titulo = "Ubicación de recogida" },
             new FilaInformacionVisual { Titulo = solicitud.LugarRecogida, Descripcion = solicitud.DireccionReferencia, Icono = "punto" } };
@@ -297,6 +302,26 @@ internal sealed class DetalleCampoPage : ContentPage
             "Abrir WhatsApp en el navegador",
             "Se compartirán el número y el mensaje preparado con WhatsApp. Podrás revisarlo antes de enviarlo.",
             "No se pudo abrir WhatsApp. Puedes consultar el número en el detalle y coordinar con el gestor.");
+    }
+
+    private Task AbrirMarcadorAsync(SolicitudRecoleccion solicitud)
+    {
+        if (ContactoWhatsApp.NormalizarTelefono(solicitud) is not { } numero)
+        {
+            MostrarAviso("No hay un teléfono válido. Coordina con el gestor.");
+            return Task.CompletedTask;
+        }
+        try
+        {
+            if (PhoneDialer.Default.IsSupported)
+            {
+                PhoneDialer.Default.Open(numero);
+                return Task.CompletedTask;
+            }
+        }
+        catch (Exception ex) when (EsErrorDeApertura(ex)) { }
+        MostrarAviso("El marcador telefónico no está disponible en este dispositivo.");
+        return Task.CompletedTask;
     }
 
     private async Task AbrirAlternativaWebAsync(int solicitudId, Uri enlace, Func<SolicitudRecoleccion, bool> coincide,

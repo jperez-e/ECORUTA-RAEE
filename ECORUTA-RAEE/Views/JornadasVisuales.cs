@@ -6,7 +6,7 @@ namespace ECORUTA_RAEE.Views;
 
 internal static class JornadasVisuales
 {
-    internal static Border Ficha(ResumenJornadaCampo jornada, bool cancelada, Func<Task>? abrir = null)
+    internal static Border Ficha(ResumenJornadaCampo jornada, bool cancelada, Func<Task>? abrir = null, bool mostrarResponsable = false)
     {
         var territorio = new FilaInformacionVisual { Titulo = jornada.ZonaVisible, Descripcion = jornada.TipoAgrupacion, Icono = "camion" };
         var cuerpo = new VerticalStackLayout
@@ -20,6 +20,10 @@ internal static class JornadasVisuales
                 Orden(jornada.Orden, jornada.Metodo, cancelada)
             }
         };
+        if (mostrarResponsable)
+            cuerpo.Add(new FilaInformacionVisual { Titulo = jornada.Recolector ??
+                (cancelada ? "Sin responsable registrado" : "Pendiente de asignación"),
+                Descripcion = "Recolector responsable", Icono = "persona" });
         if (abrir is not null)
             cuerpo.Add(Boton(cancelada ? "Ver historial" : "Ver jornada", abrir));
         return Tarjeta(cuerpo);

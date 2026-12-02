@@ -91,7 +91,7 @@ internal static class PruebasPersistenciaTerritorial
         }
 
         var migrada = await baseMigrada.GetConnectionAsync();
-        Verificar(await migrada.ExecuteScalarAsync<int>("PRAGMA user_version") == 8 &&
+        Verificar(await migrada.ExecuteScalarAsync<int>("PRAGMA user_version") == 9 &&
             await migrada.ExecuteScalarAsync<string>("PRAGMA integrity_check") == "ok" &&
             await migrada.ExecuteScalarAsync<int>("SELECT count(*) FROM pragma_foreign_key_check") == 0 &&
             await migrada.ExecuteScalarAsync<int>("PRAGMA foreign_keys") == 1 &&
@@ -106,14 +106,14 @@ internal static class PruebasPersistenciaTerritorial
             await migrada.FindAsync<ResiduoElectronico>(4) is { SolicitudId: 7, Cantidad: 2, PesoEstimado: 20 } &&
             await migrada.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM Jornadas WHERE Id=5 AND Estado='Programada' AND MetodoRuta=1 AND HuellaRuta='huella-fixture'") == 1 &&
             await migrada.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM JornadaSolicitudes WHERE JornadaId=5 AND SolicitudId=7 AND Activa=1 AND OrdenRuta=1 AND DistanciaRutaKm=0") == 1,
-            "La reapertura v8 debe conservar datos, relaciones, secuencia, umbrales y planificación.");
+            "La reapertura v9 debe conservar datos, relaciones, secuencia, umbrales y planificación.");
         await RechazarAsync<SQLiteException>(() => migrada.ExecuteAsync(
             "UPDATE Solicitudes SET CodigoSolicitud='sol-0010' WHERE Id=8"));
         await RechazarAsync<SQLiteException>(() => migrada.ExecuteAsync(
             "UPDATE Solicitudes SET MunicipioTerritorialId='m-3202' WHERE Id=7"));
         await migrada.CloseAsync();
         var reabierta = await new EcoRutaDatabase(ruta).GetConnectionAsync();
-        Verificar(await reabierta.ExecuteScalarAsync<int>("PRAGMA user_version") == 8 &&
+        Verificar(await reabierta.ExecuteScalarAsync<int>("PRAGMA user_version") == 9 &&
             await reabierta.FindAsync<SolicitudRecoleccion>(7) is { MunicipioTerritorialId: null }, "Reapertura idempotente.");
         await reabierta.ExecuteAsync("DELETE FROM Solicitudes WHERE Id=7");
         Verificar(await reabierta.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM Residuos") == 0 &&
@@ -170,7 +170,9 @@ internal static class PruebasPersistenciaTerritorial
         var historica = new SolicitudRecoleccion { Zona = "Herrera", DireccionReferencia = "Referencia histórica",
             Latitud = 18.5, Longitud = -70, PesoTotalEstimado = 55 };
         await InsertarHistoricaAsync(historica);
-        var activa = await jornadas.CrearAsync("Herrera", DateTime.Today, [historica.Id]);
+        await auth.CrearRecolectorAsync(new("Campo territorial", "territorio-campo@example.invalid", null), clave);
+        int responsable = (await auth.RecolectoresAsync()).Single().Id;
+        var activa = await jornadas.CrearAsync("Herrera", DateTime.Today, [historica.Id], responsable);
         var direccion = new DireccionTerritorial("m-3202", null, "Herrera");
         Verificar(activa is not null &&
             !await solicitudes.ConfirmarUbicacionTerritorialAsync(historica, direccion, null),

@@ -1,7 +1,7 @@
 namespace ECORUTA_RAEE.Models;
 
 internal sealed record SolicitudCiudadana(SolicitudRecoleccion Solicitud,
-    IReadOnlyList<ResiduoElectronico> Equipos, DateTime? FechaProgramada = null)
+    IReadOnlyList<ResiduoElectronico> Equipos, DateTime? FechaProgramada = null, string? RecolectorResponsable = null)
     : ResumenSolicitudCiudadana(Solicitud, Equipos.Count, Equipos.Sum(equipo => (long)equipo.Cantidad), FechaProgramada);
 
 internal record ResumenSolicitudCiudadana(SolicitudRecoleccion Solicitud, int Registros, long Unidades,

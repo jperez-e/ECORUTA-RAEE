@@ -35,7 +35,10 @@ public partial class MapaJornadaPage : ContentPage
     {
         base.OnAppearing();
         if (_iniciada)
+        {
+            await RevalidarMapaCampoAsync();
             return;
+        }
         _iniciada = true;
 
         bool cambioDeJornada = false;
@@ -90,6 +93,8 @@ public partial class MapaJornadaPage : ContentPage
             var recursos = await Task.WhenAll(LeerAsync("ruta.html", token), LeerAsync("Leaflet/leaflet.css", token),
                 LeerAsync("Leaflet/leaflet.js", token), LeerAsync("ruta.js", token));
             _vida.Token.ThrowIfCancellationRequested();
+            if (!await RevalidarMapaCampoAsync())
+                return;
             string config = JsonSerializer.Serialize(new { sesion = _sesion, internet, paradas = datos.Paradas },
                 new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
             Mapa.Source = new HtmlWebViewSource { BaseUrl = Origen, Html = recursos[0]
@@ -150,7 +155,7 @@ public partial class MapaJornadaPage : ContentPage
 
     private async Task EjecutarMapaAsync(string accion)
     {
-        if (!_lista || _vida.IsCancellationRequested)
+        if (!_lista || _vida.IsCancellationRequested || !await RevalidarMapaCampoAsync())
             return;
         try
         {
@@ -159,6 +164,27 @@ public partial class MapaJornadaPage : ContentPage
         }
         catch (OperationCanceledException) when (_vida.IsCancellationRequested) { }
         catch (Exception) { EstadoMapa.Text = "No se pudo centrar el mapa. Consulta el listado."; }
+    }
+
+    private async Task<bool> RevalidarMapaCampoAsync()
+    {
+        if (!_consultaDeCampo)
+            return true;
+        bool vigente = false;
+        await OperacionBaseDatos.EjecutarAsync(async () =>
+            vigente = await JornadaService.Instancia.PuedeVerMapaCampoAsync(_jornadaId, _paradaInicial));
+        if (_vida.IsCancellationRequested)
+            return false;
+        if (vigente)
+            return true;
+        _lista = Todas.IsEnabled = false;
+        OnPropertyChanged(nameof(MapaListo));
+        BindingContext = null;
+        Mapa.Source = new UrlWebViewSource { Url = Origen };
+        Aviso.IsVisible = false;
+        ResumenParadas.Text = "";
+        EstadoMapa.Text = "La jornada o la asignación cambió. Vuelve al listado para actualizar.";
+        return false;
     }
 
     private async void Volver_Clicked(object? sender, EventArgs e) => await CerrarAsync();

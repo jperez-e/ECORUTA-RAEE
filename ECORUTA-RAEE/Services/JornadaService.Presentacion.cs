@@ -19,7 +19,9 @@ internal sealed partial class JornadaService
     private static IReadOnlyDictionary<int, ResumenJornadaCampo> LeerResumenesGestion(SQLiteConnection c)
     {
         var jornadas = c.Query<JornadaCampoFila>("""
-            SELECT Id, Zona, MunicipioTerritorialId, FechaProgramada, HuellaRuta, MetodoRuta FROM Jornadas
+            SELECT j.Id, j.Zona, j.MunicipioTerritorialId, j.FechaProgramada, j.HuellaRuta, j.MetodoRuta,
+                   a.RecolectorId, u.Nombre AS Recolector FROM Jornadas j
+            LEFT JOIN RecolectorJornadaVigente a ON a.JornadaId = j.Id LEFT JOIN Usuarios u ON u.Id = a.RecolectorId
             """);
         var paradas = c.Query<ParadaCampoFila>($"""
             SELECT js.JornadaId, js.OrdenRuta, {ColumnasParadaCampo}, COALESCE(e.Unidades, 0) AS Unidades

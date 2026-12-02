@@ -16,6 +16,13 @@ Verificar(new ResumenSolicitudCiudadana(new(), 1, 1, null).ResumenEquipos
     .StartsWith("1 registro · 1 unidad ·", StringComparison.Ordinal),
     "El resumen de la solicitud debe usar singular para un registro y una unidad.");
 
+if (args.Contains("--asignacion-recolectores"))
+{
+    await PruebasAsignacionRecolectores.VerificarMigracionAsync();
+    await PruebasAsignacionRecolectores.VerificarServiciosAsync();
+    PruebasAccionesCampo.Ejecutar();
+    return;
+}
 if (args.Contains("--acciones-campo"))
 {
     PruebasAccionesCampo.Ejecutar();
@@ -174,10 +181,12 @@ await auth.EntrarAsync(correoGestor, claveGestor, false);
 Verificar(await gestor.CargarAsync() && gestor.Panel?.Indicadores.Pendientes == 2 &&
     !gestor.Panel.Alertas.Any(a => a.Zona == "Pantoja" && a.EsLista), "El alta nacional no activa la disponibilidad histórica.");
 var jornadas = JornadaService.Instancia;
+await auth.CrearRecolectorAsync(new("Campo general", "campo-general@example.invalid", null), Guid.NewGuid().ToString("N"));
+var responsableGeneral = (await auth.RecolectoresAsync()).Single().Id;
 var historicaPantoja = await CrearPrueba("Pantoja", 50, PuntoRecogida.Crear(18.51, -70.01));
-Verificar(await jornadas.CrearAsync("Pantoja", DateTime.Today, [registrada.Id]) is null,
+Verificar(await jornadas.CrearAsync("Pantoja", DateTime.Today, [registrada.Id], responsableGeneral) is null,
     "Una solicitud nacional con coordenadas no entra en una jornada histórica.");
-var jornada = await jornadas.CrearAsync("Pantoja", DateTime.Today, [historicaPantoja.Id]);
+var jornada = await jornadas.CrearAsync("Pantoja", DateTime.Today, [historicaPantoja.Id], responsableGeneral);
 if (jornada is null || await jornadas.GenerarRutaAsync(jornada.Id) is null)
     throw new InvalidOperationException("El flujo gestor debe programar y guardar la ruta.");
 var recolector = new PortadaDemoViewModel(RolUsuario.Recolector);
@@ -213,7 +222,7 @@ var otraZona = await CrearPrueba("Otra zona", 100, puntoValido);
 var zonaAjena = await CrearPrueba("Zona fuera del catálogo", 100, puntoValido);
 var pendientesManoguayabo = await jornadas.ObtenerVistaPreviaAsync("Manoguayabo");
 Verificar(pendientesManoguayabo.Solicitudes.Count == 0 && pendientesManoguayabo.Disponibilidad.Peso == 0 &&
-    await jornadas.CrearAsync("Manoguayabo", DateTime.Today, [sinPunto.Id]) is null &&
+    await jornadas.CrearAsync("Manoguayabo", DateTime.Today, [sinPunto.Id], responsableGeneral) is null &&
     !ElegibilidadRecogida.EsElegible(otraZona) && !ElegibilidadRecogida.EsElegible(zonaAjena),
     "Las ubicaciones faltantes y zonas no admitidas deben quedar fuera de ambos umbrales.");
 foreach (var (lat, lon) in new (double?, double?)[] { (18.5, null), (null, -70), (91, -70), (18.5, double.NaN) })
@@ -237,10 +246,10 @@ var previa = await jornadas.ObtenerVistaPreviaAsync("Pedro Brand");
 Verificar(previa.Disponibilidad is { Cantidad: 3, Peso: 3, AlcanzaUmbral: true }, "Debe alcanzarse el umbral por cantidad.");
 tercera.Latitud = tercera.Longitud = null;
 await servicio.ActualizarAsync(tercera);
-Verificar(await jornadas.CrearAsync("Pedro Brand", DateTime.Today, previa.Solicitudes.Select(s => s.Id).ToArray()) is null,
+Verificar(await jornadas.CrearAsync("Pedro Brand", DateTime.Today, previa.Solicitudes.Select(s => s.Id).ToArray(), responsableGeneral) is null,
     "Se debe revalidar la elegibilidad dentro de la transacción.");
 await servicio.CompletarUbicacionAsync(tercera, puntoValido);
-var programada = await jornadas.CrearAsync("Pedro Brand", DateTime.Today, [primera.Id, segunda.Id, tercera.Id])
+var programada = await jornadas.CrearAsync("Pedro Brand", DateTime.Today, [primera.Id, segunda.Id, tercera.Id], responsableGeneral)
     ?? throw new InvalidOperationException("No se pudo programar una jornada por cantidad.");
 var alertasPendientes = (await EstadisticasAmbientalesService.Instancia.ObtenerGestionAsync()).Alertas;
 Verificar(alertasPendientes.Any(a => a.JornadaId == programada.Id && a.Ruta == AlertaGestion.RutaJornada &&
@@ -363,7 +372,7 @@ Verificar(ambiental.CantidadElegible == resumen.Zonas.Sum(z => z.Cantidad) &&
     gestor.Panel?.CantidadElegible == ambiental.CantidadElegible &&
     gestor.Panel?.PesoElegible == ambiental.PesoElegible &&
     ambiental.Indicadores.PesoVigente > ambiental.PesoElegible &&
-    await db.ExecuteScalarAsync<int>("PRAGMA user_version") == 8,
+    await db.ExecuteScalarAsync<int>("PRAGMA user_version") == 9,
     "Los paneles deben compartir disponibilidad y mantener totales generales y esquema.");
 Console.WriteLine("APROBADO: elegibilidad, umbrales, protección transaccional, jornadas antiguas y estadísticas.");
 
@@ -405,9 +414,9 @@ var reabierta = await new EcoRutaDatabase(Path.Combine(Microsoft.Maui.Storage.Fi
     "ecoruta-raee.db3")).GetConnectionAsync();
 Verificar(await reabierta.FindAsync<SolicitudRecoleccion>(sinPunto.Id) is { UbicacionPendiente: false } &&
     await reabierta.FindAsync<SolicitudRecoleccion>(segunda.Id) is { UbicacionPendiente: true } &&
-    await reabierta.ExecuteScalarAsync<int>("PRAGMA user_version") == 8,
+    await reabierta.ExecuteScalarAsync<int>("PRAGMA user_version") == 9,
     "Los puntos corregidos y los registros históricos deben mantenerse tras reabrir SQLite.");
-Console.WriteLine("APROBADO: alta integrada sin punto y persistencia tras reabrir SQLite v8.");
+Console.WriteLine("APROBADO: alta integrada sin punto y persistencia tras reabrir SQLite v9.");
 
 Verificar(await reabierta.FindAsync<SolicitudRecoleccion>(primera.Id) is { TelefonoContacto: "+18095550100" },
     "El contacto se conserva al reabrir.");
@@ -540,7 +549,8 @@ Console.WriteLine("APROBADO: próximo paso, fecha activa, cancelación, resumen,
 var eliminableCampo = await CrearPrueba("Manoguayabo", 60, puntoValido);
 var previaCampo = await jornadas.ObtenerVistaPreviaAsync("Manoguayabo");
 var jornadaCampo = await jornadas.CrearAsync("Manoguayabo", DateTime.Today,
-    previaCampo.Solicitudes.Select(s => s.Id).ToArray())
+    previaCampo.Solicitudes.Select(s => s.Id).ToArray(), responsableGeneral,
+    (await jornadas.RecolectoresDisponiblesAsync(DateTime.Today)).Single(r => r.Id == responsableGeneral).Jornadas)
     ?? throw new InvalidOperationException("No se pudo programar la jornada para probar la eliminación.");
 await jornadas.GenerarRutaAsync(jornadaCampo.Id);
 Verificar(await jornadas.ObtenerConsultaCampoAsync(jornadaCampo.Id, eliminableCampo.Id) is { OrdenVigente: true } conDestino &&
@@ -574,6 +584,8 @@ Verificar(Math.Abs(trasAjusteGestion.Panel.Indicadores.PesoVigente -
 Console.WriteLine("APROBADO: alertas por zona, destinos protegidos y peso vigente sin doble contabilización.");
 
 await VerificarCuentasAsync(correoGestor, claveGestor, correoCiudadano, claveCiudadana, creada.Id, registrada.Id);
+await PruebasAsignacionRecolectores.VerificarMigracionAsync();
+await PruebasAsignacionRecolectores.VerificarServiciosAsync(correoGestor, claveGestor);
 
 static async Task VerificarCambioClaveAsync(EcoRutaDatabase database, string correo, string clave, IdentidadUsuario perfil)
 {
@@ -802,7 +814,7 @@ static async Task VerificarCuentasAsync(string correoGestor, string claveGestor,
         actualizadaB.TelefonoContacto == telefonoB,
         "El gestor puede editar otros datos y conservar un nombre de contacto previo mayor de 100 caracteres.");
     await auth.CrearRecolectorAsync(new("Cuenta de campo", correoCampo, null), claveCampo);
-    var cuentaCampo = (await auth.RecolectoresAsync()).Single();
+    var cuentaCampo = (await auth.RecolectoresAsync()).Single(r => r.Correo == correoCampo);
     await auth.ActualizarRecolectorAsync(cuentaCampo.Id, new("Campo actualizado", correoCampo, null));
     var punto = PuntoRecogida.Crear(18.52, -70.02)!;
     var solicitudCampo = new SolicitudRecoleccion { Zona = "Herrera", DireccionReferencia = "Referencia operativa de prueba",
@@ -810,7 +822,7 @@ static async Task VerificarCuentasAsync(string correoGestor, string claveGestor,
         NombreContacto = "Contacto de prueba", TelefonoContacto = "+18095550100" };
     await PruebasPersistenciaTerritorial.InsertarHistoricaAsync(solicitudCampo);
     var vista = await jornadas.ObtenerVistaPreviaAsync("Herrera");
-    var programada = await jornadas.CrearAsync("Herrera", DateTime.Today, vista.Solicitudes.Select(s => s.Id).ToArray()) ??
+    var programada = await jornadas.CrearAsync("Herrera", DateTime.Today, vista.Solicitudes.Select(s => s.Id).ToArray(), cuentaCampo.Id) ??
         throw new InvalidOperationException("Falta jornada de campo para verificar permisos.");
     await jornadas.GenerarRutaAsync(programada.Id);
     await auth.SalirAsync();
@@ -834,6 +846,20 @@ static async Task VerificarCuentasAsync(string correoGestor, string claveGestor,
     // Un segundo coordinador de prueba representa otra sesión persistida de la misma instalación.
     var gestor = new Autenticacion(database, TimeProvider.System);
     await gestor.EntrarAsync(correoGestor, claveGestor, false);
+    try
+    {
+        await gestor.EstadoRecolectorAsync(campo!.Id, false);
+        throw new InvalidOperationException("Se desactiv? una cuenta con una jornada programada.");
+    }
+    catch (RecolectorConJornadasException conflicto)
+    {
+        Verificar(conflicto.Jornadas.Any(j => j.Id == programada.Id), "El bloqueo identifica las jornadas afectadas.");
+    }
+    await auth.SalirAsync();
+    await auth.EntrarAsync(correoGestor, claveGestor, false);
+    await jornadas.CancelarAsync(programada.Id);
+    await auth.SalirAsync();
+    (_, tokenCampo) = await auth.EntrarAsync(correoCampo, claveCampo, true);
     await gestor.EstadoRecolectorAsync(campo!.Id, false);
     var reapertura = new Autenticacion(database, TimeProvider.System);
     Verificar(await reapertura.RestaurarAsync(tokenCampo) is null &&
@@ -898,7 +924,7 @@ static async Task VerificarCuentasAsync(string correoGestor, string claveGestor,
             c.ExecuteScalar<int>("SELECT COUNT(*) FROM pragma_table_info('Solicitudes') WHERE name='UsuarioId'") == 0,
             "El fallo tardío debe revertir tablas, columna y versión.");
     var migrada = await new EcoRutaDatabase(legado).GetConnectionAsync();
-    Verificar(await migrada.ExecuteScalarAsync<int>("PRAGMA user_version") == 8 &&
+    Verificar(await migrada.ExecuteScalarAsync<int>("PRAGMA user_version") == 9 &&
         await migrada.FindAsync<SolicitudRecoleccion>(deB.Id) is { UsuarioId: null, TelefonoContacto: "+18095550100" } &&
         await migrada.ExecuteScalarAsync<long>("SELECT UltimoNumero FROM SecuenciaCodigoSolicitud") == secuenciaV5 &&
         await migrada.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM JornadaSolicitudes") == asociacionesV5 &&
@@ -950,7 +976,7 @@ static async Task VerificarMigracionContactoAsync()
             "La primera columna y la versión deben revertirse si falla la segunda.");
 
     var migrada = await new EcoRutaDatabase(legado).GetConnectionAsync();
-    Verificar(await migrada.ExecuteScalarAsync<int>("PRAGMA user_version") == 8 &&
+    Verificar(await migrada.ExecuteScalarAsync<int>("PRAGMA user_version") == 9 &&
         await migrada.ExecuteScalarAsync<long>("SELECT UltimoNumero FROM SecuenciaCodigoSolicitud") == secuencia &&
         asociaciones > 0 && await migrada.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM JornadaSolicitudes") == asociaciones &&
         equipos > 0 && await migrada.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM Residuos") == equipos &&
@@ -967,7 +993,7 @@ static async Task VerificarMigracionContactoAsync()
         !DatosContacto.TryNormalizarTelefono("+1 809 555 ABCD", false, out _),
         "La normalización exige prefijo explícito y formato compatible.");
     await migrada.CloseAsync();
-    Console.WriteLine("APROBADO: migración v4 hasta v8 con datos, índices, claves foráneas, secuencia y rollback.");
+    Console.WriteLine("APROBADO: migración v4 hasta v9 con datos, índices, claves foráneas, secuencia y rollback.");
 }
 
 static async Task VerificarZonasAsync()

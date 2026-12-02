@@ -32,8 +32,8 @@ internal static class PruebasArranque
         try
         {
             Verificar(aperturas.All(c => ReferenceEquals(db, c)), "Las aperturas concurrentes deben compartir una sola conexión asíncrona.");
-            Verificar(File.Exists(ruta) && await db.ExecuteScalarAsync<int>("PRAGMA user_version") == 8 &&
-                await db.ExecuteScalarAsync<int>("PRAGMA foreign_keys") == 1, "El arranque limpio debe dejar SQLite v8 con claves foráneas.");
+            Verificar(File.Exists(ruta) && await db.ExecuteScalarAsync<int>("PRAGMA user_version") == 9 &&
+                await db.ExecuteScalarAsync<int>("PRAGMA foreign_keys") == 1, "El arranque limpio debe dejar SQLite v9 con claves foráneas.");
             Verificar(await db.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM TerritoriosJornada") == 393,
                 "El arranque limpio debe poblar los municipios y distritos del catálogo.");
             Verificar(await auth.RequiereGestorAsync() &&
@@ -66,12 +66,12 @@ internal static class PruebasArranque
         {
             Verificar(!await authReabierta.RequiereGestorAsync() && await authReabierta.RestaurarAsync(null) is null,
                 "Una instalación con gestor y sin token debe quedar lista para el login.");
-            Verificar(await reabierta.ExecuteScalarAsync<int>("PRAGMA user_version") == 8 &&
+            Verificar(await reabierta.ExecuteScalarAsync<int>("PRAGMA user_version") == 9 &&
                 await reabierta.ExecuteScalarAsync<int>("SELECT UltimoNumero FROM SecuenciaCodigoSolicitud") == 23 &&
                 await reabierta.ExecuteScalarAsync<int>("""
                     SELECT COUNT(*) FROM Solicitudes s JOIN Residuos r ON r.SolicitudId = s.Id
                     WHERE s.CodigoSolicitud = 'SOL-0023' AND s.PesoTotalEstimado = 7 AND r.Cantidad = 2
-                    """) == 1, "Reabrir una base v8 debe conservar solicitud, equipos y secuencia.");
+                    """) == 1, "Reabrir una base v9 debe conservar solicitud, equipos y secuencia.");
         }
         finally { await reabierta.CloseAsync(); }
     }
@@ -89,7 +89,7 @@ internal static class PruebasArranque
         var db = await database.GetConnectionAsync().WaitAsync(TimeSpan.FromSeconds(10));
         try
         {
-            Verificar(await db.ExecuteScalarAsync<int>("PRAGMA user_version") == 8 &&
+            Verificar(await db.ExecuteScalarAsync<int>("PRAGMA user_version") == 9 &&
                 await new Autenticacion(database, TimeProvider.System).RequiereGestorAsync(),
                 "Tras fallar la apertura, el mismo servicio debe poder inicializar una base nueva.");
         }

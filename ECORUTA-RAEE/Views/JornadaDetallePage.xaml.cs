@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.Input;
 using ECORUTA_RAEE.Models;
+using ECORUTA_RAEE.Services;
 using ECORUTA_RAEE.ViewModels;
 using static ECORUTA_RAEE.Views.TarjetasDemo;
 
@@ -15,6 +16,7 @@ public partial class JornadaDetallePage : ContentPage, IQueryAttributable
     {
         InitializeComponent();
         BindingContext = _viewModel;
+        ProgramacionMunicipal.Content = CrearProgramacion();
         _consultar = new AsyncRelayCommand<SolicitudRecoleccion>(solicitud => solicitud is null
             ? Task.CompletedTask : AbrirAsync(new ConsultaCiudadanaPage(solicitud.Id)));
         _viewModel.PropertyChanged += (_, e) =>
@@ -85,6 +87,8 @@ public partial class JornadaDetallePage : ContentPage, IQueryAttributable
                     new FilaInformacionVisual { Titulo = jornada.ZonaVisible, Descripcion = jornada.TipoAgrupacion, Icono = "camion" }),
                 new EtiquetaEstadoVisual { Estado = cancelada ? EstadoOperativoVisual.Cancelada : EstadoOperativoVisual.Programada },
                 JornadasVisuales.Resumen(jornada.CantidadSolicitudes, _viewModel.UnidadesJornada, jornada.PesoTotal),
+                new FilaInformacionVisual { Titulo = jornada.Responsable?.Recolector ??
+                    (cancelada ? "Sin responsable registrado" : "Pendiente de asignación"), Descripcion = "Recolector responsable", Icono = "persona" },
                 Texto($"Creada el {jornada.FechaCreacion:dd/MM/yyyy}", "VisualCaption")));
             var plan = new List<View>
             {
@@ -104,6 +108,10 @@ public partial class JornadaDetallePage : ContentPage, IQueryAttributable
                 plan.Add(acciones);
             }
             contenido.Add(Tarjeta(plan.ToArray()));
+            contenido.Add(Tarjeta(
+                cancelada ? Texto("Jornada histórica", "VisualCaption") :
+                    Boton(jornada.Responsable is null ? "Asignar recolector" : "Reasignar recolector", () => AbrirAsignacionAsync(jornada)),
+                Boton("Historial de responsables", () => AbrirHistorialAsync(jornada))));
         }
         else if (_viewModel.EsVistaPrevia && _viewModel.Disponibilidad is { } grupo)
         {
@@ -111,12 +119,62 @@ public partial class JornadaDetallePage : ContentPage, IQueryAttributable
                 JornadasVisuales.Resumen(grupo.Cantidad, _viewModel.UnidadesSeleccionadas, grupo.Peso, "Solicitudes elegibles"),
                 new MedidorUmbralesVisual { Cantidad = grupo.Cantidad, MetaCantidad = grupo.Umbrales.Cantidad,
                     Peso = grupo.Peso, MetaPeso = grupo.Umbrales.Peso }));
+            contenido.Add(CrearProgramacion());
         }
         if (sinParadas && (_viewModel.TieneDetalle || _viewModel.EsVistaPrevia))
             contenido.Add(new MensajeVisual { Titulo = "Sin solicitudes para mostrar", Icono = "panel" });
         else if (!sinParadas)
             contenido.Add(new EncabezadoSeccionVisual { Titulo = _viewModel.ListaParadasTitulo });
         return contenido;
+    }
+
+    private View CrearProgramacion()
+    {
+        var fecha = new DatePicker { Format = "dd/MM/yyyy" };
+        fecha.SetBinding(DatePicker.DateProperty, new Binding(nameof(_viewModel.FechaProgramada), BindingMode.TwoWay, source: _viewModel));
+        fecha.SetBinding(IsEnabledProperty, new Binding(nameof(_viewModel.PuedeInteractuar), source: _viewModel));
+        SemanticProperties.SetDescription(fecha, "Fecha de recogida");
+        var elegido = Texto("", "VisualLabelStrong");
+        elegido.SetBinding(Label.TextProperty, new Binding(nameof(_viewModel.ResponsableVisible), source: _viewModel));
+        var aviso = Texto("");
+        aviso.SetBinding(Label.TextProperty, new Binding(nameof(_viewModel.AvisoRecolectores), source: _viewModel));
+        var selector = Boton("Elegir recolector", () => AbrirAsync(new SelectorRecolectorPage(_viewModel.Recolectores,
+            r => _viewModel.Recolector = r, seleccion: _viewModel.Recolector)));
+        selector.SetBinding(IsEnabledProperty, new Binding(nameof(_viewModel.HayRecolectores), source: _viewModel));
+        return Tarjeta(Texto("Fecha de recogida", "FieldLabel"), new MarcoCampo { Content = fecha },
+            new EncabezadoSeccionVisual { Titulo = "Recolector responsable" }, elegido, aviso, selector,
+            Boton("Gestionar recolectores", () => AbrirAsync(new RecolectoresPage(modal: true))));
+    }
+
+    private async Task AbrirAsignacionAsync(JornadaRecoleccion jornada)
+    {
+        IReadOnlyList<RecolectorDisponible> opciones = [];
+        if (await OperacionBaseDatos.EjecutarAsync(async () =>
+            opciones = await JornadaService.Instancia.RecolectoresDisponiblesAsync(jornada.FechaProgramada)))
+            await AbrirAsync(new SelectorRecolectorPage(opciones, jornada: jornada));
+    }
+
+    private async Task AbrirHistorialAsync(JornadaRecoleccion jornada)
+    {
+        IReadOnlyList<HistorialRecolector> historial = [];
+        if (!await OperacionBaseDatos.EjecutarAsync(async () =>
+            historial = await JornadaService.Instancia.HistorialRecolectoresAsync(jornada.Id)))
+            return;
+        const string titulo = "Historial de responsables";
+        var pagina = new ContentPage { Title = titulo, Style = Estilo("CanvasVisual") };
+        var lista = new VerticalStackLayout { Padding = MargenPantalla, Spacing = EspacioGrupo,
+            Children = { new EncabezadoSecundario(titulo, () => pagina.Navigation.PopModalAsync()) } };
+        if (historial.Count == 0)
+            lista.Add(Texto("Todavía no hay asignaciones registradas."));
+        foreach (var cambio in historial)
+        {
+            var fecha = new DateTime(cambio.FechaUtc, DateTimeKind.Utc).ToLocalTime();
+            lista.Add(Tarjeta(Texto(cambio.Anterior is null ? cambio.Recolector : $"{cambio.Anterior} → {cambio.Recolector}",
+                    "VisualLabelStrong"),
+                Texto($"{fecha:g} · Gestor: {cambio.Gestor}"), Texto(cambio.Motivo ?? "Asignación inicial")));
+        }
+        pagina.Content = new ScrollView { Content = lista };
+        await AbrirAsync(pagina);
     }
 
     private Task AbrirAccionesAsync(JornadaRecoleccion jornada, VisualElement origen)

@@ -18,8 +18,7 @@ internal sealed class DetalleCampoViewModel(int jornadaId, int? solicitudId)
     internal async Task<(bool Correcto, ConsultaCampo? Datos)> ActualizarAsync()
     {
         var resultado = await ConsultarAsync();
-        if (resultado.Correcto && resultado.Datos is not null)
-            Vista = resultado.Datos;
+        Vista = resultado.Correcto ? resultado.Datos : null;
         return resultado;
     }
 

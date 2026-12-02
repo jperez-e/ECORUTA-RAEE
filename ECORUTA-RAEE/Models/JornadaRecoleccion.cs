@@ -31,6 +31,7 @@ public class JornadaRecoleccion
     public int CantidadSolicitudes => Solicitudes.Count;
 
     [Ignore] public long UnidadesEquipos { get; internal set; }
+    [Ignore] internal HistorialRecolector? Responsable { get; set; }
     [Ignore] internal IReadOnlyDictionary<int, long> UnidadesPorSolicitud { get; set; } = new Dictionary<int, long>();
 
     [Ignore]
