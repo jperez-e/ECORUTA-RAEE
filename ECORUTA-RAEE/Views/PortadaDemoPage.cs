@@ -11,7 +11,7 @@ internal sealed class PortadaDemoPage : ContentPage
     private readonly RolUsuario _perfil;
     private readonly PortadaDemoViewModel _vm;
     private readonly VerticalStackLayout _contenido = new() { Padding = MargenPantalla, Spacing = EspacioGrupo };
-    private MensajeVisual? _aviso;
+    private View? _aviso;
     private bool _cargando;
     private bool _visible;
 
@@ -28,10 +28,15 @@ internal sealed class PortadaDemoPage : ContentPage
     {
         base.OnAppearing();
         _visible = true;
-        if (_cargando)
+        await CargarAsync();
+    }
+
+    private async Task CargarAsync()
+    {
+        if (_cargando || !_visible)
             return;
         _cargando = true;
-        var carga = new IndicadorCargaVisual { Ocupado = true, Mensaje = "Actualizando la portada?" };
+        var carga = new IndicadorCargaVisual { Ocupado = true, Mensaje = "Actualizando la portada…" };
         try
         {
             if (_aviso is not null)
@@ -47,12 +52,26 @@ internal sealed class PortadaDemoPage : ContentPage
                 return;
             if (!cargada)
             {
-                _aviso = new MensajeVisual
+                if (_perfil == RolUsuario.Recolector)
                 {
-                    Titulo = "No se pudieron actualizar los datos",
-                    Descripcion = "Vuelve a Inicio para consultar la información más reciente.",
-                    Tono = TonoVisual.Ambar
-                };
+                    _contenido.Clear();
+                    _contenido.Add(CrearEncabezado());
+                    _aviso = Tarjeta(new MensajeVisual
+                    {
+                        Titulo = "No se pudieron cargar tus jornadas",
+                        Descripcion = "Vuelve a intentar la consulta para recuperar los indicadores.",
+                        Tono = TonoVisual.Ambar
+                    }, Boton("Reintentar", CargarAsync));
+                }
+                else
+                {
+                    _aviso = new MensajeVisual
+                    {
+                        Titulo = "No se pudieron actualizar los datos",
+                        Descripcion = "Vuelve a Inicio para consultar la información más reciente.",
+                        Tono = TonoVisual.Ambar
+                    };
+                }
                 _contenido.Insert(1, _aviso);
                 return;
             }
@@ -111,9 +130,13 @@ internal sealed class PortadaDemoPage : ContentPage
         {
             _contenido.Add(Distribuir(
                 Metrica("Solicitudes registradas", "panel", portada.Total),
-                Metrica("Estado Pendiente", "reloj", portada.Pendientes, "ambar"),
+                Metrica("Pendientes de recogida", "reloj", portada.Pendientes, "ambar"),
                 Metrica("Con recogida programada", "calendario", portada.Programadas, "azul"),
                 Metrica("Peso estimado registrado", "peso", $"{portada.Peso:0.##} kg", "violeta")));
+            if (portada.EnRecoleccion + portada.Recogidas + portada.Incidencias > 0)
+                _contenido.Add(Distribuir(Metrica("En recolección", "ruta", portada.EnRecoleccion, "azul"),
+                    Metrica("Recogidas por confirmar", "equipo", portada.Recogidas),
+                    Metrica("Incidencias", "advertencia", portada.Incidencias, "ambar")));
             var destacados = new HashSet<int>();
             if (portada.Proxima is { } proxima)
             {
@@ -149,13 +172,14 @@ internal sealed class PortadaDemoPage : ContentPage
     {
         var cabecera = new FilaInformacionVisual { Titulo = fila.Solicitud.CodigoSolicitud,
             Descripcion = fila.ZonaConSector, Icono = "panel" };
-        var estado = fila.FechaProgramada.HasValue ? EstadoOperativoVisual.Programada
+        var estado = fila.EstadoCampo is not (null or "Programada") ? null
+            : fila.FechaProgramada.HasValue ? EstadoOperativoVisual.Programada
             : fila.PuedeCompletarPunto ? EstadoOperativoVisual.SinUbicacion
             : fila.PuedeConfirmarTerritorio ? EstadoOperativoVisual.TerritorioPorConfirmar
             : (EstadoOperativoVisual?)null;
         View identidad = destacarFecha ? Fila(new BloqueFechaVisual { Fecha = fila.FechaProgramada }, cabecera) : cabecera;
         var detalles = new VerticalStackLayout { Spacing = Espacio, Children = { identidad } };
-        detalles.Add(estado is { } etiqueta ? new EtiquetaEstadoVisual { Estado = etiqueta } : Texto(fila.EstadoVisual, "VisualLabelStrong"));
+        detalles.Add(estado is { } etiqueta ? new EtiquetaEstadoVisual { Estado = etiqueta } : TarjetaSolicitudVisual.Estado(fila.EstadoVisual));
         detalles.Add(Texto($"{ParadaCampo.UnidadesVisibles(fila.Unidades)} · {fila.Solicitud.PesoTotalEstimado:0.##} kg estimados"));
         if (!destacarFecha && fila.FechaProgramada is { } fecha)
         {
@@ -173,7 +197,11 @@ internal sealed class PortadaDemoPage : ContentPage
     {
         if (_vm.PortadaCampo is not { } campo)
             return;
-        if (campo.Jornadas == 0)
+        if (campo.EnCurso is { } activa)
+            _contenido.Add(Tarjeta(new EncabezadoSeccionVisual { Titulo = "Jornada en curso" },
+                Texto($"{activa.ZonaVisible} · {activa.Fecha:dd/MM/yyyy}", "VisualLabelStrong"),
+                Boton("Continuar jornada", () => Navigation.PushModalAsync(DetalleCampoPage.ParaJornada(activa.Id)), true)));
+        if (campo.Jornadas == 0 && campo.EnCurso is null)
         {
             _contenido.Add(new MensajeVisual { Titulo = "Todavía no tienes jornadas asignadas", Icono = "calendario",
                 Descripcion = "El gestor te asignará las próximas recogidas." });
@@ -181,8 +209,8 @@ internal sealed class PortadaDemoPage : ContentPage
         else
         {
             _contenido.Add(Distribuir(
-                Metrica("Mis jornadas", "calendario", campo.Jornadas, "azul"),
-                Metrica("Mis paradas", "punto", campo.Paradas),
+                Metrica("Jornadas pendientes", "calendario", campo.Jornadas, "azul"),
+                Metrica("Paradas pendientes", "punto", campo.Paradas),
                 Metrica("Unidades por recoger", "equipo", campo.Unidades),
                 Metrica("Peso estimado", "peso", $"{campo.Peso:0.##} kg")));
             var proxima = campo.Proxima;
@@ -206,6 +234,7 @@ internal sealed class PortadaDemoPage : ContentPage
             }
         }
         _contenido.Add(Boton("Ver listado de jornadas", () => Shell.Current.GoToAsync(RutasCuenta.JornadasCampo)));
+        _contenido.Add(Boton("Historial de jornadas finalizadas", () => Navigation.PushModalAsync(new JornadasCampoPage(historial: true))));
     }
 
     private void MostrarPanel()
@@ -230,6 +259,8 @@ internal sealed class PortadaDemoPage : ContentPage
             Metrica("Municipios listos", "listo", panel.MunicipiosDisponibles),
             Metrica("Grupos próximos", "umbral", panel.Alertas.Count(a => a.Nivel == NivelAlertaZona.Proxima), "ambar"),
             Metrica("Jornadas programadas", "calendario", panel.Jornadas.Programadas, "azul"),
+            Metrica("Jornadas en curso", "ruta", panel.Jornadas.EnCurso, "azul"),
+            Metrica("Jornadas finalizadas", "listo", panel.Jornadas.Finalizadas),
             Metrica("Ubicaciones pendientes", "sin_ubicacion", panel.UbicacionesPendientes, "ambar")));
 
         _contenido.Add(new EncabezadoSeccionVisual { Titulo = "Requieren atención" });

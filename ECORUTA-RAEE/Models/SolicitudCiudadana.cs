@@ -7,18 +7,28 @@ internal sealed record SolicitudCiudadana(SolicitudRecoleccion Solicitud,
 internal record ResumenSolicitudCiudadana(SolicitudRecoleccion Solicitud, int Registros, long Unidades,
     DateTime? FechaProgramada)
 {
+    internal string? EstadoCampo { get; init; }
+    internal long? FechaResultadoUtc { get; init; }
     internal string ResumenEquipos =>
         $"{PresentacionTexto.Cantidad(Registros, "registro", "registros")} · {ParadaCampo.UnidadesVisibles(Unidades)} · {Solicitud.PesoTotalEstimado:0.##} kg";
 
-    internal string EstadoVisual => FechaProgramada.HasValue ? "Programada"
+    internal string EstadoVisual => EstadoCampo ?? (FechaProgramada.HasValue ? "Programada"
         : Solicitud.UbicacionPendiente ? "Ubicación pendiente"
         : Solicitud.TerritorioConfirmado
             ? !ElegibilidadRecogida.TerritorioValido(Solicitud) ? "Territorio por revisar"
                 : Solicitud.Estado == ElegibilidadRecogida.Pendiente ? "En espera" : "Registrada"
         : !ElegibilidadRecogida.ZonaAdmitida(Solicitud.Zona) ? "Territorio por confirmar"
-        : Solicitud.Estado == ElegibilidadRecogida.Pendiente ? "En espera" : "Registrada";
+        : Solicitud.Estado == ElegibilidadRecogida.Pendiente ? "En espera" : "Registrada");
 
-    internal string ProximoPaso => FechaProgramada.HasValue
+    internal string ProximoPaso => EstadoCampo switch
+    {
+        "Recogida pendiente de confirmación" => "El recolector registró la recogida. Está pendiente de confirmación ciudadana.",
+        "Incidencia" => "El recolector registró una incidencia. El gestor puede consultar el resultado.",
+        "En recolección" => "La jornada está en curso.",
+        _ => PasoProgramacion
+    };
+
+    private string PasoProgramacion => FechaProgramada.HasValue
         ? Solicitud.UbicacionPendiente
             ? "Hay una fecha programada. Completa el punto de recogida."
             : "Consulta la fecha y la referencia de recogida."
@@ -37,7 +47,7 @@ internal record ResumenSolicitudCiudadana(SolicitudRecoleccion Solicitud, int Re
                 : "Tu ubicación está completa. Consulta aquí cuando se programe una jornada.";
 
     internal bool PuedeCompletarPunto =>
-        Solicitud.UbicacionPendiente && Solicitud.Estado == ElegibilidadRecogida.Pendiente;
+        EstadoCampo is null or "Programada" && Solicitud.UbicacionPendiente && Solicitud.Estado == ElegibilidadRecogida.Pendiente;
 
     internal bool PuedeConfirmarTerritorio => !FechaProgramada.HasValue && !Solicitud.TerritorioConfirmado &&
         Solicitud.Estado == ElegibilidadRecogida.Pendiente;

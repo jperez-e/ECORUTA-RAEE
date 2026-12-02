@@ -19,10 +19,12 @@ internal sealed class JornadasCampoPage : ContentPage
     private bool _cargando;
     private bool _visible;
     private bool _navegando;
+    private readonly bool _historial;
 
-    internal JornadasCampoPage()
+    internal JornadasCampoPage(bool historial = false)
     {
-        Title = "Jornadas";
+        _historial = historial;
+        Title = historial ? "Jornadas finalizadas" : "Jornadas";
         Style = Estilo("CanvasVisual");
         _lista.ItemTemplate = new DataTemplate(() => new Fila(this));
         _lista.Header = new EncabezadoSeccionVisual { Titulo = "Mis jornadas",
@@ -33,7 +35,10 @@ internal sealed class JornadasCampoPage : ContentPage
                 _primeraFila = e.FirstVisibleItemIndex;
         };
         var vista = new Grid { Padding = MargenPantalla, RowDefinitions = { new(GridLength.Auto), new(GridLength.Star) } };
-        vista.Add(new VerticalStackLayout { Children = { _carga, _error } });
+        var cabecera = new VerticalStackLayout { Children = { _carga, _error } };
+        if (historial)
+            cabecera.Insert(0, new EncabezadoSecundario(Title, () => Navigation.PopModalAsync()));
+        vista.Add(cabecera);
         vista.Add(_lista, row: 1);
         Content = vista;
     }
@@ -62,7 +67,7 @@ internal sealed class JornadasCampoPage : ContentPage
         {
             IReadOnlyList<ResumenJornadaCampo> jornadas = [];
             bool correcta = await OperacionBaseDatos.EjecutarAsync(async () =>
-                jornadas = await JornadaService.Instancia.ObtenerPortadaCampoAsync());
+                jornadas = await JornadaService.Instancia.ObtenerPortadaCampoAsync(_historial));
             if (!_visible)
                 return;
             if (!correcta)
@@ -78,7 +83,8 @@ internal sealed class JornadasCampoPage : ContentPage
                 return;
             _jornadas = jornadas;
             _lista.EmptyView = jornadas.Count == 0
-                ? new MensajeVisual { Titulo = "Todavía no tienes jornadas asignadas", Descripcion = "El gestor te asignará las próximas recogidas.", Icono = "calendario" }
+                ? new MensajeVisual { Titulo = _historial ? "Todavía no tienes jornadas finalizadas" : "Todavía no tienes jornadas asignadas",
+                    Descripcion = _historial ? "" : "El gestor te asignará las próximas recogidas.", Icono = "calendario" }
                 : null;
             int posicion = _primeraFila;
             _lista.ItemsSource = jornadas;
@@ -90,7 +96,7 @@ internal sealed class JornadasCampoPage : ContentPage
 
     private async Task AbrirAsync(int id)
     {
-        if (_navegando || Navigation.ModalStack.Count > 0)
+        if (_navegando || (Navigation.ModalStack.Count > 0 && Navigation.ModalStack.LastOrDefault() != this))
             return;
         _navegando = true;
         try { await Navigation.PushModalAsync(DetalleCampoPage.ParaJornada(id)); }

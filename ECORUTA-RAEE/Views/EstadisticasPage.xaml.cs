@@ -128,6 +128,12 @@ public partial class EstadisticasPage : ContentPage
         Detalle.Add(Distribuir(
             Metrica("Jornadas programadas", "calendario", panel.Jornadas.Programadas, "azul"),
             Metrica("Jornadas canceladas", "cancelada", panel.Jornadas.Canceladas, "gris")));
+        Detalle.Add(Distribuir(
+            Metrica("Jornadas en curso", "ruta", panel.Jornadas.EnCurso, "azul"),
+            Metrica("Jornadas finalizadas", "listo", panel.Jornadas.Finalizadas),
+            Metrica("Paradas atendidas", "punto", panel.Jornadas.Atendidas),
+            Metrica("Recogidas registradas · por confirmar", "equipo", panel.Jornadas.Recogidas),
+            Metrica("Incidencias", "advertencia", panel.Jornadas.Incidencias, "ambar")));
         Detalle.Add(Alertas(panel));
     }
 

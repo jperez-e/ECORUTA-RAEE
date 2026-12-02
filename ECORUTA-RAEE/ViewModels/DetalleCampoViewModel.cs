@@ -32,6 +32,7 @@ internal sealed class DetalleCampoViewModel(int jornadaId, int? solicitudId)
 
     internal static bool Equivalentes(ConsultaCampo? anterior, ConsultaCampo actual) =>
         anterior is not null && anterior.Resumen == actual.Resumen &&
+        anterior.Resultados.Keys.ToHashSet().SetEquals(actual.Resultados.Keys) &&
         anterior.Paradas.Select(Valores).SequenceEqual(actual.Paradas.Select(Valores)) &&
         anterior.Equipos.Select(e => (e.Id, e.Categoria, e.Descripcion, e.Cantidad, e.PesoEstimado))
             .SequenceEqual(actual.Equipos.Select(e => (e.Id, e.Categoria, e.Descripcion, e.Cantidad, e.PesoEstimado)));

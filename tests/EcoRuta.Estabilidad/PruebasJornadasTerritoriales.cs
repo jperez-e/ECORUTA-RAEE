@@ -67,7 +67,7 @@ internal static class PruebasJornadasTerritoriales
             interrumpida.Execute("ALTER TABLE Jornadas DROP COLUMN MunicipioTerritorialId");
         }
         var v8 = await database.GetConnectionAsync();
-        Verificar(await v8.ExecuteScalarAsync<int>("PRAGMA user_version") == 9 &&
+        Verificar(await v8.ExecuteScalarAsync<int>("PRAGMA user_version") == 10 &&
             await v8.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM TerritoriosJornada WHERE MunicipioPadreId IS NULL") == 158 &&
             await v8.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM TerritoriosJornada WHERE MunicipioPadreId IS NOT NULL") == 235 &&
             await v8.FindAsync<JornadaRecoleccion>(3) is { MunicipioTerritorialId: null, Zona: "Herrera" } &&

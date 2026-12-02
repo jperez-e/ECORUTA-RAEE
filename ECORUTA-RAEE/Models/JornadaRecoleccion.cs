@@ -7,6 +7,8 @@ public class JornadaRecoleccion
 {
     public const string Programada = "Programada";
     public const string Cancelada = "Cancelada";
+    public const string EnCurso = "En curso";
+    public const string Finalizada = "Finalizada";
 
     [PrimaryKey, AutoIncrement]
     public int Id { get; set; }
@@ -32,6 +34,8 @@ public class JornadaRecoleccion
 
     [Ignore] public long UnidadesEquipos { get; internal set; }
     [Ignore] internal HistorialRecolector? Responsable { get; set; }
+    [Ignore] internal ProgresoJornada? Progreso { get; set; }
+    [Ignore] internal IReadOnlyDictionary<int, ResultadoParada> Resultados { get; set; } = new Dictionary<int, ResultadoParada>();
     [Ignore] internal IReadOnlyDictionary<int, long> UnidadesPorSolicitud { get; set; } = new Dictionary<int, long>();
 
     [Ignore]

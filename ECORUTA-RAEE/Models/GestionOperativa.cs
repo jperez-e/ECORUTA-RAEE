@@ -15,7 +15,8 @@ public sealed class SolicitudGestion : SolicitudRecoleccion
     public string ZonaVisible => LugarRecogida;
     public string UnidadesVisibles => PresentacionTexto.Cantidad(Unidades, "unidad física", "unidades físicas");
     public bool MostrarAvisoTerritorioAdicional => MostrarAvisoTerritorio && AvisoTerritorio != EstadoGestion;
-    public string EstadoGestion => EstadoDe(this, EnJornadaActiva);
+    public string? EstadoCampo { get; set; }
+    public string EstadoGestion => EstadoCampo ?? EstadoDe(this, EnJornadaActiva);
 
     internal static string EstadoDe(SolicitudRecoleccion solicitud, bool programada) =>
         programada ? "Programada" : solicitud.UbicacionPendiente ? "Ubicación pendiente"
@@ -26,10 +27,10 @@ public sealed class SolicitudGestion : SolicitudRecoleccion
     internal bool Coincide(FiltroGestion filtro) => filtro switch
     {
         FiltroGestion.Disponibles => ElegibilidadRecogida.EsElegible(this),
-        FiltroGestion.Programadas => EnJornadaActiva,
+        FiltroGestion.Programadas => EstadoCampo == "Programada" || (EstadoCampo is null && EnJornadaActiva),
         FiltroGestion.SinUbicacion => UbicacionPendiente,
         FiltroGestion.OtraZona => !TerritorioConfirmado && Zona.Equals(ElegibilidadRecogida.OtraZona, StringComparison.OrdinalIgnoreCase),
-        FiltroGestion.ProgramadasSinTelefono => EnJornadaActiva && !TieneTelefono,
+        FiltroGestion.ProgramadasSinTelefono => (EstadoCampo is "Programada" or "En recolección" || (EstadoCampo is null && EnJornadaActiva)) && !TieneTelefono,
         _ => true
     };
 }

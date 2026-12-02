@@ -16,6 +16,12 @@ Verificar(new ResumenSolicitudCiudadana(new(), 1, 1, null).ResumenEquipos
     .StartsWith("1 registro · 1 unidad ·", StringComparison.Ordinal),
     "El resumen de la solicitud debe usar singular para un registro y una unidad.");
 
+if (args.Contains("--ejecucion-jornadas"))
+{
+    await PruebasEjecucionJornadas.VerificarMigracionAsync();
+    await PruebasEjecucionJornadas.VerificarServiciosAsync();
+    return;
+}
 if (args.Contains("--asignacion-recolectores"))
 {
     await PruebasAsignacionRecolectores.VerificarMigracionAsync();
@@ -372,7 +378,7 @@ Verificar(ambiental.CantidadElegible == resumen.Zonas.Sum(z => z.Cantidad) &&
     gestor.Panel?.CantidadElegible == ambiental.CantidadElegible &&
     gestor.Panel?.PesoElegible == ambiental.PesoElegible &&
     ambiental.Indicadores.PesoVigente > ambiental.PesoElegible &&
-    await db.ExecuteScalarAsync<int>("PRAGMA user_version") == 9,
+    await db.ExecuteScalarAsync<int>("PRAGMA user_version") == 10,
     "Los paneles deben compartir disponibilidad y mantener totales generales y esquema.");
 Console.WriteLine("APROBADO: elegibilidad, umbrales, protección transaccional, jornadas antiguas y estadísticas.");
 
@@ -414,9 +420,9 @@ var reabierta = await new EcoRutaDatabase(Path.Combine(Microsoft.Maui.Storage.Fi
     "ecoruta-raee.db3")).GetConnectionAsync();
 Verificar(await reabierta.FindAsync<SolicitudRecoleccion>(sinPunto.Id) is { UbicacionPendiente: false } &&
     await reabierta.FindAsync<SolicitudRecoleccion>(segunda.Id) is { UbicacionPendiente: true } &&
-    await reabierta.ExecuteScalarAsync<int>("PRAGMA user_version") == 9,
+    await reabierta.ExecuteScalarAsync<int>("PRAGMA user_version") == 10,
     "Los puntos corregidos y los registros históricos deben mantenerse tras reabrir SQLite.");
-Console.WriteLine("APROBADO: alta integrada sin punto y persistencia tras reabrir SQLite v9.");
+Console.WriteLine("APROBADO: alta integrada sin punto y persistencia tras reabrir SQLite v10.");
 
 Verificar(await reabierta.FindAsync<SolicitudRecoleccion>(primera.Id) is { TelefonoContacto: "+18095550100" },
     "El contacto se conserva al reabrir.");
@@ -586,6 +592,8 @@ Console.WriteLine("APROBADO: alertas por zona, destinos protegidos y peso vigent
 await VerificarCuentasAsync(correoGestor, claveGestor, correoCiudadano, claveCiudadana, creada.Id, registrada.Id);
 await PruebasAsignacionRecolectores.VerificarMigracionAsync();
 await PruebasAsignacionRecolectores.VerificarServiciosAsync(correoGestor, claveGestor);
+await PruebasEjecucionJornadas.VerificarMigracionAsync();
+await PruebasEjecucionJornadas.VerificarServiciosAsync(correoGestor, claveGestor);
 
 static async Task VerificarCambioClaveAsync(EcoRutaDatabase database, string correo, string clave, IdentidadUsuario perfil)
 {
@@ -924,7 +932,7 @@ static async Task VerificarCuentasAsync(string correoGestor, string claveGestor,
             c.ExecuteScalar<int>("SELECT COUNT(*) FROM pragma_table_info('Solicitudes') WHERE name='UsuarioId'") == 0,
             "El fallo tardío debe revertir tablas, columna y versión.");
     var migrada = await new EcoRutaDatabase(legado).GetConnectionAsync();
-    Verificar(await migrada.ExecuteScalarAsync<int>("PRAGMA user_version") == 9 &&
+    Verificar(await migrada.ExecuteScalarAsync<int>("PRAGMA user_version") == 10 &&
         await migrada.FindAsync<SolicitudRecoleccion>(deB.Id) is { UsuarioId: null, TelefonoContacto: "+18095550100" } &&
         await migrada.ExecuteScalarAsync<long>("SELECT UltimoNumero FROM SecuenciaCodigoSolicitud") == secuenciaV5 &&
         await migrada.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM JornadaSolicitudes") == asociacionesV5 &&
@@ -976,7 +984,7 @@ static async Task VerificarMigracionContactoAsync()
             "La primera columna y la versión deben revertirse si falla la segunda.");
 
     var migrada = await new EcoRutaDatabase(legado).GetConnectionAsync();
-    Verificar(await migrada.ExecuteScalarAsync<int>("PRAGMA user_version") == 9 &&
+    Verificar(await migrada.ExecuteScalarAsync<int>("PRAGMA user_version") == 10 &&
         await migrada.ExecuteScalarAsync<long>("SELECT UltimoNumero FROM SecuenciaCodigoSolicitud") == secuencia &&
         asociaciones > 0 && await migrada.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM JornadaSolicitudes") == asociaciones &&
         equipos > 0 && await migrada.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM Residuos") == equipos &&
@@ -993,7 +1001,7 @@ static async Task VerificarMigracionContactoAsync()
         !DatosContacto.TryNormalizarTelefono("+1 809 555 ABCD", false, out _),
         "La normalización exige prefijo explícito y formato compatible.");
     await migrada.CloseAsync();
-    Console.WriteLine("APROBADO: migración v4 hasta v9 con datos, índices, claves foráneas, secuencia y rollback.");
+    Console.WriteLine("APROBADO: migración v4 hasta v10 con datos, índices, claves foráneas, secuencia y rollback.");
 }
 
 static async Task VerificarZonasAsync()

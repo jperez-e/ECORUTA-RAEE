@@ -7,7 +7,7 @@ using static ECORUTA_RAEE.Views.TarjetasDemo;
 
 namespace ECORUTA_RAEE.Views;
 
-internal sealed class DetalleCampoPage : ContentPage
+internal sealed partial class DetalleCampoPage : ContentPage
 {
     private readonly DetalleCampoViewModel _vm;
     private readonly VerticalStackLayout _contenido = new() { Padding = MargenPantalla, Spacing = EspacioGrupo };
@@ -18,6 +18,7 @@ internal sealed class DetalleCampoPage : ContentPage
     private bool _datosVisibles;
     private readonly Label _aviso = Texto("Cargando jornada…");
     private bool _ocupada;
+    private Window? _ventana;
 
     private DetalleCampoPage(int jornadaId, int? solicitudId = null)
     {
@@ -51,14 +52,26 @@ internal sealed class DetalleCampoPage : ContentPage
     {
         base.OnAppearing();
         _visible = true;
+        if (_ventana is null && Window is { } ventana)
+        {
+            _ventana = ventana;
+            ventana.Resumed += VolverDeAplicacion;
+        }
         await EjecutarConConsultaAsync();
     }
 
     protected override void OnDisappearing()
     {
         _visible = false;
+        if (_ventana is { } ventana)
+        {
+            ventana.Resumed -= VolverDeAplicacion;
+            _ventana = null;
+        }
         base.OnDisappearing();
     }
+
+    private async void VolverDeAplicacion(object? sender, EventArgs e) => await EjecutarConConsultaAsync();
 
     private async Task EjecutarConConsultaAsync(Func<ConsultaCampo, Task>? accion = null, bool conservarPosicion = true)
     {
@@ -142,6 +155,7 @@ internal sealed class DetalleCampoPage : ContentPage
         var jornada = consulta.Resumen;
         var cabecera = new VerticalStackLayout { Spacing = EspacioGrupo, Margin = new Thickness(0, 0, 0, 8) };
         cabecera.Add(JornadasVisuales.Ficha(jornada, cancelada: false));
+        cabecera.Add(JornadasVisuales.Progreso(jornada.Paradas, consulta.Recogidas, consulta.Incidencias, jornada.InicioUtc, jornada.FinUtc));
         var nota = jornada.Metodo == MetodoRuta.Antiguedad
             ? "Con ubicaciones incompletas, el orden vigente usa la fecha de registro."
             : consulta.OrdenVigente
@@ -151,14 +165,19 @@ internal sealed class DetalleCampoPage : ContentPage
         if (jornada.UbicacionesIncompletas > 0)
             cabecera.Add(new MensajeVisual { Titulo = "Hay ubicaciones por completar",
                 Descripcion = "Consulta las referencias y coordina con el gestor.", Tono = TonoVisual.Ambar });
-        cabecera.Add(Boton("Ver mapa completo", () => EjecutarConConsultaAsync(_ =>
-            Navigation.PushModalAsync(new MapaJornadaPage(jornada.Id, consultaDeCampo: true))), true));
+        if (jornada.Estado != JornadaRecoleccion.Finalizada)
+            cabecera.Add(Boton("Ver mapa completo", () => EjecutarConConsultaAsync(vigente =>
+                vigente.Resumen.Estado == JornadaRecoleccion.Finalizada ? Task.CompletedTask :
+                    Navigation.PushModalAsync(new MapaJornadaPage(jornada.Id, consultaDeCampo: true)))));
+        AgregarAccionesJornada(cabecera, consulta);
         cabecera.Add(new EncabezadoSeccionVisual { Titulo = consulta.OrdenVigente ? "Orden de las paradas" : "Solicitudes asociadas" });
         var filas = consulta.Paradas.Select((parada, i) =>
         {
             var s = parada.Solicitud;
             return new ItemParadaVisual(consulta.OrdenVigente ? i + 1 : null, s.CodigoSolicitud,
-                JornadasVisuales.DetalleParada(s, parada.Unidades, s.UbicacionPendiente ? "Ubicación pendiente" : null),
+                JornadasVisuales.DetalleParada(s, parada.Unidades,
+                    consulta.EstadoParada(s.Id) + (consulta.Resumen.Estado == JornadaRecoleccion.EnCurso &&
+                        consulta.SiguientePendiente == s.Id ? " · Próxima parada sugerida" : "")),
                 new AsyncRelayCommand(() => EjecutarConConsultaAsync(vigente => vigente.Indice(s.Id) < 0
                     ? Task.CompletedTask : Navigation.PushModalAsync(new DetalleCampoPage(jornada.Id, s.Id)))),
                 ConectarSiguiente: consulta.OrdenVigente && i + 1 < consulta.Paradas.Count);
@@ -177,20 +196,22 @@ internal sealed class DetalleCampoPage : ContentPage
         int indice = consulta.Indice(id);
         var parada = consulta.Paradas[indice];
         var solicitud = parada.Solicitud;
+        bool historica = consulta.Resumen.Estado == JornadaRecoleccion.Finalizada;
         string posicion = consulta.OrdenVigente ? $"Parada {indice + 1} de {consulta.Paradas.Count}" : "Consulta de parada";
         _contenido.Add(Tarjeta(new FilaInformacionVisual { Titulo = solicitud.CodigoSolicitud, Descripcion = posicion, Icono = "punto" },
             Texto(consulta.Resumen.ZonaVisible, "VisualCaption"),
             JornadasVisuales.Orden(consulta.Resumen.Orden, consulta.Resumen.Metodo)));
+        _contenido.Add(JornadasVisuales.Resultado(consulta.EstadoParada(id), consulta.Resultados.GetValueOrDefault(id), mostrarMotivo: true));
 
         bool tienePunto = DestinoNavegacion.PuntoDe(solicitud) is not null;
         bool tieneContacto = ContactoWhatsApp.NormalizarTelefono(solicitud) is not null;
-        if (tienePunto)
+        if (tienePunto && !historica)
         {
             var abrirMapa = Boton("Cómo llegar", () => ConParadaAsync(AbrirMapaExternoAsync), true);
             SemanticProperties.SetDescription(abrirMapa, "Cómo llegar. Abre Google Maps con las coordenadas de esta parada.");
             _contenido.Add(abrirMapa);
         }
-        if (tieneContacto)
+        if (tieneContacto && !historica)
         {
             var llamar = Boton("Llamar", () => ConParadaAsync(AbrirMarcadorAsync));
             SemanticProperties.SetHint(llamar, "Abre el marcador con el número preparado.");
@@ -214,10 +235,13 @@ internal sealed class DetalleCampoPage : ContentPage
         else
             ubicacion.Add(EstadoVisual("Punto de recogida pendiente. Consulta la referencia y coordina con el gestor.", "ambar"));
 
-        ubicacion.Add(Boton("Ver mapa interno", () => EjecutarConConsultaAsync(_ =>
-            Navigation.PushModalAsync(new MapaJornadaPage(consulta.Resumen.Id, consultaDeCampo: true, paradaInicial: id)))));
+        if (!historica)
+            ubicacion.Add(Boton("Ver mapa interno", () => EjecutarConConsultaAsync(vigente =>
+                vigente.Resumen.Estado == JornadaRecoleccion.Finalizada ? Task.CompletedTask :
+                    Navigation.PushModalAsync(new MapaJornadaPage(consulta.Resumen.Id, consultaDeCampo: true, paradaInicial: id)))));
         _contenido.Add(Tarjeta(ubicacion.ToArray()));
-        _contenido.Add(Tarjeta(contacto.ToArray()));
+        if (!historica)
+            _contenido.Add(Tarjeta(contacto.ToArray()));
 
         var equipos = new List<View> { new EncabezadoSeccionVisual { Titulo = "Equipos para recoger" } };
         foreach (var equipo in consulta.Equipos)
@@ -226,6 +250,15 @@ internal sealed class DetalleCampoPage : ContentPage
             equipos.Add(Texto("Sin equipos asociados."));
         equipos.Add(EstadoVisual($"{ParadaCampo.UnidadesVisibles(parada.Unidades)} · {solicitud.PesoTotalEstimado:0.##} kg estimados", "verde"));
         _contenido.Add(Tarjeta(equipos.ToArray()));
+        if (consulta.Resumen.Estado == JornadaRecoleccion.EnCurso && !consulta.Resultados.ContainsKey(id))
+        {
+            _contenido.Add(Boton("Registrar recogida", () => RegistrarParadaAsync(id, incidencia: false), true));
+            var incidencia = Boton("No se pudo realizar la recogida", () => RegistrarParadaAsync(id, incidencia: true));
+            incidencia.LineBreakMode = LineBreakMode.WordWrap;
+            _contenido.Add(incidencia);
+        }
+        if (consulta.Resumen.Estado == JornadaRecoleccion.EnCurso && consulta.SiguientePendiente is int siguientePendiente && siguientePendiente != id)
+            _contenido.Add(Boton("Siguiente parada pendiente", () => AbrirPendienteAsync()));
 
         var navegacion = DosColumnas();
         var anterior = Boton("Anterior", () => IrAdyacenteAsync(-1));
@@ -255,6 +288,7 @@ internal sealed class DetalleCampoPage : ContentPage
     }
 
     private Task ConParadaAsync(Func<SolicitudRecoleccion, Task> accion) => EjecutarConConsultaAsync(datos =>
+        datos.Resumen.Estado != JornadaRecoleccion.Finalizada &&
         _vm.SolicitudId is int id && datos.Indice(id) is var indice && indice >= 0
             ? accion(datos.Paradas[indice].Solicitud) : Task.CompletedTask);
 
@@ -336,7 +370,7 @@ internal sealed class DetalleCampoPage : ContentPage
         if (!PuedeContinuar(actor.Id, solicitudId))
             return;
         var solicitud = consulta.Datos?.Paradas.FirstOrDefault(p => p.Solicitud.Id == solicitudId)?.Solicitud;
-        if (solicitud is null || !coincide(solicitud))
+        if (consulta.Datos?.Resumen.Estado == JornadaRecoleccion.Finalizada || solicitud is null || !coincide(solicitud))
         {
             MostrarAviso("La jornada o los datos de la parada cambiaron. Actualiza la parada y vuelve a intentarlo.");
             return;

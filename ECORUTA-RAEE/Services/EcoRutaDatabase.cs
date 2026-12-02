@@ -5,7 +5,7 @@ namespace ECORUTA_RAEE.Services;
 
 internal sealed partial class EcoRutaDatabase
 {
-    private const int SchemaVersion = 9;
+    private const int SchemaVersion = 10;
     private const string FileName = "ecoruta-raee.db3";
     private static readonly Lazy<EcoRutaDatabase> DefaultInstance =
         new(() => new EcoRutaDatabase(Path.Combine(FileSystem.AppDataDirectory, FileName)));
@@ -165,6 +165,11 @@ internal sealed partial class EcoRutaDatabase
         {
             diagnostico?.Etapa("migrar-a-v9");
             CrearEsquemaRecolectores(connection);
+        }
+        if (version < 10)
+        {
+            diagnostico?.Etapa("migrar-a-v10");
+            CrearEsquemaEjecucion(connection);
         }
     }
 

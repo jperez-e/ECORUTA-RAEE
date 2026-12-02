@@ -20,7 +20,7 @@ internal sealed partial class JornadaService
     {
         var jornadas = c.Query<JornadaCampoFila>("""
             SELECT j.Id, j.Zona, j.MunicipioTerritorialId, j.FechaProgramada, j.HuellaRuta, j.MetodoRuta,
-                   a.RecolectorId, u.Nombre AS Recolector FROM Jornadas j
+                   a.RecolectorId, u.Nombre AS Recolector, j.Estado,j.InicioUtc,j.FinUtc FROM JornadasOperativas j
             LEFT JOIN RecolectorJornadaVigente a ON a.JornadaId = j.Id LEFT JOIN Usuarios u ON u.Id = a.RecolectorId
             """);
         var paradas = c.Query<ParadaCampoFila>($"""

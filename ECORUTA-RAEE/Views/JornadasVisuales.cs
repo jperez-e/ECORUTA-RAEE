@@ -15,7 +15,7 @@ internal static class JornadasVisuales
             Children =
             {
                 Fila(new BloqueFechaVisual { Fecha = jornada.Fecha }, territorio),
-                new EtiquetaEstadoVisual { Estado = cancelada ? EstadoOperativoVisual.Cancelada : EstadoOperativoVisual.Programada },
+                EstadoJornada(jornada.Estado),
                 Resumen(jornada.Paradas, jornada.Unidades, jornada.Peso),
                 Orden(jornada.Orden, jornada.Metodo, cancelada)
             }
@@ -25,8 +25,45 @@ internal static class JornadasVisuales
                 (cancelada ? "Sin responsable registrado" : "Pendiente de asignación"),
                 Descripcion = "Recolector responsable", Icono = "persona" });
         if (abrir is not null)
-            cuerpo.Add(Boton(cancelada ? "Ver historial" : "Ver jornada", abrir));
+            cuerpo.Add(Boton(cancelada || jornada.Estado == JornadaRecoleccion.Finalizada ? "Ver historial" : "Ver jornada", abrir));
         return Tarjeta(cuerpo);
+    }
+
+    internal static View EstadoJornada(string estado) => estado switch
+    {
+        JornadaRecoleccion.EnCurso => MensajeVisual.Crear(estado, "", "ruta", TonoVisual.Azul, compacto: true),
+        JornadaRecoleccion.Finalizada => MensajeVisual.Crear(estado, "", "listo", TonoVisual.Verde, compacto: true),
+        _ => new EtiquetaEstadoVisual { Estado = estado == JornadaRecoleccion.Cancelada
+            ? EstadoOperativoVisual.Cancelada : EstadoOperativoVisual.Programada }
+    };
+
+    internal static View Progreso(int total, int recogidas, int incidencias, long? inicio, long? fin)
+    {
+        int atendidas = recogidas + incidencias;
+        double proporcion = total == 0 ? 0 : (double)atendidas / total;
+        var barra = new ProgressBar { Progress = proporcion };
+        barra.SetAppThemeColor(ProgressBar.ProgressColorProperty, ColorRecurso("PrimaryGreen"), ColorRecurso("NightGreen"));
+        SemanticProperties.SetDescription(barra, $"{atendidas} de {total} paradas atendidas");
+        var datos = new List<View>
+        {
+            new EncabezadoSeccionVisual { Titulo = "Progreso de recogida" },
+            Texto($"{atendidas} de {total} atendidas · {proporcion:P0}", "VisualLabelStrong"), barra,
+            Texto($"{recogidas} recogidas registradas · {incidencias} incidencias · {Math.Max(0, total - atendidas)} pendientes")
+        };
+        if (inicio is long i)
+            datos.Add(Texto($"Inicio: {new DateTime(i, DateTimeKind.Utc).ToLocalTime():g}", "VisualCaption"));
+        if (fin is long f)
+            datos.Add(Texto($"Finalización: {new DateTime(f, DateTimeKind.Utc).ToLocalTime():g}", "VisualCaption"));
+        return Tarjeta(datos.ToArray());
+    }
+
+    internal static View Resultado(string estado, ResultadoParada? resultado, bool mostrarMotivo)
+    {
+        string detalle = resultado is null ? "" : $"Registro: {resultado.FechaLocal:g}";
+        if (resultado is { Recogida: false } && mostrarMotivo)
+            detalle += $"\n{resultado.Motivo}" + (string.IsNullOrWhiteSpace(resultado.Observaciones) ? "" : $"\n{resultado.Observaciones}");
+        return MensajeVisual.Crear(estado, detalle, resultado is null ? "reloj" : resultado.Recogida ? "listo" : "advertencia",
+            resultado is null ? TonoVisual.Azul : resultado.Recogida ? TonoVisual.Verde : TonoVisual.Ambar);
     }
 
     internal static View Resumen(int paradas, long unidades, double peso, string etiqueta = "Paradas") => Distribuir(3,

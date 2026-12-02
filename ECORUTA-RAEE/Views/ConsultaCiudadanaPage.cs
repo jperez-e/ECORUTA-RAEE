@@ -69,7 +69,7 @@ internal sealed class ConsultaCiudadanaPage : ContentPage
         if (filas.FirstOrDefault() is { } fila)
         {
             var solicitud = fila.Solicitud;
-            string estado = _esGestion ? SolicitudGestion.EstadoDe(solicitud, fila.FechaProgramada.HasValue) : fila.EstadoVisual;
+            string estado = fila.EstadoCampo ?? (_esGestion ? SolicitudGestion.EstadoDe(solicitud, fila.FechaProgramada.HasValue) : fila.EstadoVisual);
             _contenido.Add(new MensajeVisual { Titulo = solicitud.CodigoSolicitud,
                 Descripcion = _confirmacion ? "Tu solicitud se guardó correctamente." : fila.ProximoPaso,
                 Icono = _confirmacion ? "listo" : "panel", Tono = _confirmacion ? TonoVisual.Verde : TonoVisual.Neutro });
@@ -80,9 +80,12 @@ internal sealed class ConsultaCiudadanaPage : ContentPage
             if (fila.FechaProgramada is { } fecha)
             {
                 var recogida = new List<View> { DisenoVisual.Fila(new BloqueFechaVisual { Fecha = fecha },
-                    new FilaInformacionVisual { Titulo = "Recogida programada", Descripcion = $"{fecha:dd/MM/yyyy} · {fila.ZonaConSector}", Icono = "calendario" }) };
+                    new FilaInformacionVisual { Titulo = "Fecha programada", Descripcion = $"{fecha:dd/MM/yyyy} · {fila.ZonaConSector}", Icono = "calendario" }) };
                 if (fila.RecolectorResponsable is { } responsable)
                     recogida.Add(new FilaInformacionVisual { Titulo = responsable, Descripcion = "Recolector responsable", Icono = "persona" });
+                if (fila.FechaResultadoUtc is long ticks)
+                    recogida.Add(new FilaInformacionVisual { Titulo = estado,
+                        Descripcion = $"Registrada el {new DateTime(ticks, DateTimeKind.Utc).ToLocalTime():g}", Icono = "reloj" });
                 _contenido.Add(Tarjeta(recogida.ToArray()));
             }
             if (!_esGestion && fila.PuedeGestionarUbicacion)

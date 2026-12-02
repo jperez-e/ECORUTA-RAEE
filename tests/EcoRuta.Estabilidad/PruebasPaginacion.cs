@@ -49,11 +49,11 @@ internal static class PruebasPaginacion
         {
             await reabierta.RunInTransactionAsync(c =>
             {
-                Verificar(c.ExecuteScalar<int>("PRAGMA user_version") == 9 &&
+                Verificar(c.ExecuteScalar<int>("PRAGMA user_version") == 10 &&
                     c.ExecuteScalar<int>("PRAGMA foreign_keys") == 1 &&
                     c.ExecuteScalar<int>("SELECT COUNT(*) FROM pragma_foreign_key_check") == 0 &&
                     c.ExecuteScalar<string>("PRAGMA integrity_check") == "ok",
-                    "La reapertura conserva SQLite v9 y vuelve a habilitar las claves foráneas.");
+                    "La reapertura conserva SQLite v10 y vuelve a habilitar las claves foráneas.");
                 var gestion = SolicitudService.LeerPaginaGestion(c, 2, "pantoja", FiltroGestion.Disponibles);
                 var ciudadana = SolicitudService.LeerPaginaCiudadana(c, 1, 2, "pantoja");
                 Verificar(gestion is { Numero: 1, Total: 20 } && ciudadana is { Numero: 1, Total: 20 } &&

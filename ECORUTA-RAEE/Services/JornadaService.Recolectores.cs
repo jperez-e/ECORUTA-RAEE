@@ -13,7 +13,7 @@ internal sealed partial class JornadaService
         return await db.QueryAsync<RecolectorDisponible>("""
             SELECT u.Id, u.Nombre, COUNT(j.Id) AS Jornadas FROM Usuarios u
             LEFT JOIN RecolectorJornadaVigente a ON a.RecolectorId = u.Id
-            LEFT JOIN Jornadas j ON j.Id = a.JornadaId AND j.Estado = 'Programada' AND j.FechaProgramada = ?
+            LEFT JOIN JornadasOperativas j ON j.Id = a.JornadaId AND j.Estado IN ('Programada','En curso') AND j.FechaProgramada = ?
             WHERE u.Rol = 'Recolector' AND u.Activo = 1
             GROUP BY u.Id, u.Nombre ORDER BY u.Nombre COLLATE NOCASE, u.Id
             """, fecha.Date);
@@ -41,7 +41,7 @@ internal sealed partial class JornadaService
         bool guardado = false;
         await db.RunInTransactionAsync(c =>
         {
-            var jornada = c.Find<JornadaRecoleccion>(jornadaId);
+            var jornada = c.Query<JornadaRecoleccion>("SELECT * FROM JornadasOperativas WHERE Id=?", jornadaId).SingleOrDefault();
             var anterior = LeerResponsable(c, jornadaId);
             var razon = motivo?.Trim();
             if (jornada?.Estado != JornadaRecoleccion.Programada ||
@@ -59,8 +59,8 @@ internal sealed partial class JornadaService
         Autenticacion.Instancia.Exigir(RolUsuario.Gestor).Id == gestorId &&
         CuentaActiva(c, gestorId, RolUsuario.Gestor) && CuentaActiva(c, recolectorId, RolUsuario.Recolector) &&
         c.ExecuteScalar<int>("""
-            SELECT COUNT(*) FROM RecolectorJornadaVigente a JOIN Jornadas j ON j.Id = a.JornadaId
-            WHERE a.RecolectorId = ? AND j.Estado = 'Programada' AND j.FechaProgramada = ?
+            SELECT COUNT(*) FROM RecolectorJornadaVigente a JOIN JornadasOperativas j ON j.Id = a.JornadaId
+            WHERE a.RecolectorId = ? AND j.Estado IN ('Programada','En curso') AND j.FechaProgramada = ?
             """, recolectorId, fecha.Date) == jornadasConfirmadas;
 
     private static bool CuentaActiva(SQLiteConnection c, int id, RolUsuario rol) =>
@@ -94,8 +94,8 @@ internal sealed partial class JornadaService
 
     private static bool PuedeVerMapaCampo(SQLiteConnection c, IdentidadUsuario actor, int jornadaId, int? paradaInicial) =>
         PuedeConsultarCampo(c, actor) && c.ExecuteScalar<int>("""
-            SELECT EXISTS(SELECT 1 FROM Jornadas j LEFT JOIN RecolectorJornadaVigente a ON a.JornadaId = j.Id
-            WHERE j.Id = ? AND j.Estado = 'Programada' AND (? = 1 OR a.RecolectorId = ?)
+            SELECT EXISTS(SELECT 1 FROM JornadasOperativas j LEFT JOIN RecolectorJornadaVigente a ON a.JornadaId = j.Id
+            WHERE j.Id = ? AND j.Estado IN ('Programada','En curso') AND (? = 1 OR a.RecolectorId = ?)
               AND (? IS NULL OR EXISTS (SELECT 1 FROM JornadaSolicitudes js
                    WHERE js.JornadaId = j.Id AND js.SolicitudId = ? AND js.Activa = 1)))
             """, jornadaId, actor.Rol == RolUsuario.Gestor, actor.Id, paradaInicial!, paradaInicial!) == 1;
@@ -116,8 +116,8 @@ internal sealed partial class JornadaService
 
     internal static IReadOnlyList<JornadaAsignada> LeerJornadasAsignadas(SQLiteConnection c, int recolectorId) =>
         c.Query<JornadaAsignada>("""
-            SELECT j.Id, j.Zona, j.FechaProgramada FROM Jornadas j
+            SELECT j.Id, j.Zona, j.FechaProgramada FROM JornadasOperativas j
             JOIN RecolectorJornadaVigente a ON a.JornadaId = j.Id
-            WHERE a.RecolectorId = ? AND j.Estado = 'Programada' ORDER BY j.FechaProgramada, j.Id
+            WHERE a.RecolectorId = ? AND j.Estado IN ('Programada','En curso') ORDER BY j.FechaProgramada, j.Id
             """, recolectorId);
 }

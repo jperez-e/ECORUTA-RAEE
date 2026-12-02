@@ -56,6 +56,11 @@ public partial class JornadaDetallePage : ContentPage, IQueryAttributable
                 nota = string.Join(" · ", new[] { nota,
                     string.IsNullOrWhiteSpace(s.TelefonoContacto) ? "Sin teléfono registrado" : "Teléfono disponible" }
                     .Where(t => !string.IsNullOrEmpty(t)));
+            if (_viewModel.Jornada?.Resultados.GetValueOrDefault(s.Id) is { } resultado)
+                nota = $"{resultado.Estado} · {resultado.FechaLocal:g}" +
+                    (resultado.Recogida ? "" : $"\n{resultado.Motivo}\n{resultado.Observaciones}");
+            else if (_viewModel.Jornada?.Estado == JornadaRecoleccion.EnCurso)
+                nota = "En recolección" + (string.IsNullOrWhiteSpace(nota) ? "" : $" · {nota}");
             return new ItemParadaVisual(ordenVigente && parada.Orden > 0 ? parada.Orden : null, s.CodigoSolicitud,
                 JornadasVisuales.DetalleParada(s, _viewModel.UnidadesDe(s.Id), nota), _consultar, s, "Ver detalles",
                 _viewModel.PuedePlanificar ? _viewModel.EditarSolicitudCommand : null, "Editar solicitud",
@@ -85,11 +90,17 @@ public partial class JornadaDetallePage : ContentPage, IQueryAttributable
             contenido.Add(Tarjeta(
                 DisenoVisual.Fila(new BloqueFechaVisual { Fecha = jornada.FechaProgramada },
                     new FilaInformacionVisual { Titulo = jornada.ZonaVisible, Descripcion = jornada.TipoAgrupacion, Icono = "camion" }),
-                new EtiquetaEstadoVisual { Estado = cancelada ? EstadoOperativoVisual.Cancelada : EstadoOperativoVisual.Programada },
+                JornadasVisuales.EstadoJornada(jornada.Estado),
                 JornadasVisuales.Resumen(jornada.CantidadSolicitudes, _viewModel.UnidadesJornada, jornada.PesoTotal),
                 new FilaInformacionVisual { Titulo = jornada.Responsable?.Recolector ??
                     (cancelada ? "Sin responsable registrado" : "Pendiente de asignación"), Descripcion = "Recolector responsable", Icono = "persona" },
                 Texto($"Creada el {jornada.FechaCreacion:dd/MM/yyyy}", "VisualCaption")));
+            if (jornada.Progreso is { } progreso)
+            {
+                contenido.Add(JornadasVisuales.Progreso(jornada.CantidadSolicitudes, progreso.Recogidas, progreso.Incidencias,
+                    progreso.InicioUtc, progreso.FinUtc));
+                contenido.Add(Boton("Historial operativo", () => AbrirHistorialOperativoAsync(jornada, progreso)));
+            }
             var plan = new List<View>
             {
                 new EncabezadoSeccionVisual { Titulo = "Planificación del recorrido" },
@@ -109,7 +120,7 @@ public partial class JornadaDetallePage : ContentPage, IQueryAttributable
             }
             contenido.Add(Tarjeta(plan.ToArray()));
             contenido.Add(Tarjeta(
-                cancelada ? Texto("Jornada histórica", "VisualCaption") :
+                !_viewModel.PuedeCancelar ? Texto(cancelada ? "Jornada histórica" : "Responsable de la ejecución", "VisualCaption") :
                     Boton(jornada.Responsable is null ? "Asignar recolector" : "Reasignar recolector", () => AbrirAsignacionAsync(jornada)),
                 Boton("Historial de responsables", () => AbrirHistorialAsync(jornada))));
         }
@@ -126,6 +137,25 @@ public partial class JornadaDetallePage : ContentPage, IQueryAttributable
         else if (!sinParadas)
             contenido.Add(new EncabezadoSeccionVisual { Titulo = _viewModel.ListaParadasTitulo });
         return contenido;
+    }
+
+    private Task AbrirHistorialOperativoAsync(JornadaRecoleccion jornada, ProgresoJornada progreso)
+    {
+        const string titulo = "Historial operativo";
+        var pagina = new ContentPage { Title = titulo, Style = Estilo("CanvasVisual") };
+        var lista = new VerticalStackLayout { Padding = MargenPantalla, Spacing = EspacioGrupo,
+            Children = { new EncabezadoSecundario(titulo, () => pagina.Navigation.PopModalAsync()) } };
+        lista.Add(Tarjeta(Texto("Inicio", "VisualLabelStrong"), Texto($"{progreso.InicioLocal:g} · {jornada.Responsable?.Recolector}")));
+        var codigos = jornada.Solicitudes.ToDictionary(s => s.Id, s => s.CodigoSolicitud);
+        foreach (var resultado in jornada.Resultados.Values.OrderBy(r => r.FechaUtc).ThenBy(r => r.SolicitudId))
+        {
+            lista.Add(Tarjeta(Texto(codigos.GetValueOrDefault(resultado.SolicitudId, "Parada"), "VisualLabelStrong"),
+                JornadasVisuales.Resultado(resultado.Estado, resultado, mostrarMotivo: true)));
+        }
+        if (progreso.FinLocal is DateTime fin)
+            lista.Add(Tarjeta(Texto("Finalización", "VisualLabelStrong"), Texto($"{fin:g} · {jornada.Responsable?.Recolector}")));
+        pagina.Content = new ScrollView { Content = lista };
+        return AbrirAsync(pagina);
     }
 
     private View CrearProgramacion()

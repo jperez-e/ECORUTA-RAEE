@@ -37,7 +37,7 @@ internal sealed record MapaJornada(string Titulo, string Estado, string Metodo, 
             _ => cancelada ? "Sin orden histórico guardado." : "Vuelve al detalle para generar el orden de paradas."
         };
         return new(jornada.Nombre, cancelada ? "Cancelada · Consulta histórica"
-            : $"Programada · {jornada.FechaProgramada:dd/MM/yyyy}", metodo,
+            : $"{jornada.Estado} · {jornada.FechaProgramada:dd/MM/yyyy}", metodo,
             paradas.Count(p => !p.Ubicada), paradas);
     }
 }

@@ -10,6 +10,8 @@ public partial class JornadasPage : ContentPage
     private const string Disponibilidad = "Disponibilidad";
     private const string Programadas = "Programadas";
     private const string Canceladas = "Canceladas";
+    private const string EnCurso = "En curso";
+    private const string Finalizadas = "Finalizadas";
     private readonly JornadasViewModel _viewModel = new();
     private int _primeraFila;
     private bool _listaCargada;
@@ -21,7 +23,7 @@ public partial class JornadasPage : ContentPage
         InitializeComponent();
         BindingContext = _viewModel;
         Listado.ItemTemplate = new DataTemplate(() => new Fila(this));
-        Selector.Opciones = [Disponibilidad, Programadas, Canceladas];
+        Selector.Opciones = [Disponibilidad, Programadas, EnCurso, Finalizadas, Canceladas];
         Selector.Seleccion = Disponibilidad;
         FiltroRecolector.SelectedIndexChanged += (_, _) =>
         {
@@ -123,16 +125,21 @@ public partial class JornadasPage : ContentPage
         {
             bool canceladas = seccion == Canceladas;
             var filtro = FiltroRecolector.SelectedItem as FiltroRecolectorJornada;
-            filas = _viewModel.Jornadas.Where(j => j.Estado == (canceladas ? JornadaRecoleccion.Cancelada : JornadaRecoleccion.Programada))
+            string estado = seccion switch
+            {
+                Canceladas => JornadaRecoleccion.Cancelada, EnCurso => JornadaRecoleccion.EnCurso,
+                Finalizadas => JornadaRecoleccion.Finalizada, _ => JornadaRecoleccion.Programada
+            };
+            filas = _viewModel.Jornadas.Where(j => j.Estado == estado)
                 .Where(j => _viewModel.Resumenes.TryGetValue(j.Id, out var resumen) && (filtro switch
                 {
-                    { SoloPendientes: true } => !canceladas && resumen.RecolectorId is null,
+                    { SoloPendientes: true } => estado == JornadaRecoleccion.Programada && resumen.RecolectorId is null,
                     { Id: int id } => resumen.RecolectorId == id,
                     _ => true
                 }))
                 .Cast<object>().ToArray();
             vacio = filtro is { Id: not null } or { SoloPendientes: true } ? "Sin jornadas que coincidan con el filtro"
-                : canceladas ? "Sin jornadas canceladas en el historial" : "Sin jornadas programadas";
+                : $"Sin jornadas en esta sección";
             cabecera.Add(Distribuir(Metrica("Programadas", "calendario", _viewModel.JornadasProgramadas, "azul"),
                 Metrica("Canceladas", "cancelada", _viewModel.JornadasCanceladas, "gris")));
         }

@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using ECORUTA_RAEE.Models;
 using ECORUTA_RAEE.Services;
+using SQLite;
 
 namespace ECORUTA_RAEE.ViewModels;
 
@@ -11,7 +12,9 @@ internal sealed class PortadaDemoViewModel(RolUsuario perfil) : ObservableObject
     internal IReadOnlyList<AlertaGestion> AlertasGestion { get; private set; } = [];
     internal PanelAmbiental? Panel { get; private set; }
 
-    internal Task<bool> CargarAsync() => OperacionBaseDatos.EjecutarAsync(async () =>
+    internal Task<bool> CargarAsync() => perfil == RolUsuario.Recolector
+        ? CargarCampoAsync()
+        : OperacionBaseDatos.EjecutarAsync(async () =>
     {
         switch (perfil)
         {
@@ -21,9 +24,24 @@ internal sealed class PortadaDemoViewModel(RolUsuario perfil) : ObservableObject
             case RolUsuario.Gestor:
                 (Panel, AlertasGestion) = await EstadisticasAmbientalesService.Instancia.ObtenerGestionAsync();
                 break;
-            case RolUsuario.Recolector:
-                PortadaCampo = await JornadaService.Instancia.ObtenerResumenPortadaCampoAsync();
-                break;
         }
     });
+
+    private async Task<bool> CargarCampoAsync()
+    {
+        try
+        {
+            PortadaCampo = await JornadaService.Instancia.ObtenerResumenPortadaCampoAsync();
+            return true;
+        }
+        catch (Exception error) when (error is SQLiteException or IOException or InvalidOperationException
+            or TypeInitializationException or DllNotFoundException or UnauthorizedAccessException)
+        {
+            PortadaCampo = null;
+            var causa = error.GetBaseException();
+            string codigo = causa is SQLiteException sqlite ? $" sqlite={(int)sqlite.Result}" : "";
+            System.Diagnostics.Debug.WriteLine($"EcoRuta.PortadaCampo: ObtenerResumenPortadaCampoAsync error={causa.GetType().Name}{codigo}");
+            return false;
+        }
+    }
 }

@@ -16,4 +16,9 @@ internal sealed record PaginaSolicitudes<T>(IReadOnlyList<T> Registros, int Tota
 
 internal sealed record PortadaSolicitudesCiudadanas(int Total, double Peso, int Pendientes, int Programadas,
     int PorCompletar, IReadOnlyList<ResumenSolicitudCiudadana> Recientes,
-    IReadOnlyList<ResumenSolicitudCiudadana> RequierenAtencion, ResumenSolicitudCiudadana? Proxima);
+    IReadOnlyList<ResumenSolicitudCiudadana> RequierenAtencion, ResumenSolicitudCiudadana? Proxima)
+{
+    internal int Recogidas { get; init; }
+    internal int Incidencias { get; init; }
+    internal int EnRecoleccion { get; init; }
+}

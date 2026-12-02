@@ -22,10 +22,7 @@ internal sealed partial class JornadaService
         await db.RunInTransactionAsync(connection =>
         {
             var (umbrales, zonas, sinZona, sinUbicacion) = LeerDisponibilidad(connection);
-            var jornadas = connection.Table<JornadaRecoleccion>()
-                .OrderByDescending(j => j.FechaCreacion)
-                .ThenByDescending(j => j.Id)
-                .ToList();
+            var jornadas = connection.Query<JornadaRecoleccion>("SELECT * FROM JornadasOperativas ORDER BY FechaCreacion DESC, Id DESC");
             panel = new PanelJornadas(umbrales, zonas, jornadas, sinZona, sinUbicacion)
             {
                 Resumenes = LeerResumenesGestion(connection)
@@ -110,8 +107,15 @@ internal sealed partial class JornadaService
         {
             jornada = LeerDetalle(connection, id);
             if (jornada is not null)
+                {
                 jornada.Responsable = LeerResponsable(connection, id);
-            if (jornada is not null && (jornada.Estado == JornadaRecoleccion.Programada || incluirRutaCancelada))
+                if (jornada.Estado is JornadaRecoleccion.EnCurso or JornadaRecoleccion.Finalizada)
+                {
+                    jornada.Progreso = LeerProgreso(connection, id);
+                    jornada.Resultados = LeerResultados(connection, id);
+                }
+            }
+            if (jornada is not null && (jornada.Estado != JornadaRecoleccion.Cancelada || incluirRutaCancelada))
                 LeerRuta(connection, jornada);
             if (incluirUnidades && jornada is not null)
             {
@@ -155,7 +159,7 @@ internal sealed partial class JornadaService
         (length(trim(COALESCE(s.TelefonoContacto, ''))) > 0) AS TieneTelefono
         """;
 
-    internal async Task<IReadOnlyList<ResumenJornadaCampo>> ObtenerPortadaCampoAsync()
+    internal async Task<IReadOnlyList<ResumenJornadaCampo>> ObtenerPortadaCampoAsync(bool historial = false)
     {
         var actor = Autenticacion.Instancia.Exigir(RolUsuario.Recolector, RolUsuario.Gestor);
         var db = await EcoRutaDatabase.Instance.GetConnectionAsync();
@@ -163,7 +167,7 @@ internal sealed partial class JornadaService
         await db.RunInTransactionAsync(connection =>
         {
             if (PuedeConsultarCampo(connection, actor))
-                resultado = LeerPortadaCampo(connection, actor.Rol == RolUsuario.Recolector ? actor.Id : null);
+                resultado = LeerPortadaCampo(connection, actor.Rol == RolUsuario.Recolector ? actor.Id : null, historial);
         });
         return resultado;
     }
@@ -172,47 +176,55 @@ internal sealed partial class JornadaService
     {
         var actor = Autenticacion.Instancia.Exigir(RolUsuario.Recolector, RolUsuario.Gestor);
         var db = await EcoRutaDatabase.Instance.GetConnectionAsync();
-        PortadaRecolector resultado = new(0, 0, null);
+        PortadaRecolector resultado = null!;
         var fecha = DateTime.Today;
         await db.RunInTransactionAsync(connection =>
         {
             if (!PuedeConsultarCampo(connection, actor))
-                return;
+                throw new UnauthorizedAccessException("La cuenta ya no puede consultar la portada.");
             int? recolector = actor.Rol == RolUsuario.Recolector ? actor.Id : null;
             var totales = connection.Query<TotalesPortadaCampo>("""
                 WITH propias AS (
-                    SELECT j.Id FROM Jornadas j LEFT JOIN RecolectorJornadaVigente a ON a.JornadaId = j.Id
-                    WHERE j.Estado = 'Programada' AND (? IS NULL OR a.RecolectorId = ?)
-                ), solicitudes AS (
+                    SELECT j.Id FROM JornadasOperativas j LEFT JOIN RecolectorJornadaVigente a ON a.JornadaId = j.Id
+                    WHERE j.Estado IN ('Programada','En curso') AND (? IS NULL OR a.RecolectorId = ?)
+                ), paradas_pendientes AS (
                     SELECT js.SolicitudId FROM JornadaSolicitudes js JOIN propias j ON j.Id = js.JornadaId
-                    WHERE js.Activa = 1
+                    WHERE js.Activa = 1 AND NOT EXISTS (SELECT 1 FROM ResultadosParada r WHERE r.JornadaId=js.JornadaId AND r.SolicitudId=js.SolicitudId)
                 )
-                SELECT (SELECT COUNT(*) FROM propias) AS Jornadas, COUNT(*) AS Paradas,
+                SELECT (SELECT COUNT(*) FROM propias p JOIN JornadasOperativas j ON j.Id=p.Id WHERE j.Estado='Programada') AS Jornadas, COUNT(*) AS Paradas,
                        COALESCE(SUM(s.PesoTotalEstimado), 0) AS Peso,
-                       (SELECT COALESCE(SUM(r.Cantidad), 0) FROM Residuos r JOIN solicitudes p ON p.SolicitudId = r.SolicitudId) AS Unidades
-                FROM solicitudes p JOIN Solicitudes s ON s.Id = p.SolicitudId
+                       (SELECT COALESCE(SUM(r.Cantidad), 0) FROM Residuos r JOIN paradas_pendientes p ON p.SolicitudId = r.SolicitudId) AS Unidades
+                FROM paradas_pendientes p JOIN main.Solicitudes s ON s.Id = p.SolicitudId
                 """, recolector!, recolector!).Single();
             var proxima = connection.Query<JornadaCampoFila>("""
-                SELECT j.Id, j.Zona, j.MunicipioTerritorialId, j.FechaProgramada, j.HuellaRuta, j.MetodoRuta FROM Jornadas j
-                LEFT JOIN RecolectorJornadaVigente a ON a.JornadaId = j.Id
+                SELECT j.Id, j.Zona, j.MunicipioTerritorialId, j.FechaProgramada, j.HuellaRuta, j.MetodoRuta, j.Estado, j.InicioUtc, j.FinUtc, u.Nombre AS Recolector FROM JornadasOperativas j
+                LEFT JOIN RecolectorJornadaVigente a ON a.JornadaId = j.Id LEFT JOIN Usuarios u ON u.Id=a.RecolectorId
                 WHERE j.Estado = 'Programada' AND j.FechaProgramada >= ? AND (? IS NULL OR a.RecolectorId = ?)
                 ORDER BY j.FechaProgramada, j.Id LIMIT 1
                 """, fecha, recolector!, recolector!).SingleOrDefault();
+            var actual = connection.Query<JornadaCampoFila>("""
+                SELECT j.*,u.Nombre AS Recolector FROM JornadasOperativas j
+                JOIN RecolectorJornadaVigente a ON a.JornadaId=j.Id JOIN Usuarios u ON u.Id=a.RecolectorId
+                WHERE j.Estado='En curso' AND a.RecolectorId=? LIMIT 1
+                """, recolector!).SingleOrDefault();
             resultado = new(totales.Jornadas, totales.Paradas,
                 proxima is null ? null : PrepararCampo(proxima, LeerParadasCampo(connection, proxima.Id)).Resumen,
-                totales.Unidades, totales.Peso);
+                totales.Unidades, totales.Peso,
+                actual is null ? null : PrepararCampo(actual, LeerParadasCampo(connection, actual.Id)).Resumen);
         });
         return resultado;
     }
 
-    internal static IReadOnlyList<ResumenJornadaCampo> LeerPortadaCampo(SQLiteConnection connection, int? recolectorId = null)
+    internal static IReadOnlyList<ResumenJornadaCampo> LeerPortadaCampo(SQLiteConnection connection, int? recolectorId = null, bool historial = false)
     {
         var jornadas = connection.Query<JornadaCampoFila>("""
-            SELECT j.Id, j.Zona, j.MunicipioTerritorialId, j.FechaProgramada, j.HuellaRuta, j.MetodoRuta FROM Jornadas j
-            LEFT JOIN RecolectorJornadaVigente a ON a.JornadaId = j.Id
-            WHERE j.Estado = ? AND (? IS NULL OR a.RecolectorId = ?) ORDER BY j.FechaProgramada, j.Id
-            """, JornadaRecoleccion.Programada, recolectorId!, recolectorId!);
-        var paradas = LeerParadasCampo(connection, null, recolectorId).ToLookup(p => p.JornadaId);
+            SELECT j.Id, j.Zona, j.MunicipioTerritorialId, j.FechaProgramada, j.HuellaRuta, j.MetodoRuta, j.Estado, j.InicioUtc, j.FinUtc, u.Nombre AS Recolector FROM JornadasOperativas j
+            LEFT JOIN RecolectorJornadaVigente a ON a.JornadaId = j.Id LEFT JOIN Usuarios u ON u.Id=a.RecolectorId
+            WHERE ((?=1 AND j.Estado='Finalizada') OR (?=0 AND j.Estado IN ('Programada','En curso')))
+                  AND (? IS NULL OR a.RecolectorId = ?)
+            ORDER BY CASE WHEN j.Estado='En curso' THEN 0 ELSE 1 END, j.FechaProgramada, j.Id
+            """, historial, historial, recolectorId!, recolectorId!);
+        var paradas = LeerParadasCampo(connection, null, recolectorId, historial).ToLookup(p => p.JornadaId);
         return jornadas.Select(j => PrepararCampo(j, paradas[j.Id].ToArray()).Resumen).ToArray();
     }
 
@@ -226,26 +238,29 @@ internal sealed partial class JornadaService
             if (!PuedeConsultarCampo(connection, actor))
                 return;
             var jornada = connection.Query<JornadaCampoFila>("""
-                SELECT j.Id, j.Zona, j.MunicipioTerritorialId, j.FechaProgramada, j.HuellaRuta, j.MetodoRuta FROM Jornadas j
-                LEFT JOIN RecolectorJornadaVigente a ON a.JornadaId = j.Id
-                WHERE j.Id = ? AND j.Estado = ? AND (? = 1 OR a.RecolectorId = ?)
-                """, jornadaId, JornadaRecoleccion.Programada, actor.Rol == RolUsuario.Gestor, actor.Id).SingleOrDefault();
+                SELECT j.Id, j.Zona, j.MunicipioTerritorialId, j.FechaProgramada, j.HuellaRuta, j.MetodoRuta, j.Estado, j.InicioUtc, j.FinUtc, u.Nombre AS Recolector FROM JornadasOperativas j
+                LEFT JOIN RecolectorJornadaVigente a ON a.JornadaId = j.Id LEFT JOIN Usuarios u ON u.Id=a.RecolectorId
+                WHERE j.Id = ? AND j.Estado IN ('Programada','En curso','Finalizada') AND (? = 1 OR a.RecolectorId = ?)
+                """, jornadaId, actor.Rol == RolUsuario.Gestor, actor.Id).SingleOrDefault();
             if (jornada is null)
                 return;
 
             var paradas = LeerParadasCampo(connection, jornadaId);
-            var consulta = PrepararCampo(jornada, paradas);
+            var consulta = PrepararCampo(jornada, paradas) with { Resultados = LeerResultados(connection, jornadaId) };
             if (solicitudId is int id)
             {
                 var parada = consulta.Paradas.FirstOrDefault(p => p.Solicitud.Id == id);
                 if (parada is null)
                     return;
 
-                var contacto = connection.Query<SolicitudRecoleccion>("""
-                    SELECT NombreContacto, TelefonoContacto FROM Solicitudes WHERE Id = ?
-                    """, id).Single();
-                parada.Solicitud.NombreContacto = contacto.NombreContacto;
-                parada.Solicitud.TelefonoContacto = contacto.TelefonoContacto;
+                if (jornada.Estado != JornadaRecoleccion.Finalizada)
+                {
+                    var contacto = connection.Query<SolicitudRecoleccion>("""
+                        SELECT NombreContacto, TelefonoContacto FROM Solicitudes WHERE Id = ?
+                        """, id).Single();
+                    parada.Solicitud.NombreContacto = contacto.NombreContacto;
+                    parada.Solicitud.TelefonoContacto = contacto.TelefonoContacto;
+                }
                 consulta = consulta with
                 {
                     Equipos = connection.Table<ResiduoElectronico>().Where(e => e.SolicitudId == id)
@@ -257,24 +272,25 @@ internal sealed partial class JornadaService
         return resultado;
     }
 
-    private static List<ParadaCampoFila> LeerParadasCampo(SQLiteConnection connection, int? jornadaId, int? recolectorId = null)
+    private static List<ParadaCampoFila> LeerParadasCampo(SQLiteConnection connection, int? jornadaId, int? recolectorId = null, bool historial = false)
     {
         string filtro = jornadaId.HasValue ? " AND js.JornadaId = ?" : "";
-        object[] argumentos = jornadaId is int id ? [JornadaRecoleccion.Programada, id] : [JornadaRecoleccion.Programada];
+        object[] argumentos = jornadaId is int id ? [id] : [];
+        string estados = jornadaId.HasValue ? "IN ('Programada','En curso','Finalizada')" : historial ? "= 'Finalizada'" : "IN ('Programada','En curso')";
         return connection.Query<ParadaCampoFila>($"""
             SELECT js.JornadaId, js.OrdenRuta, {ColumnasParadaCampo}, COALESCE(e.Unidades, 0) AS Unidades
             FROM JornadaSolicitudes js
-            JOIN Jornadas j ON j.Id = js.JornadaId
+            JOIN JornadasOperativas j ON j.Id = js.JornadaId
             LEFT JOIN RecolectorJornadaVigente responsable ON responsable.JornadaId = j.Id
             JOIN Solicitudes s ON s.Id = js.SolicitudId
             LEFT JOIN (
                 SELECT r.SolicitudId, SUM(r.Cantidad) AS Unidades
                 FROM Residuos r JOIN JornadaSolicitudes a ON a.SolicitudId = r.SolicitudId AND a.Activa = 1
-                JOIN Jornadas aj ON aj.Id = a.JornadaId AND aj.Estado = ?
+                JOIN JornadasOperativas aj ON aj.Id = a.JornadaId AND aj.Estado {estados}
                 {(jornadaId.HasValue ? "WHERE a.JornadaId = ?" : "")}
                 GROUP BY r.SolicitudId
             ) e ON e.SolicitudId = s.Id
-            WHERE js.Activa = 1 AND j.Estado = ?{filtro} AND (? IS NULL OR responsable.RecolectorId = ?)
+            WHERE js.Activa = 1 AND j.Estado {estados}{filtro} AND (? IS NULL OR responsable.RecolectorId = ?)
             ORDER BY s.FechaRegistro, s.Id
             """, [.. argumentos, .. argumentos, recolectorId!, recolectorId!]);
     }
@@ -290,7 +306,7 @@ internal sealed partial class JornadaService
         return new(new ResumenJornadaCampo(jornada.Id, jornada.Zona, jornada.FechaProgramada, filas.Count,
                 filas.Sum(p => p.Unidades), filas.Sum(p => p.PesoTotalEstimado), estado,
                 filas.Count(p => p.UbicacionPendiente), filas.Count(p => !p.TieneTelefono), jornada.MunicipioTerritorialId,
-                vigente ? (MetodoRuta?)jornada.MetodoRuta : null, jornada.RecolectorId, jornada.Recolector), vigente,
+                vigente ? (MetodoRuta?)jornada.MetodoRuta : null, jornada.RecolectorId, jornada.Recolector, jornada.Estado, jornada.InicioUtc, jornada.FinUtc), vigente,
             (vigente ? ordenadas : filas).Select(p => new ParadaCampo(p, p.Unidades)).ToArray(), []);
     }
 
@@ -304,6 +320,9 @@ internal sealed partial class JornadaService
         public int? MetodoRuta { get; set; }
         public int? RecolectorId { get; set; }
         public string? Recolector { get; set; }
+        public string Estado { get; set; } = JornadaRecoleccion.Programada;
+        public long? InicioUtc { get; set; }
+        public long? FinUtc { get; set; }
     }
 
     private sealed class TotalesPortadaCampo
@@ -324,11 +343,13 @@ internal sealed partial class JornadaService
 
     public async Task<JornadaRecoleccion?> GenerarRutaAsync(int id)
     {
-        Autenticacion.Instancia.Exigir(RolUsuario.Gestor);
+        var actor = Autenticacion.Instancia.Exigir(RolUsuario.Gestor);
         var db = await EcoRutaDatabase.Instance.GetConnectionAsync();
         JornadaRecoleccion? actualizada = null;
         await db.RunInTransactionAsync(connection =>
         {
+            if (!PuedeConsultarCampo(connection, actor))
+                return;
             var jornada = LeerDetalle(connection, id);
             if (jornada is not { Estado: JornadaRecoleccion.Programada } || jornada.Solicitudes.Count == 0)
                 return;
@@ -353,7 +374,7 @@ internal sealed partial class JornadaService
 
     private static JornadaRecoleccion? LeerDetalle(SQLiteConnection connection, int id)
     {
-        var jornada = connection.Find<JornadaRecoleccion>(id);
+        var jornada = connection.Query<JornadaRecoleccion>("SELECT * FROM JornadasOperativas WHERE Id=?", id).SingleOrDefault();
         if (jornada is not null)
             jornada.Solicitudes = connection.Query<SolicitudRecoleccion>("""
                 SELECT s.* FROM Solicitudes s JOIN JornadaSolicitudes js ON js.SolicitudId = s.Id
@@ -405,10 +426,18 @@ internal sealed partial class JornadaService
 
     public async Task<bool> CancelarAsync(int id)
     {
-        Autenticacion.Instancia.Exigir(RolUsuario.Gestor);
+        var actor = Autenticacion.Instancia.Exigir(RolUsuario.Gestor);
         var db = await EcoRutaDatabase.Instance.GetConnectionAsync();
-        return await db.ExecuteAsync("UPDATE Jornadas SET Estado = ? WHERE Id = ? AND Estado = ?",
-            JornadaRecoleccion.Cancelada, id, JornadaRecoleccion.Programada) == 1;
+        bool cancelada = false;
+        await db.RunInTransactionAsync(c =>
+        {
+            if (PuedeConsultarCampo(c, actor))
+                cancelada = c.Execute("""
+                    UPDATE Jornadas SET Estado = ? WHERE Id = ? AND Estado = ?
+                    AND NOT EXISTS (SELECT 1 FROM EjecucionJornadas e WHERE e.JornadaId=Jornadas.Id)
+                    """, JornadaRecoleccion.Cancelada, id, JornadaRecoleccion.Programada) == 1;
+        });
+        return cancelada;
     }
 
     public async Task<bool> TieneJornadasAsync(int solicitudId)

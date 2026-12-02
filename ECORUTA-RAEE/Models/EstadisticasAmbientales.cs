@@ -12,6 +12,11 @@ internal sealed class ResumenJornadasAmbiental
     public int Programadas { get; set; }
     public int Canceladas { get; set; }
     public int SolicitudesAsignadas { get; set; }
+    public int EnCurso { get; set; }
+    public int Finalizadas { get; set; }
+    public int Recogidas { get; set; }
+    public int Incidencias { get; set; }
+    public int Atendidas => Recogidas + Incidencias;
 }
 
 internal enum NivelAlertaZona { SinAlerta, Proxima, Lista }
@@ -62,7 +67,8 @@ internal sealed record PanelAmbiental(
     IReadOnlyList<CategoriaAmbiental> Categorias, int HistoricasPendientes, int SinCoordenadas,
     int UbicacionesPendientes, int CantidadElegible, double PesoElegible, int MunicipiosDisponibles)
 {
-    public bool SinSolicitudes => Indicadores.Solicitudes == 0 && Jornadas.Programadas == 0 && Jornadas.Canceladas == 0;
+    public bool SinSolicitudes => Indicadores.Solicitudes == 0 && Jornadas.Programadas == 0 && Jornadas.Canceladas == 0 &&
+        Jornadas.EnCurso == 0 && Jornadas.Finalizadas == 0;
     public string PendientesVisibles => PresentacionTexto.Cantidad(Indicadores.Pendientes,
         "solicitud en estado Pendiente", "solicitudes en estado Pendiente");
     public string ProgramadasVisibles => PresentacionTexto.Cantidad(Jornadas.SolicitudesAsignadas,

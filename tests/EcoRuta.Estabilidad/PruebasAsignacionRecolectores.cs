@@ -7,6 +7,7 @@ internal static class PruebasAsignacionRecolectores
 {
     internal static void RestaurarEsquemaV8(SQLiteConnection c)
     {
+        PruebasEjecucionJornadas.RestaurarEsquemaV9(c);
         c.Execute("DROP TRIGGER IF EXISTS ProtegerCuentaRecolectorAsignado");
         c.Execute("DROP TRIGGER IF EXISTS ProtegerHistorialRecolectoresEdicion");
         c.Execute("DROP TRIGGER IF EXISTS ProtegerHistorialRecolectoresEliminacion");
@@ -20,7 +21,7 @@ internal static class PruebasAsignacionRecolectores
     {
         string ruta = Path.Combine(Microsoft.Maui.Storage.FileSystem.AppDataDirectory, $"asignacion-{Guid.NewGuid():N}.db3");
         var nueva = await new EcoRutaDatabase(ruta).GetConnectionAsync();
-        Verificar(await nueva.ExecuteScalarAsync<int>("PRAGMA user_version") == 9, "Una instalación nueva alcanza v9.");
+        Verificar(await nueva.ExecuteScalarAsync<int>("PRAGMA user_version") == 10, "Una instalación nueva alcanza v10.");
         await nueva.CloseAsync();
         using (var v8 = new SQLiteConnection(ruta))
         {
@@ -52,7 +53,7 @@ internal static class PruebasAsignacionRecolectores
         }
 
         var db = await database.GetConnectionAsync();
-        Verificar(await db.ExecuteScalarAsync<int>("PRAGMA user_version") == 9 &&
+        Verificar(await db.ExecuteScalarAsync<int>("PRAGMA user_version") == 10 &&
             await db.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM HistorialRecolectoresJornada") == 0 &&
             await db.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM Jornadas WHERE Estado='Cancelada'") == 1 &&
             await db.ExecuteScalarAsync<string>("SELECT HuellaRuta FROM Jornadas WHERE Id=1") == "huella-fixture" &&
@@ -147,6 +148,12 @@ internal static class PruebasAsignacionRecolectores
         Verificar((await detalle.ActualizarAsync()).Datos is null && detalle.Vista is null &&
             !await servicio.PuedeVerMapaCampoAsync(id, solicitud.Id),
             "Una vista anterior pierde acceso al revalidar.");
+        Verificar(await servicio.ObtenerResumenPortadaCampoAsync() is { Jornadas: 0, Paradas: 0, Proxima: null },
+            "La portada del responsable anterior deja de contar la jornada.");
+        await auth.SalirAsync();
+        await auth.EntrarAsync(correoB, clave, false);
+        Verificar(await servicio.ObtenerResumenPortadaCampoAsync() is { Jornadas: 1, Paradas: 1, Proxima: { Id: var idProxima } } &&
+            idProxima == id, "La portada del nuevo responsable incorpora la jornada reasignada.");
         await auth.SalirAsync();
         await auth.EntrarAsync(correoCiudadano, clave, false);
         Verificar((await solicitudes.ObtenerVistaCiudadanaAsync(solicitud.Id)).Single().RecolectorResponsable == "Responsable B",

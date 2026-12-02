@@ -56,6 +56,9 @@ internal static class TarjetaSolicitudVisual
     internal static View Estado(string estado) => estado switch
     {
         "Programada" => new EtiquetaEstadoVisual { Estado = EstadoOperativoVisual.Programada },
+        "En recolección" => MensajeVisual.Crear(estado, "", "ruta", TonoVisual.Azul, compacto: true),
+        "Recogida pendiente de confirmación" => MensajeVisual.Crear(estado, "", "listo", TonoVisual.Verde, compacto: true),
+        "Incidencia" => MensajeVisual.Crear(estado, "", "advertencia", TonoVisual.Ambar, compacto: true),
         "Disponible para jornada" => new EtiquetaEstadoVisual { Estado = EstadoOperativoVisual.Disponible },
         "Territorio por confirmar" => new EtiquetaEstadoVisual { Estado = EstadoOperativoVisual.TerritorioPorConfirmar },
         "Ubicación pendiente" => new EtiquetaEstadoVisual { Estado = EstadoOperativoVisual.SinUbicacion },

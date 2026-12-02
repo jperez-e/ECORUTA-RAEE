@@ -129,13 +129,23 @@ internal sealed class EstadisticasAmbientalesService
         }
         var jornadas = c.Query<ResumenJornadasAmbiental>($"""
             SELECT COUNT(CASE WHEN j.Estado = ? THEN 1 END) AS Programadas,
-                   COUNT(CASE WHEN j.Estado = ? THEN 1 END) AS Canceladas
-            FROM Jornadas j WHERE {condicion}
+                   COUNT(CASE WHEN j.Estado = ? THEN 1 END) AS Canceladas,
+                   COUNT(CASE WHEN j.Estado = 'En curso' THEN 1 END) AS EnCurso,
+                   COUNT(CASE WHEN j.Estado = 'Finalizada' THEN 1 END) AS Finalizadas
+            FROM JornadasOperativas j WHERE {condicion}
             """, argumentos.ToArray()).Single();
         jornadas.SolicitudesAsignadas = c.ExecuteScalar<int>($"""
             SELECT COUNT(*) FROM JornadaSolicitudes js JOIN Solicitudes s ON s.Id = js.SolicitudId
-            WHERE js.Activa = 1 AND {condicionSolicitudes}
+            JOIN JornadasOperativas j ON j.Id=js.JornadaId
+            WHERE js.Activa = 1 AND j.Estado IN ('Programada','En curso') AND {condicionSolicitudes}
             """, argumentosSolicitudes);
+        var resultados = c.Query<ResumenJornadasAmbiental>($"""
+            SELECT COUNT(DISTINCT CASE WHEN r.Tipo='Recogida' THEN r.SolicitudId END) AS Recogidas,
+                   COUNT(DISTINCT CASE WHEN r.Tipo='Incidencia' THEN r.SolicitudId END) AS Incidencias
+            FROM ResultadosParada r JOIN Solicitudes s ON s.Id=r.SolicitudId WHERE {condicionSolicitudes}
+            """, argumentosSolicitudes).Single();
+        jornadas.Recogidas = resultados.Recogidas;
+        jornadas.Incidencias = resultados.Incidencias;
         return jornadas;
     }
 
