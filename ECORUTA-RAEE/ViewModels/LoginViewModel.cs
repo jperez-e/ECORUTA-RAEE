@@ -7,6 +7,12 @@ namespace ECORUTA_RAEE.ViewModels;
 
 public partial class LoginViewModel : ObservableObject
 {
+    private static readonly TimeSpan EsperaAcceso = TimeSpan.FromSeconds(15);
+    private Task<DestinoAcceso?>? _preparacion;
+    private DiagnosticoArranque? _diagnostico;
+
+    private enum DestinoAcceso { ConfigurarGestor, Login, SesionRestaurada }
+
     [ObservableProperty] private string correo = "";
     [ObservableProperty] private string contrasena = "";
     [ObservableProperty] private bool recordar;
@@ -25,18 +31,81 @@ public partial class LoginViewModel : ObservableObject
         Ocupado = true;
         try
         {
-            if (restaurar && await NavegacionCuenta.RestaurarAsync())
-                return;
-            RequiereGestor = await Autenticacion.Instancia.RequiereGestorAsync();
-            Listo = true;
             MensajeError = "";
+            if (_preparacion is { IsCompletedSuccessfully: true } anterior && await anterior is null)
+                _preparacion = null;
+
+            if (_preparacion is null)
+            {
+                var diagnostico = _diagnostico = new DiagnosticoArranque();
+                diagnostico.Etapa("inicio");
+#if ANDROID
+                // Mantiene la vista receptiva incluso si una API de almacenamiento se bloquea antes de devolver su tarea.
+                _preparacion = Task.Run(() => ConsultarDestinoAsync(restaurar, diagnostico));
+#else
+                _preparacion = ConsultarDestinoAsync(restaurar, diagnostico);
+#endif
+            }
+
+            // Reintentar espera la misma tarea mientras siga activa. Ninguna consulta abre Shell por su cuenta.
+            var destino = await _preparacion.WaitAsync(EsperaAcceso);
+            if (destino is null)
+            {
+                _preparacion = null;
+                MostrarError("No se pudo preparar el acceso. Vuelve a intentarlo.");
+                return;
+            }
+            if (destino == DestinoAcceso.SesionRestaurada)
+            {
+                _diagnostico?.Etapa("abrir-portada-autenticada");
+                if (!NavegacionCuenta.AbrirPortada())
+                    MostrarError("La sesión recordada venció. Pulsa Reintentar para iniciar sesión.");
+                _preparacion = null;
+                return;
+            }
+
+            _preparacion = null;
+            RequiereGestor = destino == DestinoAcceso.ConfigurarGestor;
+            _diagnostico?.Etapa(RequiereGestor ? "mostrar-configuracion-gestor" : "mostrar-login");
+            Listo = true;
         }
-        catch (Exception)
+        catch (TimeoutException error)
         {
-            Listo = false;
-            MensajeError = "No se pudo preparar el acceso. Vuelve a intentarlo.";
+            _diagnostico?.RegistrarError(error);
+            MostrarError("El acceso está tardando más de lo esperado. Pulsa Reintentar. Si continúa, cierra y abre la aplicación.");
+        }
+        catch (Exception error)
+        {
+            _diagnostico?.RegistrarError(error);
+            MostrarError("No se pudo preparar el acceso. Vuelve a intentarlo.");
         }
         finally { Ocupado = false; }
+    }
+
+    private static async Task<DestinoAcceso?> ConsultarDestinoAsync(bool restaurar, DiagnosticoArranque diagnostico)
+    {
+        try
+        {
+            if (restaurar && await NavegacionCuenta.RestaurarAsync(diagnostico))
+            {
+                diagnostico.Etapa("sesion-validada");
+                return DestinoAcceso.SesionRestaurada;
+            }
+
+            return await Autenticacion.Instancia.RequiereGestorAsync(diagnostico)
+                ? DestinoAcceso.ConfigurarGestor : DestinoAcceso.Login;
+        }
+        catch (Exception error)
+        {
+            diagnostico.RegistrarError(error);
+            return null;
+        }
+    }
+
+    private void MostrarError(string mensaje)
+    {
+        Listo = false;
+        MensajeError = mensaje;
     }
 
     [RelayCommand]

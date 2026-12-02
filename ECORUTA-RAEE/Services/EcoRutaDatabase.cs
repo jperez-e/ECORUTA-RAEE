@@ -21,8 +21,9 @@ internal sealed class EcoRutaDatabase
         _databasePath = databasePath;
     }
 
-    public async Task<SQLiteAsyncConnection> GetConnectionAsync()
+    public async Task<SQLiteAsyncConnection> GetConnectionAsync(DiagnosticoArranque? diagnostico = null)
     {
+        diagnostico?.Etapa("esperar-conexion-sqlite");
         await _initializationGate.WaitAsync().ConfigureAwait(false);
         try
         {
@@ -35,10 +36,17 @@ internal sealed class EcoRutaDatabase
                 postKeyAction: ConfigureConnection);
             var connection = new SQLiteAsyncConnection(options);
 
+            diagnostico?.Etapa("cargar-catalogo");
             var catalogo = await ServicioTerritorial.Instancia.CargarAsync().ConfigureAwait(false);
-            await connection.RunInTransactionAsync(c => ApplyMigrations(c, catalogo))
-                .ConfigureAwait(false);
+            diagnostico?.Etapa("abrir-sqlite");
+            await connection.RunInTransactionAsync(c =>
+            {
+                diagnostico?.Etapa("migrar-sqlite");
+                ApplyMigrations(c, catalogo, diagnostico);
+                diagnostico?.Etapa("confirmar-transaccion-sqlite");
+            }).ConfigureAwait(false);
             _connection = connection;
+            diagnostico?.Etapa("sqlite-listo");
             return _connection;
         }
         finally
@@ -56,31 +64,44 @@ internal sealed class EcoRutaDatabase
         SolicitudService.RegistrarFiltrosSQLite(connection);
     }
 
-    private static void ApplyMigrations(SQLiteConnection connection, CatalogoTerritorial catalogo)
+    private static void ApplyMigrations(SQLiteConnection connection, CatalogoTerritorial catalogo, DiagnosticoArranque? diagnostico)
     {
         int version = connection.ExecuteScalar<int>("PRAGMA user_version");
+        diagnostico?.Etapa($"sqlite-version-{version}");
         if (version > SchemaVersion)
             throw new InvalidOperationException("La base de datos pertenece a una versión más reciente de EcoRuta-RAEE.");
 
         if (version == 0)
+        {
+            diagnostico?.Etapa("migrar-a-v1");
             CreateInitialSchema(connection);
+        }
         if (version < 2)
+        {
+            diagnostico?.Etapa("migrar-a-v2");
             CrearEsquemaJornadas(connection);
+        }
         if (version < 3)
+        {
+            diagnostico?.Etapa("migrar-a-v3");
             CrearEsquemaRutas(connection);
+        }
         if (version < 4)
         {
+            diagnostico?.Etapa("migrar-a-v4");
             connection.Execute("ALTER TABLE Solicitudes ADD COLUMN SectorOtraZona TEXT");
             connection.Execute("PRAGMA user_version = 4");
         }
         if (version < 5)
         {
+            diagnostico?.Etapa("migrar-a-v5");
             connection.Execute("ALTER TABLE Solicitudes ADD COLUMN NombreContacto TEXT");
             connection.Execute("ALTER TABLE Solicitudes ADD COLUMN TelefonoContacto TEXT");
             connection.Execute("PRAGMA user_version = 5");
         }
         if (version < 6)
         {
+            diagnostico?.Etapa("migrar-a-v6");
             connection.Execute("""
                 CREATE TABLE Usuarios (
                     Id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -112,6 +133,7 @@ internal sealed class EcoRutaDatabase
         }
         if (version < 7)
         {
+            diagnostico?.Etapa("migrar-a-v7");
             connection.Execute("ALTER TABLE Solicitudes ADD COLUMN MunicipioTerritorialId TEXT");
             connection.Execute("ALTER TABLE Solicitudes ADD COLUMN DistritoMunicipalId TEXT");
             connection.Execute("ALTER TABLE Solicitudes ADD COLUMN SectorLocalidad TEXT");
@@ -135,7 +157,10 @@ internal sealed class EcoRutaDatabase
             connection.Execute("PRAGMA user_version = 7");
         }
         if (version < 8)
+        {
+            diagnostico?.Etapa("migrar-a-v8");
             CrearEsquemaJornadasTerritoriales(connection, catalogo);
+        }
     }
 
     private static void CrearEsquemaJornadasTerritoriales(SQLiteConnection connection, CatalogoTerritorial catalogo)

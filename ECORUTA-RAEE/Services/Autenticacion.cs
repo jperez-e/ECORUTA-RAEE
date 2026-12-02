@@ -48,9 +48,13 @@ internal sealed partial class Autenticacion(EcoRutaDatabase database, TimeProvid
 
     private static string NormalizarCorreo(string correo) => correo.Trim().Normalize().ToLowerInvariant();
 
-    internal async Task<bool> RequiereGestorAsync() =>
-        await (await database.GetConnectionAsync()).ExecuteScalarAsync<int>(
+    internal async Task<bool> RequiereGestorAsync(DiagnosticoArranque? diagnostico = null)
+    {
+        var db = await database.GetConnectionAsync(diagnostico);
+        diagnostico?.Etapa("consultar-gestor");
+        return await db.ExecuteScalarAsync<int>(
             "SELECT EXISTS(SELECT 1 FROM Usuarios WHERE Rol = 'Gestor')") == 0;
+    }
 
     internal Task AprovisionarAsync(DatosCuenta datos, string clave) => CrearAsync(datos, clave, RolUsuario.Gestor);
     internal Task RegistrarAsync(DatosCuenta datos, string clave) => CrearAsync(datos, clave, RolUsuario.Ciudadano);
@@ -167,7 +171,7 @@ internal sealed partial class Autenticacion(EcoRutaDatabase database, TimeProvid
         public long VenceUtc { get; set; }
     }
 
-    internal async Task<IdentidadUsuario?> RestaurarAsync(string? token)
+    internal async Task<IdentidadUsuario?> RestaurarAsync(string? token, DiagnosticoArranque? diagnostico = null)
     {
         var huella = Huella(token);
         if (huella is null)
@@ -177,7 +181,8 @@ internal sealed partial class Autenticacion(EcoRutaDatabase database, TimeProvid
         {
             if (Actual is not null)
                 return null;
-            var db = await database.GetConnectionAsync();
+            var db = await database.GetConnectionAsync(diagnostico);
+            diagnostico?.Etapa("validar-sesion-sqlite");
             Usuario? cuenta = null;
             SesionRestaurada? sesion = null;
             await db.RunInTransactionAsync(c =>

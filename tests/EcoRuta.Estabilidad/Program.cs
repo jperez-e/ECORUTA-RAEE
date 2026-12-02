@@ -16,6 +16,16 @@ Verificar(new ResumenSolicitudCiudadana(new(), 1, 1, null).ResumenEquipos
     .StartsWith("1 registro · 1 unidad ·", StringComparison.Ordinal),
     "El resumen de la solicitud debe usar singular para un registro y una unidad.");
 
+if (args.Contains("--acciones-campo"))
+{
+    PruebasAccionesCampo.Ejecutar();
+    return;
+}
+if (args.Contains("--arranque"))
+{
+    await PruebasArranque.EjecutarAsync();
+    return;
+}
 if (args.Contains("--estadisticas-territoriales"))
 {
     await PruebasEstadisticasTerritoriales.EjecutarAsync(args.Contains("--medir"));
@@ -48,6 +58,8 @@ if (args.Contains("--paginacion"))
     await PruebasPaginacion.EjecutarAsync(args.Contains("--medir"), args.Contains("--conservar-temporales"));
     return;
 }
+PruebasAccionesCampo.Ejecutar();
+await PruebasArranque.EjecutarAsync();
 await PruebasTerritorio.EjecutarAsync();
 await PruebasPersistenciaTerritorial.VerificarMigracionAsync();
 await PruebasJornadasTerritoriales.VerificarMigracionAsync();
@@ -1099,7 +1111,7 @@ static async Task VerificarAutocompletadoAsync()
 
     var url = DestinoNavegacion.GoogleMaps(PuntoRecogida.Crear(18.50123, -70.00987)!);
     Verificar(url.Scheme == "https" && url.Host == "www.google.com" && url.AbsolutePath == "/maps/dir/" &&
-        url.Query == "?api=1&travelmode=driving&destination=18.50123%2C-70.00987",
+        url.Query == "?api=1&travelmode=driving&dir_action=navigate&destination=18.50123%2C-70.00987",
         "El enlace debe contener solo las coordenadas exactas y las opciones de navegación.");
 }
 

@@ -8,23 +8,30 @@ internal static class NavegacionCuenta
 {
     private const string ClaveSesion = "ecoruta.sesion.v1";
 
-    internal static async Task<bool> RestaurarAsync()
+    internal static async Task<bool> RestaurarAsync(DiagnosticoArranque diagnostico)
     {
+        diagnostico.Etapa("leer-almacen-seguro");
         string? token;
         try { token = await SecureStorage.Default.GetAsync(ClaveSesion); }
-        catch (Exception)
+        catch (Exception error)
         {
+            diagnostico.RegistrarError(error);
+            diagnostico.Etapa("limpiar-almacen-seguro");
             SecureStorage.Default.Remove(ClaveSesion);
             return false;
         }
         if (token is null)
-            return false;
-        if (await Autenticacion.Instancia.RestaurarAsync(token) is null)
         {
+            diagnostico.Etapa("sin-sesion-recordada");
+            return false;
+        }
+        diagnostico.Etapa("restaurar-sesion");
+        if (await Autenticacion.Instancia.RestaurarAsync(token, diagnostico) is null)
+        {
+            diagnostico.Etapa("limpiar-sesion-no-valida");
             SecureStorage.Default.Remove(ClaveSesion);
             return false;
         }
-        AbrirPortada();
         return true;
     }
 
@@ -90,9 +97,11 @@ internal static class NavegacionCuenta
     }
 
     private static Window Ventana => Application.Current!.Windows[0];
-    private static void AbrirPortada()
+    internal static bool AbrirPortada()
     {
-        if (Autenticacion.Instancia.Actual is { } identidad)
-            Ventana.Page = new AppShell(identidad);
+        if (Autenticacion.Instancia.Actual is not { } identidad)
+            return false;
+        Ventana.Page = new AppShell(identidad);
+        return true;
     }
 } 

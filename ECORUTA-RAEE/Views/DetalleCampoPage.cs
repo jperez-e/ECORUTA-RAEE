@@ -1,4 +1,3 @@
-using Microsoft.Maui.ApplicationModel.Communication;
 using CommunityToolkit.Mvvm.Input;
 using ECORUTA_RAEE.Models;
 using ECORUTA_RAEE.Services;
@@ -62,7 +61,7 @@ internal sealed class DetalleCampoPage : ContentPage
 
     private async Task EjecutarConConsultaAsync(Func<ConsultaCampo, Task>? accion = null, bool conservarPosicion = true)
     {
-        if (_ocupada || Autenticacion.Instancia.Actual?.Rol != RolUsuario.Recolector)
+        if (_ocupada || Autenticacion.Instancia.Actual is not { Rol: RolUsuario.Recolector } actor)
             return;
 
         _ocupada = true;
@@ -70,7 +69,7 @@ internal sealed class DetalleCampoPage : ContentPage
         {
             var anterior = _vm.Vista;
             var resultado = await _vm.ActualizarAsync();
-            if (!_visible)
+            if (!_visible || Autenticacion.Instancia.Actual?.Id != actor.Id)
                 return;
             if (!resultado.Correcto || resultado.Datos is null)
             {
@@ -104,7 +103,7 @@ internal sealed class DetalleCampoPage : ContentPage
             else
                 _aviso.IsVisible = false;
 
-            if (accion is not null)
+            if (accion is not null && _visible && Autenticacion.Instancia.Actual?.Id == actor.Id)
             {
                 if (cambio)
                     MostrarAviso("Los datos cambiaron. Revisa la información actualizada y vuelve a pulsar la acción.");
@@ -182,28 +181,31 @@ internal sealed class DetalleCampoPage : ContentPage
             Texto(consulta.Resumen.ZonaVisible, "VisualCaption"),
             JornadasVisuales.Orden(consulta.Resumen.Orden, consulta.Resumen.Metodo)));
 
+        bool tienePunto = DestinoNavegacion.PuntoDe(solicitud) is not null;
+        bool tieneWhatsApp = ContactoWhatsApp.Preparar(solicitud) is not null;
+        if (tienePunto)
+        {
+            var abrirMapa = Boton("Cómo llegar", () => ConParadaAsync(AbrirMapaExternoAsync), true);
+            SemanticProperties.SetDescription(abrirMapa, "Cómo llegar. Abre Google Maps con las coordenadas de esta parada.");
+            _contenido.Add(abrirMapa);
+        }
+        if (tieneWhatsApp)
+        {
+            var contactar = Boton("Contactar por WhatsApp", () => ConParadaAsync(AbrirWhatsAppAsync));
+            SemanticProperties.SetHint(contactar, "Prepara un mensaje para que puedas revisarlo y enviarlo en WhatsApp.");
+            _contenido.Add(contactar);
+        }
+
         var contacto = new List<View> { new EncabezadoSeccionVisual { Titulo = "Contacto de recogida" },
             new FilaInformacionVisual { Titulo = solicitud.NombreContacto ?? "Sin nombre registrado",
                 Descripcion = solicitud.TelefonoContacto ?? "Sin teléfono registrado", Icono = "persona" } };
-        if (Telefono(solicitud) is not null)
-        {
-            var acciones = DosColumnas();
-            acciones.Add(Boton("Llamar", () => ConParadaAsync(s =>
-                Telefono(s) is { } numero ? AbrirMarcadorAsync(numero) : Task.CompletedTask), true));
-            acciones.Add(Boton("WhatsApp", () => ConParadaAsync(s =>
-                Telefono(s) is { } numero ? AbrirWhatsAppAsync(numero, s.CodigoSolicitud) : Task.CompletedTask)), 1, 0);
-            contacto.Add(acciones);
-        }
+        if (!tieneWhatsApp)
+            contacto.Add(EstadoVisual("No hay un teléfono válido para abrir WhatsApp. Coordina con el gestor.", "ambar"));
 
         var ubicacion = new List<View> { new EncabezadoSeccionVisual { Titulo = "Ubicación de recogida" },
             new FilaInformacionVisual { Titulo = solicitud.LugarRecogida, Descripcion = solicitud.DireccionReferencia, Icono = "punto" } };
-        if (Coordenadas.SonValidas(solicitud))
-        {
+        if (tienePunto)
             ubicacion.Add(EstadoVisual("Punto de recogida confirmado", "verde"));
-            var abrirMapa = Boton("Cómo llegar", () => ConParadaAsync(AbrirMapaExternoAsync), true);
-            SemanticProperties.SetDescription(abrirMapa, "Cómo llegar. Abre las coordenadas de esta parada en mapas.");
-            ubicacion.Add(abrirMapa);
-        }
         else
             ubicacion.Add(EstadoVisual("Punto de recogida pendiente. Consulta la referencia y coordina con el gestor.", "ambar"));
 
@@ -251,9 +253,6 @@ internal sealed class DetalleCampoPage : ContentPage
         _vm.SolicitudId is int id && datos.Indice(id) is var indice && indice >= 0
             ? accion(datos.Paradas[indice].Solicitud) : Task.CompletedTask);
 
-    private static string? Telefono(SolicitudRecoleccion solicitud) =>
-        DatosContacto.TryNormalizarTelefono(solicitud.TelefonoContacto, false, out var numero) ? numero : null;
-
     private static Grid DosColumnas() => new()
     {
         ColumnDefinitions = { new(GridLength.Star), new(GridLength.Star) }, ColumnSpacing = 8
@@ -261,185 +260,100 @@ internal sealed class DetalleCampoPage : ContentPage
 
     private async Task AbrirMapaExternoAsync(SolicitudRecoleccion solicitud)
     {
-        if (solicitud.Latitud is not double latitud || solicitud.Longitud is not double longitud ||
-            PuntoRecogida.Crear(latitud, longitud) is not { } punto)
+        if (DestinoNavegacion.PuntoDe(solicitud) is not { } punto)
         {
             MostrarAviso("La ubicación está pendiente. Consulta la referencia de recogida.");
             return;
         }
 
-        try
-        {
 #if ANDROID
-            if (await AbrirMapasAndroidAsync(solicitud.Id, punto))
-                return;
-#else
-            if (await Microsoft.Maui.ApplicationModel.Map.Default.TryOpenAsync(
-                punto.Latitud, punto.Longitud, new MapLaunchOptions { Name = "Punto de recogida" }))
-                return;
+        if (AbrirAplicacionAndroid("com.google.android.apps.maps", DestinoNavegacion.IntentGoogleMaps(punto)))
+            return;
 #endif
-        }
-        catch (Exception ex) when (ex is FeatureNotSupportedException or InvalidOperationException or ArgumentException
-#if ANDROID
-            or Android.Content.ActivityNotFoundException or Java.Lang.SecurityException
-#endif
-            ) { }
 
-        if (!await DisplayAlertAsync("¿Abrir Google Maps?", "Puedes abrir el destino en el navegador. Se compartirán solo sus coordenadas.",
-                "Abrir", "Cancelar") || !await SigueVigenteAsync(solicitud.Id, punto))
+        await AbrirAlternativaWebAsync(solicitud.Id, DestinoNavegacion.GoogleMaps(punto),
+            actual => DestinoNavegacion.PuntoDe(actual) == punto,
+            "Abrir Google Maps en el navegador",
+            "Se compartirán las coordenadas de la parada con Google Maps.",
+            "No se pudo abrir el destino. Consulta el mapa interno o la referencia de recogida.");
+    }
+
+    private async Task AbrirWhatsAppAsync(SolicitudRecoleccion solicitud)
+    {
+        if (ContactoWhatsApp.Preparar(solicitud) is not { } enlace)
+        {
+            MostrarAviso("No hay un teléfono válido para contactar por WhatsApp. Coordina con el gestor.");
+            return;
+        }
+
+#if ANDROID
+        if (AbrirAplicacionAndroid("com.whatsapp", enlace.AbsoluteUri) ||
+            AbrirAplicacionAndroid("com.whatsapp.w4b", enlace.AbsoluteUri))
+            return;
+#endif
+
+        await AbrirAlternativaWebAsync(solicitud.Id, enlace,
+            actual => ContactoWhatsApp.Preparar(actual)?.AbsoluteUri == enlace.AbsoluteUri,
+            "Abrir WhatsApp en el navegador",
+            "Se compartirán el número y el mensaje preparado con WhatsApp. Podrás revisarlo antes de enviarlo.",
+            "No se pudo abrir WhatsApp. Puedes consultar el número en el detalle y coordinar con el gestor.");
+    }
+
+    private async Task AbrirAlternativaWebAsync(int solicitudId, Uri enlace, Func<SolicitudRecoleccion, bool> coincide,
+        string titulo, string aviso, string error)
+    {
+        if (Autenticacion.Instancia.Actual is not { Rol: RolUsuario.Recolector } actor ||
+            !await DisplayAlertAsync(titulo, aviso, "Abrir", "Cancelar") ||
+            !PuedeContinuar(actor.Id, solicitudId))
             return;
 
+        var consulta = await _vm.ConsultarAsync();
+        if (!PuedeContinuar(actor.Id, solicitudId))
+            return;
+        var solicitud = consulta.Datos?.Paradas.FirstOrDefault(p => p.Solicitud.Id == solicitudId)?.Solicitud;
+        if (solicitud is null || !coincide(solicitud))
+        {
+            MostrarAviso("La jornada o los datos de la parada cambiaron. Actualiza la parada y vuelve a intentarlo.");
+            return;
+        }
+
         try
         {
-            if (await Browser.Default.OpenAsync(DestinoNavegacion.GoogleMaps(punto), BrowserLaunchMode.External))
+            if (await Browser.Default.OpenAsync(enlace, BrowserLaunchMode.External))
                 return;
         }
-        catch (Exception ex) when (ex is FeatureNotSupportedException or InvalidOperationException or ArgumentException
+        catch (Exception ex) when (EsErrorDeApertura(ex)) { }
+
+        if (_visible)
+            MostrarAviso(error);
+    }
+
+    private bool PuedeContinuar(int actorId, int solicitudId) =>
+        _visible && _vm.SolicitudId == solicitudId &&
+        Autenticacion.Instancia.Actual is { Rol: RolUsuario.Recolector } actor && actor.Id == actorId;
+
+    private static bool EsErrorDeApertura(Exception error) =>
+        error is FeatureNotSupportedException or InvalidOperationException or ArgumentException
 #if ANDROID
             or Android.Content.ActivityNotFoundException or Java.Lang.SecurityException
 #endif
-            ) { }
-
-        await DisplayAlertAsync("No se pudo abrir el destino", "Consulta el mapa interno o utiliza la referencia de recogida.", "Entendido");
-    }
-
-    private async Task<bool> SigueVigenteAsync(int solicitudId, PuntoRecogida punto)
-    {
-        if (Autenticacion.Instancia.Actual?.Rol == RolUsuario.Recolector && _vm.SolicitudId == solicitudId)
-        {
-            var consulta = await _vm.ConsultarAsync();
-            var solicitud = consulta.Datos?.Paradas.FirstOrDefault(p => p.Solicitud.Id == solicitudId)?.Solicitud;
-            if (solicitud?.Latitud == punto.Latitud && solicitud.Longitud == punto.Longitud)
-                return true;
-        }
-        MostrarAviso("Cambió la jornada o el destino. Actualiza la parada y vuelve a intentarlo.");
-        return false;
-    }
+            ;
 
 #if ANDROID
-    private const string PaqueteGoogleMaps = "com.google.android.apps.maps";
-
-    // Algunos receptores de geo: no son mapas. Solo se entrega el punto a un receptor de cartografía.
-    private static readonly HashSet<string> MapasAndroidReconocidos = new(StringComparer.Ordinal)
+    private static bool AbrirAplicacionAndroid(string paquete, string enlace)
     {
-        PaqueteGoogleMaps, "com.waze", "net.osmand", "net.osmand.plus",
-        "app.organicmaps", "com.mapswithme.maps.pro", "com.here.app.maps", "com.mapfactor.navigator"
-    };
-
-    private async Task<bool> AbrirMapasAndroidAsync(int solicitudId, PuntoRecogida punto)
-    {
-        var actividad = Platform.CurrentActivity;
-        var paquetes = actividad?.PackageManager;
-        if (actividad is null || paquetes is null)
+        if (Platform.CurrentActivity is not { } actividad)
             return false;
 
-        string coordenadas = DestinoNavegacion.Coordenadas(punto);
-        using var uri = Android.Net.Uri.Parse($"geo:{coordenadas}?q={coordenadas}");
-        using var destino = new Android.Content.Intent(Android.Content.Intent.ActionView, uri);
-        using var categoria = new Android.Content.Intent(Android.Content.Intent.ActionMain);
-        categoria.AddCategory(Android.Content.Intent.CategoryAppMaps);
-        var declarados = ConsultarAplicaciones(paquetes, categoria, 0)
-            .Select(r => r.ActivityInfo?.PackageName).OfType<string>().ToHashSet(StringComparer.Ordinal);
-        var opciones = ConsultarAplicaciones(paquetes, destino, Android.Content.PM.PackageInfoFlags.MatchDefaultOnly)
-            .Where(r => r.ActivityInfo?.PackageName is { } id &&
-                (declarados.Contains(id) || MapasAndroidReconocidos.Contains(id)))
-            .DistinctBy(r => r.ActivityInfo!.PackageName, StringComparer.Ordinal)
-            .Select(r => (Paquete: r.ActivityInfo!.PackageName!, Nombre: r.LoadLabel(paquetes) ?? r.ActivityInfo!.PackageName!))
-            .ToArray();
-        if (opciones.Length == 0)
-            return AbrirNavegacionGoogle(actividad, coordenadas);
-
-        string paquete = opciones[0].Paquete;
-        if (opciones.Length > 1)
-        {
-            var nombres = opciones.Select(o => opciones.Count(a => a.Nombre == o.Nombre) > 1
-                ? $"{o.Nombre} ({o.Paquete})" : o.Nombre).ToArray();
-            string? elegida = await DisplayActionSheetAsync("Abrir destino en mapas", "Cancelar", null, nombres);
-            int indice = Array.IndexOf(nombres, elegida);
-            if (indice < 0)
-                return true;
-            if (!await SigueVigenteAsync(solicitudId, punto))
-                return true;
-            paquete = opciones[indice].Paquete;
-        }
-        if (paquete == PaqueteGoogleMaps && AbrirNavegacionGoogle(actividad, coordenadas))
-            return true;
-        destino.SetPackage(paquete);
-        actividad.StartActivity(destino);
-        return true;
-    }
-
-    private static bool AbrirNavegacionGoogle(Android.App.Activity actividad, string coordenadas)
-    {
-        using var uri = Android.Net.Uri.Parse($"google.navigation:q={coordenadas}&mode=d");
+        using var uri = Android.Net.Uri.Parse(enlace);
         using var intent = new Android.Content.Intent(Android.Content.Intent.ActionView, uri);
-        intent.SetPackage(PaqueteGoogleMaps);
+        intent.SetPackage(paquete);
         try
         {
             actividad.StartActivity(intent);
             return true;
         }
-        catch (Android.Content.ActivityNotFoundException) { return false; }
-        catch (Java.Lang.SecurityException) { return false; }
-    }
-
-    private static IList<Android.Content.PM.ResolveInfo> ConsultarAplicaciones(Android.Content.PM.PackageManager paquetes,
-        Android.Content.Intent intent, Android.Content.PM.PackageInfoFlags flags)
-    {
-        if (OperatingSystem.IsAndroidVersionAtLeast(33))
-            return paquetes.QueryIntentActivities(intent, Android.Content.PM.PackageManager.ResolveInfoFlags.Of((long)flags)) ?? [];
-#pragma warning disable CA1422 // Android anteriores a 33 requieren esta sobrecarga.
-        return paquetes.QueryIntentActivities(intent, flags) ?? [];
-#pragma warning restore CA1422
+        catch (Exception ex) when (EsErrorDeApertura(ex)) { return false; }
     }
 #endif
-
-    private async Task AbrirMarcadorAsync(string numero)
-    {
-        try
-        {
-            if (PhoneDialer.Default.IsSupported)
-            {
-                PhoneDialer.Default.Open(numero);
-                return;
-            }
-        }
-        catch (Exception ex) when (ex is FeatureNotSupportedException or InvalidOperationException or ArgumentException
-#if ANDROID
-            or Android.Content.ActivityNotFoundException or Java.Lang.SecurityException
-#endif
-            ) { }
-
-        await DisplayAlertAsync("Marcador no disponible", "Puedes consultar el número en el detalle de la parada.", "Entendido");
-    }
-
-    private async Task AbrirWhatsAppAsync(string numero, string codigo)
-    {
-        var mensaje = $"Hola, soy parte del equipo de recogida de EcoRuta RAEE. Me comunico contigo para coordinar la entrega de los equipos electrónicos correspondientes a la solicitud {codigo}.";
-        var enlace = new Uri($"https://wa.me/{numero[1..]}?text={Uri.EscapeDataString(mensaje)}");
-#if ANDROID
-        var actividad = Platform.CurrentActivity;
-        if (actividad is not null)
-        {
-            foreach (var paquete in new[] { "com.whatsapp", "com.whatsapp.w4b" })
-            {
-                using var destino = Android.Net.Uri.Parse(enlace.AbsoluteUri);
-                using var intent = new Android.Content.Intent(Android.Content.Intent.ActionView, destino);
-                intent.SetPackage(paquete);
-                try
-                {
-                    actividad.StartActivity(intent);
-                    return;
-                }
-                catch (Android.Content.ActivityNotFoundException) { }
-                catch (Java.Lang.SecurityException) { }
-            }
-        }
-#else
-        if (await Launcher.Default.TryOpenAsync(enlace))
-            return;
-#endif
-        await DisplayAlertAsync("WhatsApp no disponible", "Puedes consultar el número o usar el marcador telefónico.", "Entendido");
-    }
-
 }

@@ -11,18 +11,28 @@ internal sealed class ServicioTerritorial
     internal static ServicioTerritorial Instancia { get; } =
         new(() => FileSystem.OpenAppPackageFileAsync(RutaPaquete));
 
-    private readonly Lazy<Task<CatalogoTerritorial>> _catalogo;
+    private readonly Func<Task<Stream>> _abrirRecurso;
+    private readonly object _acceso = new();
+    private Task<CatalogoTerritorial>? _catalogo;
 
     internal ServicioTerritorial(Func<Task<Stream>> abrirRecurso)
     {
         ArgumentNullException.ThrowIfNull(abrirRecurso);
-        _catalogo = new(() => LeerAsync(abrirRecurso));
+        _abrirRecurso = abrirRecurso;
     }
 
-    internal Task<CatalogoTerritorial> CargarAsync() => _catalogo.Value;
+    internal Task<CatalogoTerritorial> CargarAsync()
+    {
+        lock (_acceso)
+        {
+            if (_catalogo is null || _catalogo.IsFaulted || _catalogo.IsCanceled)
+                _catalogo = LeerAsync(_abrirRecurso);
+            return _catalogo;
+        }
+    }
 
     internal CatalogoTerritorial? CatalogoCargado =>
-        _catalogo.IsValueCreated && _catalogo.Value.IsCompletedSuccessfully ? _catalogo.Value.Result : null;
+        Volatile.Read(ref _catalogo) is { IsCompletedSuccessfully: true } tarea ? tarea.Result : null;
 
     private static async Task<CatalogoTerritorial> LeerAsync(Func<Task<Stream>> abrirRecurso)
     {
