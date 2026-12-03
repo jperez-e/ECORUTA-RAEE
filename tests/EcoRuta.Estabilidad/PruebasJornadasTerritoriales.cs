@@ -36,7 +36,8 @@ internal static class PruebasJornadasTerritoriales
         await inicial.CloseAsync();
         var historica = new SolicitudRecoleccion
         {
-            Id = 7, CodigoSolicitud = "SOL-0007", Zona = "Herrera", DireccionReferencia = "Lugar de prueba",
+            Id = 7, CodigoSolicitud = "SOL-0007", FechaRegistro = new DateTime(1),
+            Zona = "Herrera", DireccionReferencia = "Lugar de prueba",
             Latitud = 18.5, Longitud = -70, PesoTotalEstimado = 55
         };
         string huella = PlanificadorRutas.CalcularHuella([historica]);
@@ -46,9 +47,31 @@ internal static class PruebasJornadasTerritoriales
             v7.RunInTransaction(() =>
             {
                 RestaurarEsquemaV7(v7);
-                v7.Insert(historica);
-                v7.Execute("INSERT INTO Jornadas VALUES (3,'Herrera',1,2,'Programada',1,?)", huella);
-                v7.Execute("INSERT INTO JornadaSolicitudes VALUES (3,7,1,1,NULL)");
+                // Escribir solo los campos que pertenecían al registro histórico v7;
+                // no depender del mapeo actual del modelo sobre una base degradada.
+                v7.Execute("""
+                    INSERT INTO Solicitudes
+                        (Id, CodigoSolicitud, FechaRegistro, Zona, DireccionReferencia, Latitud, Longitud, Estado, PesoTotalEstimado)
+                    VALUES (7, 'SOL-0007', 1, 'Herrera', 'Lugar de prueba', 18.5, -70, 'Pendiente', 55)
+                    """);
+                // El fixture se construye desde una base v11 degradada a v7. Nombrar
+                // columnas evita que el orden físico de ALTER/DROP COLUMN cambie
+                // el estado o la zona que valida el trigger histórico v7.
+                v7.Execute("""
+                    INSERT INTO Jornadas
+                        (Id, Zona, FechaCreacion, FechaProgramada, Estado, MetodoRuta, HuellaRuta)
+                    VALUES (3, 'Herrera', 1, 2, 'Programada', 1, ?)
+                    """, huella);
+                Verificar(v7.ExecuteScalar<int>("""
+                    SELECT COUNT(*) FROM Jornadas j JOIN Solicitudes s ON s.Id = 7
+                    WHERE j.Id = 3 AND j.Estado = 'Programada' AND s.Estado = 'Pendiente'
+                      AND trim(s.Zona) = j.Zona COLLATE NOCASE
+                    """) == 1, "El fixture v7 debe representar una asignación histórica válida antes de insertarla.");
+                v7.Execute("""
+                    INSERT INTO JornadaSolicitudes
+                        (JornadaId, SolicitudId, Activa, OrdenRuta, DistanciaRutaKm)
+                    VALUES (3, 7, 1, 1, NULL)
+                    """);
                 v7.Execute("UPDATE ConfiguracionJornadas SET Cantidad=4, Peso=63");
                 v7.Execute("UPDATE SecuenciaCodigoSolicitud SET UltimoNumero=90");
                 // Falla tras crear y poblar la tabla de referencia.

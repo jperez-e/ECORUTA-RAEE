@@ -169,7 +169,8 @@ public partial class SolicitudService
             """;
         var total = c.Query<TotalesPortada>($"""
             SELECT COUNT(*) AS Total, COALESCE(SUM(s.PesoTotalEstimado), 0) AS Peso,
-                   COUNT(CASE WHEN s.Estado='Pendiente' AND (j.Id IS NULL OR r.Estado='Pendiente de reprogramación') THEN 1 END) AS Pendientes,
+                   -- Estado registrado: una solicitud aún puede persistir Pendiente mientras está programada.
+                   COUNT(CASE WHEN s.Estado='Pendiente' THEN 1 END) AS Pendientes,
                    COUNT(CASE WHEN j.Estado = 'Programada' THEN 1 END) AS Programadas,
                    COUNT(CASE WHEN r.Estado='Recogida pendiente de confirmación' THEN 1 END) AS Recogidas,
                    COUNT(CASE WHEN r.Estado='Incidencia' THEN 1 END) AS Incidencias,

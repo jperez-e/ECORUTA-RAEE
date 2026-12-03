@@ -217,6 +217,30 @@ static void Verificar(bool condicion, string mensaje)
         throw new InvalidOperationException(mensaje);
 }
 
+static void RegistrarComprobacion(List<string> diferencias, string dato, string esperado, string obtenido,
+    bool coincide, bool datoSensible = false)
+{
+    if (coincide)
+        return;
+
+    string esperadoSeguro = datoSensible ? "valor anterior preservado" : esperado;
+    string obtenidoSeguro = datoSensible ? "el valor no coincide con el anterior" : obtenido;
+    diferencias.Add($"{dato}: esperado [{esperadoSeguro}], obtenido [{obtenidoSeguro}].");
+}
+
+static void RegistrarComparacionColeccion(List<string> diferencias, string dato,
+    IReadOnlyCollection<string> esperado, IReadOnlyCollection<string> obtenido)
+{
+    if (!esperado.SequenceEqual(obtenido))
+        diferencias.Add($"{dato}: esperado [{esperado.Count} filas, contenido idéntico], obtenido [{obtenido.Count} filas, contenido {(esperado.Count == obtenido.Count ? "distinto" : "no comparable por conteo")}].");
+}
+
+static void ExigirComprobaciones(List<string> diferencias, string encabezado)
+{
+    if (diferencias.Count > 0)
+        throw new InvalidOperationException(encabezado + Environment.NewLine + "- " + string.Join(Environment.NewLine + "- ", diferencias));
+}
+
 async Task<SolicitudRecoleccion> CrearPrueba(string zona, double peso, PuntoRecogida? punto)
 {
     var solicitud = new SolicitudRecoleccion
@@ -913,7 +937,18 @@ static async Task VerificarCuentasAsync(string correoGestor, string claveGestor,
     int asociacionesV5;
     int paradasV5;
     int equiposV5;
+    int unidadesV5;
+    double pesoEquiposV5;
+    int cantidadV5;
     double umbralV5;
+    string nombreContactoV5;
+    string telefonoContactoV5;
+    string[] solicitudesV5;
+    string[] asociacionesHistoricasV5;
+    string[] jornadasV5;
+    string[] metodosRutaV5;
+    string[] huellasRutaV5;
+    string[] residuosV5;
     using (var c = new SQLite.SQLiteConnection(legado))
     {
         QuitarEsquemaUsuarios(c);
@@ -922,7 +957,34 @@ static async Task VerificarCuentasAsync(string correoGestor, string claveGestor,
         asociacionesV5 = c.ExecuteScalar<int>("SELECT COUNT(*) FROM JornadaSolicitudes");
         paradasV5 = c.ExecuteScalar<int>("SELECT COUNT(OrdenRuta) FROM JornadaSolicitudes");
         equiposV5 = c.ExecuteScalar<int>("SELECT COUNT(*) FROM Residuos");
+        unidadesV5 = c.ExecuteScalar<int>("SELECT COALESCE(SUM(Cantidad),0) FROM Residuos");
+        pesoEquiposV5 = c.ExecuteScalar<double>("SELECT COALESCE(SUM(PesoEstimado),0) FROM Residuos");
+        cantidadV5 = c.ExecuteScalar<int>("SELECT Cantidad FROM ConfiguracionJornadas WHERE Id=1");
         umbralV5 = c.ExecuteScalar<double>("SELECT Peso FROM ConfiguracionJornadas WHERE Id = 1");
+        nombreContactoV5 = c.ExecuteScalar<string>("SELECT COALESCE(NombreContacto,'') FROM Solicitudes WHERE Id=?", deB.Id);
+        telefonoContactoV5 = c.ExecuteScalar<string>("SELECT COALESCE(TelefonoContacto,'') FROM Solicitudes WHERE Id=?", deB.Id);
+        solicitudesV5 = c.QueryScalars<string>("""
+            SELECT quote(Id)||'|'||quote(CodigoSolicitud)||'|'||quote(FechaRegistro)||'|'||quote(Zona)||'|'||
+                   quote(DireccionReferencia)||'|'||quote(Latitud)||'|'||quote(Longitud)||'|'||quote(Estado)||'|'||
+                   quote(PesoTotalEstimado)||'|'||quote(SectorOtraZona)||'|'||quote(NombreContacto)||'|'||quote(TelefonoContacto)
+            FROM Solicitudes ORDER BY Id
+            """).ToArray();
+        asociacionesHistoricasV5 = c.QueryScalars<string>("""
+            SELECT quote(JornadaId)||'|'||quote(SolicitudId)||'|'||quote(Activa)||'|'||quote(OrdenRuta)||'|'||quote(DistanciaRutaKm)
+            FROM JornadaSolicitudes ORDER BY JornadaId,SolicitudId
+            """).ToArray();
+        jornadasV5 = c.QueryScalars<string>("""
+            SELECT quote(Id)||'|'||quote(Zona)||'|'||quote(FechaCreacion)||'|'||quote(FechaProgramada)||'|'||
+                   quote(Estado)||'|'||quote(MetodoRuta)||'|'||quote(HuellaRuta)
+            FROM Jornadas ORDER BY Id
+            """).ToArray();
+        metodosRutaV5 = c.QueryScalars<string>("SELECT quote(Id)||'|'||quote(MetodoRuta) FROM Jornadas ORDER BY Id").ToArray();
+        huellasRutaV5 = c.QueryScalars<string>("SELECT quote(Id)||'|'||quote(HuellaRuta) FROM Jornadas ORDER BY Id").ToArray();
+        residuosV5 = c.QueryScalars<string>("""
+            SELECT quote(Id)||'|'||quote(SolicitudId)||'|'||quote(Categoria)||'|'||quote(Descripcion)||'|'||
+                   quote(Cantidad)||'|'||quote(PesoEstimado)
+            FROM Residuos ORDER BY Id
+            """).ToArray();
     }
     string fallo = Path.ChangeExtension(legado, ".fallo.db3");
     File.Copy(legado, fallo);
@@ -935,21 +997,77 @@ static async Task VerificarCuentasAsync(string correoGestor, string claveGestor,
     }
     catch (SQLite.SQLiteException) { }
     using (var c = new SQLite.SQLiteConnection(fallo))
-        Verificar(c.ExecuteScalar<int>("PRAGMA user_version") == 5 &&
-            c.ExecuteScalar<int>("SELECT COUNT(*) FROM sqlite_schema WHERE name IN ('Usuarios','Sesiones')") == 0 &&
-            c.ExecuteScalar<int>("SELECT COUNT(*) FROM pragma_table_info('Solicitudes') WHERE name='UsuarioId'") == 0,
-            "El fallo tardío debe revertir tablas, columna y versión.");
+    {
+        var rollback = new List<string>();
+        int versionRollback = c.ExecuteScalar<int>("PRAGMA user_version");
+        RegistrarComprobacion(rollback, "Rollback v5: user_version", "5", versionRollback.ToString(), versionRollback == 5);
+        int tablasRollback = c.ExecuteScalar<int>("SELECT COUNT(*) FROM sqlite_schema WHERE name IN ('Usuarios','Sesiones')");
+        RegistrarComprobacion(rollback, "Rollback v5: tablas Usuarios/Sesiones", "0", tablasRollback.ToString(), tablasRollback == 0);
+        int columnaRollback = c.ExecuteScalar<int>("SELECT COUNT(*) FROM pragma_table_info('Solicitudes') WHERE name='UsuarioId'");
+        RegistrarComprobacion(rollback, "Rollback v5: columna UsuarioId", "0", columnaRollback.ToString(), columnaRollback == 0);
+        ExigirComprobaciones(rollback, "Falló la comprobación de rollback de v5.");
+    }
     var migrada = await new EcoRutaDatabase(legado).GetConnectionAsync();
-    Verificar(await migrada.ExecuteScalarAsync<int>("PRAGMA user_version") == 11 &&
-        await migrada.FindAsync<SolicitudRecoleccion>(deB.Id) is { UsuarioId: null, TelefonoContacto: "+18095550100" } &&
-        await migrada.ExecuteScalarAsync<long>("SELECT UltimoNumero FROM SecuenciaCodigoSolicitud") == secuenciaV5 &&
-        await migrada.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM JornadaSolicitudes") == asociacionesV5 &&
-        await migrada.ExecuteScalarAsync<int>("SELECT COUNT(OrdenRuta) FROM JornadaSolicitudes") == paradasV5 &&
-        await migrada.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM Residuos") == equiposV5 &&
-        await migrada.ExecuteScalarAsync<double>("SELECT Peso FROM ConfiguracionJornadas WHERE Id = 1") == umbralV5 &&
-        await migrada.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM pragma_foreign_key_check") == 0 &&
-        await migrada.ExecuteScalarAsync<string>("PRAGMA integrity_check") == "ok",
-        "Migración v5 poblada, coordenadas, contacto, equipos y relaciones conservados.");
+    var preservacionV5 = new List<string>();
+    int versionFinal = await migrada.ExecuteScalarAsync<int>("PRAGMA user_version");
+    RegistrarComprobacion(preservacionV5, "Esquema final", "11", versionFinal.ToString(), versionFinal == 11);
+    var solicitudMigrada = await migrada.FindAsync<SolicitudRecoleccion>(deB.Id);
+    RegistrarComprobacion(preservacionV5, "Propietario histórico", "NULL (sin cuenta en v5)",
+        solicitudMigrada?.UsuarioId?.ToString() ?? "NULL", solicitudMigrada is { UsuarioId: null });
+    RegistrarComprobacion(preservacionV5, "Nombre de contacto guardado en v5", "valor original conservado",
+        solicitudMigrada?.NombreContacto == nombreContactoV5 ? "coincide" : "no coincide",
+        solicitudMigrada?.NombreContacto == nombreContactoV5, datoSensible: true);
+    RegistrarComprobacion(preservacionV5, "Teléfono de contacto guardado en v5", "valor original conservado",
+        solicitudMigrada?.TelefonoContacto == telefonoContactoV5 ? "coincide" : "no coincide",
+        solicitudMigrada?.TelefonoContacto == telefonoContactoV5, datoSensible: true);
+    long secuenciaObtenida = await migrada.ExecuteScalarAsync<long>("SELECT UltimoNumero FROM SecuenciaCodigoSolicitud");
+    RegistrarComprobacion(preservacionV5, "Secuencia de códigos", secuenciaV5.ToString(), secuenciaObtenida.ToString(), secuenciaObtenida == secuenciaV5);
+    string[] solicitudesObtenidas = (await migrada.QueryScalarsAsync<string>("""
+        SELECT quote(Id)||'|'||quote(CodigoSolicitud)||'|'||quote(FechaRegistro)||'|'||quote(Zona)||'|'||
+               quote(DireccionReferencia)||'|'||quote(Latitud)||'|'||quote(Longitud)||'|'||quote(Estado)||'|'||
+               quote(PesoTotalEstimado)||'|'||quote(SectorOtraZona)||'|'||quote(NombreContacto)||'|'||quote(TelefonoContacto)
+        FROM Solicitudes ORDER BY Id
+        """)).ToArray();
+    RegistrarComparacionColeccion(preservacionV5, "Solicitudes, fechas, territorio, coordenadas y contacto", solicitudesV5, solicitudesObtenidas);
+    string[] asociacionesObtenidas = (await migrada.QueryScalarsAsync<string>("""
+        SELECT quote(JornadaId)||'|'||quote(SolicitudId)||'|'||quote(Activa)||'|'||quote(OrdenRuta)||'|'||quote(DistanciaRutaKm)
+        FROM JornadaSolicitudes ORDER BY JornadaId,SolicitudId
+        """)).ToArray();
+    RegistrarComprobacion(preservacionV5, "Asociaciones JornadaSolicitudes", asociacionesV5.ToString(), asociacionesObtenidas.Length.ToString(), asociacionesObtenidas.Length == asociacionesV5);
+    RegistrarComparacionColeccion(preservacionV5, "Asociaciones, reservas y distancias de paradas", asociacionesHistoricasV5, asociacionesObtenidas);
+    int paradasObtenidas = await migrada.ExecuteScalarAsync<int>("SELECT COUNT(OrdenRuta) FROM JornadaSolicitudes");
+    RegistrarComprobacion(preservacionV5, "Paradas con orden persistido", paradasV5.ToString(), paradasObtenidas.ToString(), paradasObtenidas == paradasV5);
+    string[] jornadasObtenidas = (await migrada.QueryScalarsAsync<string>("""
+        SELECT quote(Id)||'|'||quote(Zona)||'|'||quote(FechaCreacion)||'|'||quote(FechaProgramada)||'|'||
+               quote(Estado)||'|'||quote(MetodoRuta)||'|'||quote(HuellaRuta)
+        FROM Jornadas ORDER BY Id
+        """)).ToArray();
+    RegistrarComparacionColeccion(preservacionV5, "Jornadas, estados y fechas", jornadasV5, jornadasObtenidas);
+    string[] metodosRutaObtenidos = (await migrada.QueryScalarsAsync<string>("SELECT quote(Id)||'|'||quote(MetodoRuta) FROM Jornadas ORDER BY Id")).ToArray();
+    RegistrarComparacionColeccion(preservacionV5, "Método de planificación", metodosRutaV5, metodosRutaObtenidos);
+    string[] huellasRutaObtenidas = (await migrada.QueryScalarsAsync<string>("SELECT quote(Id)||'|'||quote(HuellaRuta) FROM Jornadas ORDER BY Id")).ToArray();
+    RegistrarComparacionColeccion(preservacionV5, "Huellas de planificación", huellasRutaV5, huellasRutaObtenidas);
+    int equiposObtenidos = await migrada.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM Residuos");
+    RegistrarComprobacion(preservacionV5, "Registros de equipos", equiposV5.ToString(), equiposObtenidos.ToString(), equiposObtenidos == equiposV5);
+    string[] residuosObtenidos = (await migrada.QueryScalarsAsync<string>("""
+        SELECT quote(Id)||'|'||quote(SolicitudId)||'|'||quote(Categoria)||'|'||quote(Descripcion)||'|'||
+               quote(Cantidad)||'|'||quote(PesoEstimado)
+        FROM Residuos ORDER BY Id
+        """)).ToArray();
+    RegistrarComparacionColeccion(preservacionV5, "Equipos asociados, cantidades y pesos", residuosV5, residuosObtenidos);
+    int unidadesObtenidas = await migrada.ExecuteScalarAsync<int>("SELECT COALESCE(SUM(Cantidad),0) FROM Residuos");
+    RegistrarComprobacion(preservacionV5, "Unidades físicas", unidadesV5.ToString(), unidadesObtenidas.ToString(), unidadesObtenidas == unidadesV5);
+    double pesoEquiposObtenido = await migrada.ExecuteScalarAsync<double>("SELECT COALESCE(SUM(PesoEstimado),0) FROM Residuos");
+    RegistrarComprobacion(preservacionV5, "Peso estimado de equipos", pesoEquiposV5.ToString("R"), pesoEquiposObtenido.ToString("R"), pesoEquiposObtenido == pesoEquiposV5);
+    int cantidadObtenida = await migrada.ExecuteScalarAsync<int>("SELECT Cantidad FROM ConfiguracionJornadas WHERE Id=1");
+    RegistrarComprobacion(preservacionV5, "Umbral de cantidad", cantidadV5.ToString(), cantidadObtenida.ToString(), cantidadObtenida == cantidadV5);
+    double umbralObtenido = await migrada.ExecuteScalarAsync<double>("SELECT Peso FROM ConfiguracionJornadas WHERE Id=1");
+    RegistrarComprobacion(preservacionV5, "Umbral de peso", umbralV5.ToString("R"), umbralObtenido.ToString("R"), umbralObtenido == umbralV5);
+    int fk = await migrada.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM pragma_foreign_key_check");
+    RegistrarComprobacion(preservacionV5, "Violaciones de integridad referencial", "0", fk.ToString(), fk == 0);
+    string integrity = await migrada.ExecuteScalarAsync<string>("PRAGMA integrity_check");
+    RegistrarComprobacion(preservacionV5, "PRAGMA integrity_check", "ok", integrity, integrity == "ok");
+    ExigirComprobaciones(preservacionV5, "Falló la preservación de migración v5.");
     Console.WriteLine("APROBADO: migración v6 y rollback, cuentas, aislamiento por ID y rol, restauración, caducidad, revocación y límite de intentos.");
 }
 
@@ -987,20 +1105,37 @@ static async Task VerificarMigracionContactoAsync()
     }
     catch (SQLite.SQLiteException) { }
     using (var db = new SQLite.SQLiteConnection(fallo))
-        Verificar(db.ExecuteScalar<int>("PRAGMA user_version") == 4 &&
-            db.ExecuteScalar<int>("SELECT COUNT(*) FROM pragma_table_info('Solicitudes') WHERE name='NombreContacto'") == 0,
-            "La primera columna y la versión deben revertirse si falla la segunda.");
+    {
+        var rollback = new List<string>();
+        int versionRollback = db.ExecuteScalar<int>("PRAGMA user_version");
+        RegistrarComprobacion(rollback, "Rollback v4: user_version", "4", versionRollback.ToString(), versionRollback == 4);
+        int columnaNombre = db.ExecuteScalar<int>("SELECT COUNT(*) FROM pragma_table_info('Solicitudes') WHERE name='NombreContacto'");
+        RegistrarComprobacion(rollback, "Rollback v4: columna NombreContacto", "0", columnaNombre.ToString(), columnaNombre == 0);
+        int columnaTelefono = db.ExecuteScalar<int>("SELECT COUNT(*) FROM pragma_table_info('Solicitudes') WHERE name='TelefonoContacto'");
+        RegistrarComprobacion(rollback, "Rollback v4: columna TelefonoContacto preexistente", "1", columnaTelefono.ToString(), columnaTelefono == 1);
+        ExigirComprobaciones(rollback, "Falló el rollback de migración v4.");
+    }
 
     var migrada = await new EcoRutaDatabase(legado).GetConnectionAsync();
-    Verificar(await migrada.ExecuteScalarAsync<int>("PRAGMA user_version") == 11 &&
-        await migrada.ExecuteScalarAsync<long>("SELECT UltimoNumero FROM SecuenciaCodigoSolicitud") == secuencia &&
-        asociaciones > 0 && await migrada.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM JornadaSolicitudes") == asociaciones &&
-        equipos > 0 && await migrada.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM Residuos") == equipos &&
-        await migrada.ExecuteScalarAsync<int>("SELECT COUNT(OrdenRuta) FROM JornadaSolicitudes") == ruta &&
-        (await migrada.QueryScalarsAsync<string>("SELECT name FROM sqlite_schema WHERE type='index' ORDER BY name")).Where(indices.Contains).SequenceEqual(indices) &&
-        await migrada.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM pragma_foreign_key_check") == 0 &&
-        await migrada.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM Solicitudes WHERE NombreContacto IS NOT NULL OR TelefonoContacto IS NOT NULL") == 0,
-        "La migración debe conservar datos, índices, secuencia y relaciones con contacto nulo.");
+    var diferencias = new List<string>();
+    int versionFinal = await migrada.ExecuteScalarAsync<int>("PRAGMA user_version");
+    RegistrarComprobacion(diferencias, "Esquema final v4", "11", versionFinal.ToString(), versionFinal == 11);
+    long secuenciaObtenida = await migrada.ExecuteScalarAsync<long>("SELECT UltimoNumero FROM SecuenciaCodigoSolicitud");
+    RegistrarComprobacion(diferencias, "Secuencia de códigos v4", secuencia.ToString(), secuenciaObtenida.ToString(), secuenciaObtenida == secuencia);
+    int asociacionesObtenidas = await migrada.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM JornadaSolicitudes");
+    RegistrarComprobacion(diferencias, "Asociaciones de jornadas v4", asociaciones.ToString(), asociacionesObtenidas.ToString(), asociaciones > 0 && asociacionesObtenidas == asociaciones);
+    int equiposObtenidos = await migrada.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM Residuos");
+    RegistrarComprobacion(diferencias, "Registros de equipos v4", equipos.ToString(), equiposObtenidos.ToString(), equipos > 0 && equiposObtenidos == equipos);
+    int rutasObtenidas = await migrada.ExecuteScalarAsync<int>("SELECT COUNT(OrdenRuta) FROM JornadaSolicitudes");
+    RegistrarComprobacion(diferencias, "Paradas con orden v4", ruta.ToString(), rutasObtenidas.ToString(), rutasObtenidas == ruta);
+    var indicesObtenidos = (await migrada.QueryScalarsAsync<string>("SELECT name FROM sqlite_schema WHERE type='index' ORDER BY name"))
+        .Where(indices.Contains).ToArray();
+    RegistrarComparacionColeccion(diferencias, "Índices preexistentes v4", indices, indicesObtenidos);
+    int fk = await migrada.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM pragma_foreign_key_check");
+    RegistrarComprobacion(diferencias, "Violaciones de claves foráneas v4", "0", fk.ToString(), fk == 0);
+    int contactosNoNulos = await migrada.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM Solicitudes WHERE NombreContacto IS NOT NULL OR TelefonoContacto IS NOT NULL");
+    RegistrarComprobacion(diferencias, "Contactos añadidos por migración v4", "0", contactosNoNulos.ToString(), contactosNoNulos == 0);
+    ExigirComprobaciones(diferencias, "Falló la preservación de migración v4.");
     Verificar(DatosContacto.TryNormalizarTelefono("(829) 555-0100", true, out var local) && local == "+18295550100" &&
         DatosContacto.TryNormalizarTelefono("849 555 0100", true, out _) &&
         DatosContacto.TryNormalizarTelefono("+34 600 000 000", false, out var internacional) && internacional == "+34600000000" &&
