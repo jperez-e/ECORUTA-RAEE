@@ -91,7 +91,16 @@ internal static class TarjetasDemo
 
     internal static Button Boton(string texto, Func<Task> accion, bool principal = false)
     {
-        var boton = new Button { Text = texto, Style = Estilo(principal ? "PrincipalVisual" : "AccionVisual") };
+        string estilo = principal ? "PrincipalVisual" : texto switch
+        {
+            "Cómo llegar" or "Ver mapa" or "Ver recorrido" => "NavigationAction",
+            "Llamar" => "ContactAction",
+            "Registrar incidencia" or "Reportar inconformidad" or "No se pudo realizar la recogida" => "WarningAction",
+            "Registrar recogida" or "Confirmar recogida" or "Continuar recogida" or "Iniciar jornada" => "SuccessAction",
+            "Eliminar solicitud" or "Eliminar" or "Cancelar jornada" => "DangerAction",
+            _ => "AccionVisual"
+        };
+        var boton = new Button { Text = texto, Style = Estilo(estilo), LineBreakMode = LineBreakMode.WordWrap };
         boton.Clicked += async (_, _) =>
         {
             if (!boton.IsEnabled)

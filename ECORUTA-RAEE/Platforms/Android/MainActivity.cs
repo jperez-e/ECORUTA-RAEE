@@ -40,7 +40,24 @@ namespace ECORUTA_RAEE
                 WindowCompat.GetInsetsController(ventana, fondo) is not { } controlador)
                 return;
             bool oscuro = (Resources!.Configuration!.UiMode & UiMode.NightMask) == UiMode.NightYes;
-            controlador.AppearanceLightStatusBars = !oscuro;
+            // Shell usa una cabecera institucional oscura incluso en tema claro.
+            controlador.AppearanceLightStatusBars = false;
+            controlador.AppearanceLightNavigationBars = !oscuro;
+        }
+
+        public void AplicarContrasteBarras(bool iconosEstadoOscuros, bool iconosNavegacionOscuros)
+        {
+            if (Window is not { DecorView: { } fondo } ventana ||
+                WindowCompat.GetInsetsController(ventana, fondo) is not { } controlador)
+                return;
+            controlador.AppearanceLightStatusBars = iconosEstadoOscuros;
+            controlador.AppearanceLightNavigationBars = iconosNavegacionOscuros;
+        }
+
+        public void RestaurarBarrasShell()
+        {
+            bool oscuro = (Resources!.Configuration!.UiMode & UiMode.NightMask) == UiMode.NightYes;
+            AplicarContrasteBarras(iconosEstadoOscuros: false, iconosNavegacionOscuros: !oscuro);
         }
     }
 }

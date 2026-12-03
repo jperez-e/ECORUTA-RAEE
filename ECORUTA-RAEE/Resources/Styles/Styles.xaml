@@ -18,6 +18,7 @@
     <x:Double x:Key="IconSmall">16</x:Double>
     <x:Double x:Key="IconRegular">24</x:Double>
     <x:Double x:Key="IconContainer">36</x:Double>
+    <x:Double x:Key="IconLarge">30</x:Double>
 
 
     <!-- Fondo general -->
@@ -156,6 +157,22 @@
         <Setter Property="MinimumHeightRequest" Value="52" />
         <Setter Property="LineBreakMode" Value="WordWrap" />
     </Style>
+    <Style x:Key="NavigationAction" TargetType="Button" BasedOn="{StaticResource PrincipalVisual}">
+        <Setter Property="BackgroundColor" Value="{StaticResource BrandBlue}" />
+        <Setter Property="TextColor" Value="White" />
+    </Style>
+    <Style x:Key="ContactAction" TargetType="Button" BasedOn="{StaticResource PrincipalVisual}">
+        <Setter Property="BackgroundColor" Value="{StaticResource BrandTeal}" />
+        <Setter Property="TextColor" Value="White" />
+    </Style>
+    <Style x:Key="WarningAction" TargetType="Button" BasedOn="{StaticResource PrincipalVisual}">
+        <Setter Property="BackgroundColor" Value="{StaticResource BrandAmber}" />
+        <Setter Property="TextColor" Value="White" />
+    </Style>
+    <Style x:Key="SuccessAction" TargetType="Button" BasedOn="{StaticResource PrincipalVisual}">
+        <Setter Property="BackgroundColor" Value="{StaticResource BrandVibrant}" />
+        <Setter Property="TextColor" Value="{StaticResource BrandDeep}" />
+    </Style>
     <Style x:Key="CampoVisual" TargetType="Entry" BasedOn="{StaticResource ModernEntry}">
         <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource NightInk}}" />
         <Setter Property="PlaceholderColor" Value="{AppThemeBinding Light={StaticResource TextMuted}, Dark={StaticResource NightMuted}}" />
@@ -164,13 +181,13 @@
         <Setter Property="MinimumHeightRequest" Value="52" />
     </Style>
     <Style x:Key="CabeceraVisual" TargetType="Border">
-        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource ForestGreen}, Dark={StaticResource NightHero}}" />
+        <Setter Property="Background" Value="{StaticResource BrandHeroGradient}" />
         <Setter Property="StrokeThickness" Value="0" />
         <Setter Property="StrokeShape" Value="RoundRectangle 16" />
         <Setter Property="Padding" Value="16,14" />
     </Style>
     <Style x:Key="GreenHero" TargetType="Border">
-        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource PrimaryGreen}, Dark={StaticResource NightHero}}" />
+        <Setter Property="Background" Value="{StaticResource BrandHeroGradient}" />
         <Setter Property="StrokeThickness" Value="0" />
         <Setter Property="StrokeShape" Value="RoundRectangle 20" />
         <Setter Property="Padding" Value="18,16" />
@@ -183,6 +200,9 @@
     <Style x:Key="DangerButton" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
         <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource ErrorBackground}, Dark={StaticResource NightErrorSurface}}" />
         <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource ErrorColor}, Dark={StaticResource NightError}}" />
+    </Style>
+    <Style x:Key="DangerAction" TargetType="Button" BasedOn="{StaticResource DangerButton}">
+        <Setter Property="MinimumHeightRequest" Value="48" />
     </Style>
 
     <!-- Campos de entrada -->

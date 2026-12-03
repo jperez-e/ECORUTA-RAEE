@@ -29,7 +29,10 @@ internal sealed partial class DetalleCampoPage : ContentPage
         _contenido.Add(new EncabezadoSecundario(Title, () => Navigation.PopModalAsync()));
         _contenido.Add(_aviso);
         if (solicitudId.HasValue)
-            Content = _scroll = new ScrollView { Content = _contenido };
+        {
+            _scroll = new ScrollView { Content = _contenido };
+            Content = JornadasVisuales.Fondo(_scroll);
+        }
         else
         {
             var panel = new Grid { RowDefinitions = { new(GridLength.Auto), new(GridLength.Star) } };
@@ -42,7 +45,7 @@ internal sealed partial class DetalleCampoPage : ContentPage
             };
             panel.Add(_contenido);
             panel.Add(_secuencia, row: 1);
-            Content = panel;
+            Content = JornadasVisuales.Fondo(panel);
         }
     }
 
@@ -207,15 +210,18 @@ internal sealed partial class DetalleCampoPage : ContentPage
         bool tieneContacto = ContactoWhatsApp.NormalizarTelefono(solicitud) is not null;
         if (tienePunto && !historica)
         {
-            var abrirMapa = Boton("Cómo llegar", () => ConParadaAsync(AbrirMapaExternoAsync), true);
+            var abrirMapa = Boton("Cómo llegar", () => ConParadaAsync(AbrirMapaExternoAsync));
+            abrirMapa.Style = Estilo("NavigationAction");
             SemanticProperties.SetDescription(abrirMapa, "Cómo llegar. Abre Google Maps con las coordenadas de esta parada.");
             _contenido.Add(abrirMapa);
         }
         if (tieneContacto && !historica)
         {
             var llamar = Boton("Llamar", () => ConParadaAsync(AbrirMarcadorAsync));
+            llamar.Style = Estilo("ContactAction");
             SemanticProperties.SetHint(llamar, "Abre el marcador con el número preparado.");
             var contactar = Boton("Contactar por WhatsApp", () => ConParadaAsync(AbrirWhatsAppAsync));
+            contactar.Style = Estilo("SuccessAction");
             contactar.LineBreakMode = LineBreakMode.WordWrap;
             SemanticProperties.SetHint(contactar, "Prepara un mensaje para que puedas revisarlo y enviarlo en WhatsApp.");
             _contenido.Add(llamar);
@@ -252,8 +258,11 @@ internal sealed partial class DetalleCampoPage : ContentPage
         _contenido.Add(Tarjeta(equipos.ToArray()));
         if (consulta.Resumen.Estado == JornadaRecoleccion.EnCurso && !consulta.Resultados.ContainsKey(id))
         {
-            _contenido.Add(Boton("Registrar recogida", () => RegistrarParadaAsync(id, incidencia: false), true));
+            var registrar = Boton("Registrar recogida", () => RegistrarParadaAsync(id, incidencia: false), true);
+            registrar.Style = Estilo("SuccessAction");
+            _contenido.Add(registrar);
             var incidencia = Boton("No se pudo realizar la recogida", () => RegistrarParadaAsync(id, incidencia: true));
+            incidencia.Style = Estilo("WarningAction");
             incidencia.LineBreakMode = LineBreakMode.WordWrap;
             _contenido.Add(incidencia);
         }

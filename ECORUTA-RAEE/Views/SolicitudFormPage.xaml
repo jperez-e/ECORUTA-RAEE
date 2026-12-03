@@ -11,6 +11,12 @@
 
     <ScrollView x:Name="FormularioScroll">
         <VerticalStackLayout Padding="{StaticResource ScreenInsets}" Spacing="{StaticResource SpaceGroup}">
+            <Border Style="{StaticResource CabeceraVisual}" Padding="14,10">
+                <VerticalStackLayout Spacing="3">
+                    <Label Text="{Binding TituloFormulario}" Style="{StaticResource HeroTitle}" FontSize="22" />
+                    <Label Text="Organiza los equipos y el punto de recogida." Style="{StaticResource HeroSupporting}" />
+                </VerticalStackLayout>
+            </Border>
             <views:MensajeVisual Titulo="Equipos para recogida" Descripcion="Indica qué deseas entregar y dónde podemos recogerlo."
                                  Icono="equipo" Tono="Verde" IsVisible="{Binding EsCiudadano}" />
 

@@ -64,7 +64,7 @@ public sealed class PanelAccionesVisual : ContentPage
         {
             var boton = new Button
             {
-                Text = accion.Titulo, Style = Estilo(accion.Destructiva ? "DangerButton" : "AccionVisual"),
+                Text = accion.Titulo, Style = Estilo(accion.Destructiva ? "DangerAction" : EstiloAccion(accion.Titulo)),
                 ImageSource = $"ui_{accion.Icono}.png", LineBreakMode = LineBreakMode.WordWrap,
                 IsEnabled = accion.Comando.CanExecute(accion.Parametro)
             };
@@ -72,6 +72,14 @@ public sealed class PanelAccionesVisual : ContentPage
             _acciones.Add(boton);
         }
     }
+
+    private static string EstiloAccion(string titulo) => titulo switch
+    {
+        "Reprogramar" or "Autorizar reprogramación" => "NavigationAction",
+        "Reportar inconformidad" or "Registrar incidencia" => "WarningAction",
+        "Confirmar recogida" or "Registrar recogida" => "SuccessAction",
+        _ => "AccionVisual"
+    };
 
     private async Task CerrarAsync(AccionPanelVisual? accion = null)
     {

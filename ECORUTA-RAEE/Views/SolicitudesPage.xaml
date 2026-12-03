@@ -7,16 +7,30 @@
              Title="Solicitudes" Style="{StaticResource CanvasVisual}">
     <Grid RowDefinitions="Auto,*,Auto" Padding="16,8,16,0">
         <VerticalStackLayout Spacing="{StaticResource SpaceInline}" Margin="0,0,0,8">
+            <Border Style="{StaticResource CabeceraVisual}" Padding="14,10">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <VerticalStackLayout Spacing="3" VerticalOptions="Center">
+                        <Label Text="Solicitudes" Style="{StaticResource HeroTitle}" FontSize="22" />
+                        <Label Text="Consulta y organiza las recogidas." Style="{StaticResource HeroSupporting}" />
+                    </VerticalStackLayout>
+                    <Button Grid.Column="1" Text="+ Nueva solicitud" Command="{Binding NuevaSolicitudCommand}"
+                            Style="{StaticResource HeroAction}" LineBreakMode="WordWrap"
+                            SemanticProperties.Description="Crear una nueva solicitud" />
+                </Grid>
+            </Border>
             <views:MarcoCampo>
                 <SearchBar Placeholder="Buscar por código, territorio o dirección" Text="{Binding TextoBusqueda, Mode=TwoWay}"
                            SemanticProperties.Description="Buscar solicitudes" />
             </views:MarcoCampo>
-            <views:FiltrosTerritorialesView x:Name="FiltroTerritorio" AlturaMaximaCampos="192" />
+            <views:PanelExpandibleVisual Titulo="Búsqueda y filtros">
+                <views:PanelExpandibleVisual.Cuerpo>
+                    <views:FiltrosTerritorialesView x:Name="FiltroTerritorio" AlturaMaximaCampos="192" />
+                </views:PanelExpandibleVisual.Cuerpo>
+            </views:PanelExpandibleVisual>
             <Label Text="{Binding FiltroActivo}" IsVisible="{Binding TieneFiltroActivo}"
                    Style="{StaticResource VisualLabelStrong}" />
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource SpaceInline}">
+            <Grid ColumnDefinitions="*" ColumnSpacing="{StaticResource SpaceInline}">
                 <Label Text="{Binding ResumenBusqueda}" Style="{StaticResource VisualCaption}" VerticalOptions="Center" />
-                <Button Grid.Column="1" Text="Nueva solicitud" Command="{Binding NuevaSolicitudCommand}" Style="{StaticResource PrincipalVisual}" />
             </Grid>
             <views:IndicadorCargaVisual Ocupado="{Binding Cargando}" Mensaje="Cargando solicitudes…" />
             <VerticalStackLayout Spacing="4" IsVisible="{Binding HayAviso}">

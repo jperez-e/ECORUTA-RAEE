@@ -23,7 +23,8 @@ internal sealed class CompletarUbicacionPage : ContentPage
         _id = id;
         Title = "Completar ubicación";
         Style = Estilo("CanvasVisual");
-        Content = Texto("Consultando ubicación…");
+        Content = JornadasVisuales.Fondo(Tarjeta(
+            new IndicadorCargaVisual { Ocupado = true, Mensaje = "Consultando ubicación…" }));
     }
 
     protected override async void OnAppearing()
@@ -72,7 +73,7 @@ internal sealed class CompletarUbicacionPage : ContentPage
         contenido.Add(Tarjeta(ConIcono("punto", estado)));
         if (fila.PuedeCompletarPunto)
         {
-            contenido.Add(Boton("Elegir en el mapa", () => OperacionBaseDatos.EjecutarAsync(async () =>
+            var elegirMapa = Boton("Elegir en el mapa", () => OperacionBaseDatos.EjecutarAsync(async () =>
                 await Navigation.PushModalAsync(new SelectorUbicacionPage(_punto, _territorio.ContextoMapa,
                     fila.PuedeConfirmarTerritorio, (punto, sugerencia) =>
                 {
@@ -80,11 +81,15 @@ internal sealed class CompletarUbicacionPage : ContentPage
                         _territorio.AplicarSugerencia(sugerencia);
                     _punto = punto;
                     estado.Text = "Punto seleccionado. Guarda para aplicar el cambio.";
-                }, solicitud.TerritorioConfirmado ? null : solicitud.ZonaHistorica)))));
+                }, solicitud.TerritorioConfirmado ? null : solicitud.ZonaHistorica))));
+            elegirMapa.Style = Estilo("NavigationAction");
+            SemanticProperties.SetDescription(elegirMapa,
+                "Seleccionar o ajustar el punto opcional de recogida en el mapa.");
+            contenido.Add(elegirMapa);
         }
         var scroll = new ScrollView { Content = contenido };
         contenido.Add(Boton("Guardar ubicación", GuardarAsync, principal: true));
-        Content = scroll;
+        Content = JornadasVisuales.Fondo(scroll);
 
         async Task GuardarAsync()
         {

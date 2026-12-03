@@ -6,6 +6,8 @@
              x:Class="ECORUTA_RAEE.Views.JornadaDetallePage" x:DataType="vm:JornadaRecoleccionViewModel"
              Title="Jornada" Shell.TabBarIsVisible="False" Shell.FlyoutBehavior="Disabled" Style="{StaticResource CanvasVisual}">
     <Grid Padding="{StaticResource ScreenInsets}" RowDefinitions="Auto,*,Auto" RowSpacing="{StaticResource SpaceInline}">
+        <Image Grid.RowSpan="3" Source="acceso_circuitos.png" Opacity="0.025" Aspect="AspectFill"
+               InputTransparent="True" AutomationProperties.IsInAccessibleTree="False" />
         <VerticalStackLayout Spacing="6">
             <views:FilaInformacionVisual IsVisible="{Binding MostrarPreparacion}" Titulo="{Binding DisponibilidadTotal.ZonaVisible}"
                                          Descripcion="{Binding DisponibilidadTotal.TipoAgrupacion}" Icono="calendario" />

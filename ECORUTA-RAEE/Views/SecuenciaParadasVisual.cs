@@ -60,7 +60,7 @@ public sealed class SecuenciaParadasVisual : CollectionView
             {
                 var principal = new Button
                 {
-                    Text = parada.Accion, Style = Estilo("AccionVisual"),
+                    Text = parada.Accion, Style = Estilo(EstiloAccion(parada.Accion)),
                     LineBreakMode = LineBreakMode.WordWrap,
                     Command = parada.Comando, CommandParameter = parada.Parametro
                 };
@@ -68,7 +68,7 @@ public sealed class SecuenciaParadasVisual : CollectionView
                 if (parada.ComandoSecundario is not null)
                     tarjeta.Add(new Button
                     {
-                        Text = parada.AccionSecundaria, Style = Estilo("QuietAction"),
+                        Text = parada.AccionSecundaria, Style = Estilo(EstiloAccion(parada.AccionSecundaria)),
                         LineBreakMode = LineBreakMode.WordWrap,
                         Command = parada.ComandoSecundario, CommandParameter = parada.Parametro
                     });
@@ -76,5 +76,17 @@ public sealed class SecuenciaParadasVisual : CollectionView
             Content = Fila(punto, Tarjeta(tarjeta));
             Margin = new Thickness(0, 0, 0, Espacio);
         }
+
+        private static string EstiloAccion(string? accion) => accion switch
+        {
+            "Cómo llegar" => "NavigationAction",
+            "Llamar" => "ContactAction",
+            "Contactar por WhatsApp" => "SuccessAction",
+            "Registrar recogida" => "SuccessAction",
+            "Registrar incidencia" or "No se pudo realizar la recogida" => "WarningAction",
+            "Confirmar recogida" => "SuccessAction",
+            "Reportar inconformidad" => "WarningAction",
+            _ => "AccionVisual"
+        };
     }
 }

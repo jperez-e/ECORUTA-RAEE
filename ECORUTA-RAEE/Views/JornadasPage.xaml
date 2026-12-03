@@ -6,8 +6,10 @@
              x:Class="ECORUTA_RAEE.Views.JornadasPage" x:DataType="vm:JornadasViewModel"
              Title="Jornadas" Style="{StaticResource CanvasVisual}">
     <Grid RowDefinitions="Auto,*" Padding="{StaticResource ScreenInsets}" RowSpacing="{StaticResource SpaceInline}">
+        <Image Grid.RowSpan="2" Source="acceso_circuitos.png" Opacity="0.025" Aspect="AspectFill"
+               InputTransparent="True" AutomationProperties.IsInAccessibleTree="False" />
         <VerticalStackLayout Spacing="{StaticResource SpaceInline}">
-            <views:SelectorSegmentadoVisual x:Name="Selector" />
+            <ContentView x:Name="SelectorHost" />
             <views:PanelExpandibleVisual x:Name="Filtros" Titulo="Filtros y criterios">
                 <views:PanelExpandibleVisual.Cuerpo>
                     <ScrollView MaximumHeightRequest="172">

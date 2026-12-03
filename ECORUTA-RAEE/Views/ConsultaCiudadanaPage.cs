@@ -29,7 +29,17 @@ internal sealed class ConsultaCiudadanaPage : ContentPage
         _confirmacion = confirmacion;
         Title = confirmacion ? "Solicitud registrada" : "Detalle de solicitud";
         Style = Estilo("CanvasVisual");
-        Content = _scroll = new ScrollView { Content = _contenido };
+        _scroll = new ScrollView { Content = new VerticalStackLayout
+        {
+            Padding = MargenPantalla,
+            Spacing = EspacioGrupo,
+            Children =
+            {
+                new Border { Style = Estilo("CabeceraVisual"), Content = Texto("Seguimiento de tu recogida", "HeroTitle") },
+                _contenido
+            }
+        } };
+        Content = JornadasVisuales.Fondo(_scroll);
         _contenido.Add(_aviso);
     }
 
@@ -148,44 +158,92 @@ internal sealed class ConsultaCiudadanaPage : ContentPage
             _contenido.Add(Tarjeta(
                 new EncabezadoSeccionVisual { Titulo = "¿Recogieron tus equipos?", Descripcion = "Confirma si recibiste el servicio." },
                 Boton("Confirmar recogida", () => ResponderAsync(fila, jornada, confirmar: true), true),
-                Boton("Reportar inconformidad", () => ResponderAsync(fila, jornada, confirmar: false))));
+                BotonAdvertencia("Reportar inconformidad", () => ResponderAsync(fila, jornada, confirmar: false))));
         }
         if (fila.Intentos.Count == 0)
             return;
         _contenido.Add(new EncabezadoSeccionVisual { Titulo = "Seguimiento de la recogida" });
-        _contenido.Add(Tarjeta(new FilaInformacionVisual { Titulo = "Solicitud registrada", Icono = "panel",
-            Descripcion = fila.Solicitud.FechaRegistro.ToString("g") }));
+        var hitos = new List<(string Titulo, string Detalle, bool Atencion)>
+        {
+            ("Solicitud registrada", fila.Solicitud.FechaRegistro.ToString("g"), false)
+        };
         foreach (var intento in fila.Intentos)
         {
-            var eventos = new List<View>
-            {
-                new FilaInformacionVisual { Titulo = intento.EstadoJornada == JornadaRecoleccion.Cancelada
-                    ? "Programación cancelada" : "Fecha programada",
-                    Descripcion = $"{intento.FechaProgramada:d} · {intento.Recolector ?? "Pendiente de asignación"}", Icono = "calendario" }
-            };
-            var hitos = new List<(long Utc, string Titulo, string? Detalle)>();
+            hitos.Add((intento.EstadoJornada == JornadaRecoleccion.Cancelada ? "Programación cancelada" : "Fecha programada",
+                $"{intento.FechaProgramada:d} · {intento.Recolector ?? "Pendiente de asignación"}",
+                intento.EstadoJornada == JornadaRecoleccion.Cancelada));
+            var eventosIntento = new List<(long Utc, string Titulo, string? Detalle)>();
             if (intento.InicioUtc is long inicio)
-                hitos.Add((inicio, "Jornada iniciada", null));
+                eventosIntento.Add((inicio, "Jornada iniciada", null));
             if (intento.FechaUtc is long resultado)
-                hitos.Add((resultado, intento.Tipo == "Recogida" ? "Recogida registrada" : "Incidencia registrada", intento.Motivo));
+                eventosIntento.Add((resultado, intento.Tipo == "Recogida" ? "Recogida registrada" : "Incidencia registrada", intento.Motivo));
             if (intento.FechaRespuestaUtc is long respuesta)
-                hitos.Add((respuesta, intento.Respuesta == "Confirmacion" ? "Recogida confirmada" : "Inconformidad reportada", intento.DescripcionCiudadana));
+                eventosIntento.Add((respuesta, intento.Respuesta == "Confirmacion" ? "Recogida confirmada" : "Inconformidad reportada", intento.DescripcionCiudadana));
             if (intento.FinUtc is long fin)
-                hitos.Add((fin, "Jornada finalizada", null));
+                eventosIntento.Add((fin, "Jornada finalizada", null));
             if (intento.FechaResolucionUtc is long resolucion)
-                hitos.Add((resolucion, intento.Resolucion == "Reprogramar" ? "Nueva programación autorizada" : "Caso cerrado sin recogida confirmada",
+                eventosIntento.Add((resolucion, intento.Resolucion == "Reprogramar" ? "Nueva programación autorizada" : "Caso cerrado sin recogida confirmada",
                     intento.Justificacion));
-            eventos.AddRange(hitos.OrderBy(h => h.Utc).Select(h => Evento(h.Titulo, h.Utc, h.Detalle)));
-            _contenido.Add(Tarjeta(eventos.ToArray()));
+            hitos.AddRange(eventosIntento.OrderBy(h => h.Utc).Select(h => (h.Titulo,
+                string.Join(" · ", new[] { FechaLocal(h.Utc), h.Detalle }.Where(x => !string.IsNullOrWhiteSpace(x))),
+                h.Titulo.Contains("incidencia", StringComparison.OrdinalIgnoreCase)
+                    || h.Titulo.Contains("inconformidad", StringComparison.OrdinalIgnoreCase)
+                    || h.Titulo.Contains("cerrado", StringComparison.OrdinalIgnoreCase))));
         }
+        _contenido.Add(Tarjeta(CrearLineaSeguimiento(hitos)));
     }
 
-    private static View Evento(string titulo, long utc, string? descripcion) => new FilaInformacionVisual
+    private static Button BotonAdvertencia(string texto, Func<Task> accion)
     {
-        Titulo = titulo, Icono = "reloj",
-        Descripcion = string.Join(" · ", new[] { new DateTime(utc, DateTimeKind.Utc).ToLocalTime().ToString("g"), descripcion }
-            .Where(x => !string.IsNullOrWhiteSpace(x)))
-    };
+        var boton = Boton(texto, accion);
+        boton.Style = Estilo("WarningAction");
+        return boton;
+    }
+
+    private static View CrearLineaSeguimiento(IReadOnlyList<(string Titulo, string Detalle, bool Atencion)> hitos)
+    {
+        var linea = new VerticalStackLayout { Spacing = 0 };
+        for (int i = 0; i < hitos.Count; i++)
+        {
+            var (titulo, detalle, atencion) = hitos[i];
+            var marcador = new VerticalStackLayout
+            {
+                WidthRequest = 20, HorizontalOptions = LayoutOptions.Center, Spacing = 0,
+                Children =
+                {
+                    new Border
+                    {
+                        WidthRequest = 12, HeightRequest = 12, Padding = 0, StrokeThickness = 0,
+                        StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 6 },
+                        BackgroundColor = ColorRecurso(atencion ? "SemanticAmberTrack" : "AccentGreen"),
+                        HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Start
+                    }
+                }
+            };
+            if (i < hitos.Count - 1)
+            {
+                var conector = new BoxView
+                {
+                    WidthRequest = 2, HeightRequest = 28, HorizontalOptions = LayoutOptions.Center
+                };
+                conector.SetAppThemeColor(BoxView.ColorProperty, ColorRecurso("BorderColor"), ColorRecurso("NightBorder"));
+                marcador.Add(conector);
+            }
+            var texto = new VerticalStackLayout
+            {
+                Spacing = 3, Padding = new Thickness(4, 0, 0, 12),
+                Children = { Texto(titulo, "VisualLabelStrong"), Texto(detalle, "VisualCaption") }
+            };
+            var fila = new Grid { ColumnDefinitions = { new(GridLength.Auto), new(GridLength.Star) }, ColumnSpacing = 10 };
+            fila.Add(marcador, 0, 0);
+            fila.Add(texto, 1, 0);
+            linea.Add(fila);
+        }
+        SemanticProperties.SetDescription(linea, "Línea de seguimiento con hitos persistidos de la solicitud");
+        return linea;
+    }
+
+    private static string FechaLocal(long ticks) => new DateTime(ticks, DateTimeKind.Utc).ToLocalTime().ToString("g");
 
     private async Task ResponderAsync(SolicitudCiudadana fila, int jornada, bool confirmar)
     {

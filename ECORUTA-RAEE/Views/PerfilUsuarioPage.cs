@@ -16,7 +16,7 @@ internal sealed class PerfilUsuarioPage : ContentPage
         _salir = salir;
         Title = "Mi perfil";
         Style = Estilo("CanvasVisual");
-        Content = new ScrollView { Content = _contenido };
+        Content = JornadasVisuales.Fondo(new ScrollView { Content = _contenido });
     }
 
     protected override void OnAppearing()
@@ -28,6 +28,12 @@ internal sealed class PerfilUsuarioPage : ContentPage
 
         _mostrada = usuario;
         _contenido.Children.Clear();
+        _contenido.Add(new Border { Style = Estilo("CabeceraVisual"),
+            Content = new VerticalStackLayout
+            {
+                Spacing = 5,
+                Children = { Texto("Tu cuenta EcoRuta", "HeroTitle"), Texto("Perfil, seguridad y preferencias", "HeroSupporting") }
+            } });
         if (usuario is null)
             _contenido.Add(Tarjeta(Texto("La sesión ha vencido.")));
         else
@@ -46,7 +52,15 @@ internal sealed class PerfilUsuarioPage : ContentPage
             avatar.SetAppThemeColor(BackgroundColorProperty, ColorRecurso("SuccessBackground"), ColorRecurso("NightRaised"));
             var nombre = Texto(usuario.Nombre, "PageTitle");
             SemanticProperties.SetHeadingLevel(nombre, SemanticHeadingLevel.Level1);
-            var identidad = new VerticalStackLayout { Spacing = 4, Children = { nombre, Texto(usuario.Rol.ToString(), "VisualCaption") } };
+            var rol = new Border
+            {
+                Padding = new Thickness(10, 4), StrokeThickness = 0,
+                StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 12 },
+                Content = Texto(usuario.Rol.ToString(), "VisualLabelStrong")
+            };
+            rol.SetAppThemeColor(BackgroundColorProperty, ColorRecurso("SuccessBackground"), ColorRecurso("NightRaised"));
+            ((Label)rol.Content).SetAppThemeColor(Label.TextColorProperty, ColorRecurso("PrimaryGreen"), ColorRecurso("NightGreen"));
+            var identidad = new VerticalStackLayout { Spacing = 8, Children = { nombre, rol } };
             var resumen = Tarjeta(DisenoVisual.Fila(avatar, identidad));
             resumen.Style = Estilo("ElevatedCard");
             _contenido.Add(resumen);

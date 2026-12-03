@@ -6,7 +6,9 @@
              Shell.TabBarIsVisible="False" Shell.FlyoutBehavior="Disabled" Style="{StaticResource CanvasVisual}">
     <ScrollView x:Name="Formulario">
         <VerticalStackLayout Padding="{StaticResource ScreenInsets}" Spacing="{StaticResource SpaceGroup}">
-            <views:EncabezadoSeccionVisual Titulo="Datos del equipo" />
+            <Border Style="{StaticResource CabeceraVisual}" Padding="14,10">
+                <Label Text="{Binding TituloFormulario}" Style="{StaticResource HeroTitle}" FontSize="22" />
+            </Border>
             <Border Style="{StaticResource TarjetaVisual}">
                 <VerticalStackLayout Spacing="{StaticResource SpaceInline}" IsEnabled="{Binding FormularioDisponible}">
                     <Label Text="Solicitud de recogida *" Style="{StaticResource FieldLabel}" />

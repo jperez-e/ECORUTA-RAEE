@@ -31,10 +31,17 @@ internal sealed class SelectorRecolectorPage : ContentPage
         SemanticProperties.SetDescription(_buscar, "Buscar recolector activo por nombre");
         SemanticProperties.SetDescription(_motivo, "Motivo de reasignación");
         var cabecera = new VerticalStackLayout { Spacing = EspacioGrupo,
-            Children = { new EncabezadoSecundario(Title, () => _ocupada ? Task.CompletedTask : Navigation.PopModalAsync()), _buscar } };
+            Children =
+            {
+                JornadasVisuales.Encabezado("Equipo de recogida", "Elige una cuenta activa para esta jornada."),
+                new EncabezadoSecundario(Title, () => _ocupada ? Task.CompletedTask : Navigation.PopModalAsync()),
+                new MarcoCampo { Content = _buscar }
+            } };
         if (jornada is not null)
-            cabecera.Add(Texto($"{jornada.ZonaVisible} · {jornada.FechaProgramada:dd/MM/yyyy}", "VisualLabelStrong"));
-        var pie = new VerticalStackLayout { Spacing = EspacioGrupo, Children = { _resumen, _aviso } };
+            cabecera.Add(Tarjeta(
+                new FilaInformacionVisual { Titulo = jornada.ZonaVisible, Descripcion = "Municipio de la jornada", Icono = "punto" },
+                new FilaInformacionVisual { Titulo = jornada.FechaProgramada.ToString("dd/MM/yyyy"), Descripcion = "Fecha de recogida", Icono = "calendario" }));
+        var pie = new VerticalStackLayout { Spacing = EspacioGrupo, Children = { Tarjeta(_resumen, _aviso) } };
         if (reasignar)
         {
             _motivo.MinimumHeightRequest = 48;
@@ -47,12 +54,20 @@ internal sealed class SelectorRecolectorPage : ContentPage
         contenido.Add(cabecera);
         contenido.Add(_lista, row: 1);
         contenido.Add(pie, row: 2);
-        Content = contenido;
+        Content = JornadasVisuales.Fondo(contenido);
         _lista.ItemTemplate = new DataTemplate(() =>
         {
+            var icono = Icono("persona", 30);
+            icono.VerticalOptions = LayoutOptions.Center;
             var nombre = Texto("", "VisualLabelStrong");
-            nombre.SetBinding(Label.TextProperty, nameof(RecolectorDisponible.Etiqueta));
-            return Tarjeta(nombre);
+            nombre.SetBinding(Label.TextProperty, nameof(RecolectorDisponible.Nombre));
+            var carga = Texto("", "VisualCaption");
+            carga.SetBinding(Label.TextProperty, new Binding(nameof(RecolectorDisponible.Jornadas), stringFormat: "{0} jornadas en esta fecha"));
+            var detalle = new VerticalStackLayout { Spacing = 3, Children = { nombre, carga } };
+            var fila = new Grid { ColumnDefinitions = { new(GridLength.Auto), new(GridLength.Star) }, ColumnSpacing = 12 };
+            fila.Add(icono, 0, 0);
+            fila.Add(detalle, 1, 0);
+            return Tarjeta(fila);
         });
         _lista.EmptyView = Texto("No hay recolectores activos que coincidan.");
         _buscar.TextChanged += (_, _) => Filtrar();

@@ -7,14 +7,19 @@
     x:Class="ECORUTA_RAEE.Views.SelectorUbicacionPage"
     Title="Seleccionar ubicación">
     <Grid Padding="{StaticResource ScreenInsets}" RowDefinitions="Auto,*,Auto" RowSpacing="7" SafeAreaEdges="SoftInput">
+        <Image Grid.RowSpan="3" Source="acceso_circuitos.png" Opacity="0.018" Aspect="AspectFill"
+               InputTransparent="True" AutomationProperties.IsInAccessibleTree="False" />
         <VerticalStackLayout Spacing="6">
             <views:EncabezadoSecundario Titulo="Seleccionar ubicación" Volver="Volver_Clicked" />
-            <views:MarcoCampo>
-                <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6">
-                    <Image Source="ui_buscar.png" WidthRequest="20" HeightRequest="20"
-                           VerticalOptions="Center" InputTransparent="True" />
+            <views:MarcoCampo Padding="4,0">
+                <Grid ColumnDefinitions="48,*,Auto,Auto" ColumnSpacing="0">
+                    <ImageButton Source="ui_buscar.png" Clicked="Buscar_Clicked" Style="{StaticResource VisualIconButton}"
+                                 WidthRequest="48" HeightRequest="48" Padding="0" BackgroundColor="Transparent"
+                                 CornerRadius="0" HorizontalOptions="Center" VerticalOptions="Center"
+                                 SemanticProperties.Description="Buscar dirección" />
                     <Entry Grid.Column="1" x:Name="Consulta" Placeholder="Calle, sector o lugar"
                            Style="{StaticResource CampoVisual}" MaxLength="160"
+                           Margin="0" HorizontalTextAlignment="Start"
                            ReturnType="Search" Completed="Buscar_Clicked" TextChanged="Consulta_TextChanged"
                            SemanticProperties.Description="Dirección a buscar en República Dominicana" />
                     <ActivityIndicator Grid.Column="2" x:Name="BuscandoDireccion" WidthRequest="22"
@@ -40,10 +45,13 @@
                 <Label Text="Mapa no disponible" Style="{StaticResource TituloVisual}"
                        HorizontalTextAlignment="Center" VerticalOptions="Center" />
             </Border>
-            <Button x:Name="Gps" ImageSource="ui_gps.png" Clicked="Gps_Clicked"
+            <Button x:Name="Gps" ImageSource="ui_gps_blanco.png" Clicked="Gps_Clicked"
                     HorizontalOptions="End" VerticalOptions="End" Margin="0,0,12,26"
-                    Style="{StaticResource AccionVisual}" Padding="10" MinimumWidthRequest="48"
+                    Style="{StaticResource NavigationAction}" Padding="10" MinimumWidthRequest="48"
                     SemanticProperties.Description="Usar mi ubicación" IsEnabled="False" />
+            <Button x:Name="ReintentarMapa" Text="Reintentar mapa" Clicked="ReintentarMapa_Clicked"
+                    IsVisible="False" HorizontalOptions="Center" VerticalOptions="Center"
+                    Style="{StaticResource NavigationAction}" SemanticProperties.Description="Reintentar la carga del mapa" />
             <Border x:Name="PanelResultados" ZIndex="1" IsVisible="False" VerticalOptions="Start"
                     Padding="6" Style="{StaticResource TarjetaVisual}">
                 <ScrollView MaximumHeightRequest="205">
@@ -76,13 +84,15 @@
                             <Label Text="Punto de recogida" Style="{StaticResource VisualLabelStrong}" SemanticProperties.HeadingLevel="Level2" />
                             <Label x:Name="TerritorioActual" Style="{StaticResource TextoVisual}" />
                             <Label x:Name="Estado" Text="Abriendo el mapa…" Style="{StaticResource TextoVisual}" />
+                            <Label x:Name="Coordenadas" IsVisible="False" Style="{StaticResource VisualCaption}"
+                                   LineBreakMode="WordWrap" SemanticProperties.Description="Coordenadas del punto seleccionado" />
                         </VerticalStackLayout>
                         <ActivityIndicator Grid.Column="2" x:Name="GpsActividad" WidthRequest="22"
                                            IsVisible="False" IsRunning="False" VerticalOptions="Center"
                                            SemanticProperties.Description="Obteniendo tu ubicación" />
                     </Grid>
                     <Button x:Name="ConsultarZona" Text="Usar este punto" Clicked="ConsultarZona_Clicked"
-                            Style="{StaticResource PrincipalVisual}" IsEnabled="False" LineBreakMode="WordWrap" />
+                            Style="{StaticResource NavigationAction}" IsEnabled="False" LineBreakMode="WordWrap" />
                     <Button x:Name="ModoManual" Text="Usar punto sin consultar" Clicked="ModoManual_Clicked"
                             Style="{StaticResource QuietAction}" IsEnabled="False" LineBreakMode="WordWrap" />
                     <ActivityIndicator x:Name="BuscandoZona" IsVisible="False" IsRunning="False"
@@ -94,7 +104,7 @@
                                 Clicked="AplicarTerritorio_Clicked" Style="{StaticResource PrincipalVisual}"
                                 IsVisible="False" LineBreakMode="WordWrap" />
                         <Button x:Name="Confirmar" Text="Usar punto y mantener mi selección" Clicked="Confirmar_Clicked"
-                                Style="{StaticResource AccionVisual}" IsEnabled="False" LineBreakMode="WordWrap" />
+                                Style="{StaticResource SuccessAction}" IsEnabled="False" LineBreakMode="WordWrap" />
                         <Button Text="Revisar el punto" Clicked="RevisarPunto_Clicked"
                                 Style="{StaticResource QuietAction}" LineBreakMode="WordWrap" />
                     </VerticalStackLayout>

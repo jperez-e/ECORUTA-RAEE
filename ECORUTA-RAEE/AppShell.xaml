@@ -6,21 +6,21 @@
     FlyoutBehavior="Flyout"
     FlyoutHeaderBehavior="Scroll"
     FlyoutWidth="300"
-    FlyoutBackgroundColor="{AppThemeBinding Light={StaticResource CardBackground}, Dark={StaticResource NightSurface}}"
-    Shell.BackgroundColor="{AppThemeBinding Light={StaticResource CardBackground}, Dark={StaticResource NightSurface}}"
-    Shell.ForegroundColor="{AppThemeBinding Light={StaticResource PrimaryGreen}, Dark={StaticResource NightGreen}}"
-    Shell.TitleColor="{AppThemeBinding Light={StaticResource ForestGreen}, Dark={StaticResource NightInk}}"
+    FlyoutBackgroundColor="{AppThemeBinding Light={StaticResource BrandSurface}, Dark={StaticResource NightSurface}}"
+    Shell.BackgroundColor="{AppThemeBinding Light={StaticResource BrandInstitutional}, Dark={StaticResource NightSurface}}"
+    Shell.ForegroundColor="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource NightGreen}}"
+    Shell.TitleColor="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource NightInk}}"
     Shell.DisabledColor="{StaticResource DisabledText}"
     Shell.UnselectedColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource NightMuted}}"
-    Shell.TabBarBackgroundColor="{AppThemeBinding Light={StaticResource CardBackground}, Dark={StaticResource NightSurface}}"
-    Shell.TabBarForegroundColor="{AppThemeBinding Light={StaticResource PrimaryGreen}, Dark={StaticResource NightGreen}}"
-    Shell.TabBarTitleColor="{AppThemeBinding Light={StaticResource PrimaryGreen}, Dark={StaticResource NightGreen}}"
+    Shell.TabBarBackgroundColor="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource NightSurface}}"
+    Shell.TabBarForegroundColor="{AppThemeBinding Light={StaticResource BrandPrimary}, Dark={StaticResource NightGreen}}"
+    Shell.TabBarTitleColor="{AppThemeBinding Light={StaticResource BrandPrimary}, Dark={StaticResource NightGreen}}"
     Shell.TabBarUnselectedColor="{AppThemeBinding Light={StaticResource TextMuted}, Dark={StaticResource NightMuted}}"
     Shell.NavBarHasShadow="False">
 
     <Shell.FlyoutHeader>
         <Grid Padding="{StaticResource ScreenInsets}" RowSpacing="12"
-              RowDefinitions="Auto,Auto" BackgroundColor="{StaticResource ForestGreen}">
+              RowDefinitions="Auto,Auto" Background="{StaticResource BrandHeroGradient}">
             <Grid ColumnDefinitions="48,*" ColumnSpacing="12">
                 <Border WidthRequest="48" HeightRequest="48" StrokeThickness="0"
                         StrokeShape="RoundRectangle 14" BackgroundColor="{StaticResource PrimaryGreen}">

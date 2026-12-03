@@ -13,6 +13,7 @@ public partial class JornadasPage : ContentPage
     private const string EnCurso = "En curso";
     private const string Finalizadas = "Finalizadas";
     private readonly JornadasViewModel _viewModel = new();
+    private SelectorJornadasVisual Selector = null!;
     private int _primeraFila;
     private bool _listaCargada;
     private bool _visible;
@@ -23,8 +24,8 @@ public partial class JornadasPage : ContentPage
         InitializeComponent();
         BindingContext = _viewModel;
         Listado.ItemTemplate = new DataTemplate(() => new Fila(this));
-        Selector.Opciones = [Disponibilidad, Programadas, EnCurso, Finalizadas, Canceladas];
-        Selector.Seleccion = Disponibilidad;
+        Selector = new SelectorJornadasVisual([Disponibilidad, Programadas, EnCurso, Finalizadas, Canceladas], Disponibilidad);
+        SelectorHost.Content = Selector;
         FiltroRecolector.SelectedIndexChanged += (_, _) =>
         {
             if (_cargandoFiltro)
@@ -32,13 +33,10 @@ public partial class JornadasPage : ContentPage
             _primeraFila = 0;
             Mostrar();
         };
-        Selector.PropertyChanged += (_, e) =>
+        Selector.SeleccionCambiada += (_, _) =>
         {
-            if (e.PropertyName == nameof(SelectorSegmentadoVisual.Seleccion))
-            {
-                _primeraFila = 0;
-                Mostrar();
-            }
+            _primeraFila = 0;
+            Mostrar();
         };
         _viewModel.PropertyChanged += (_, e) =>
         {
@@ -104,6 +102,8 @@ public partial class JornadasPage : ContentPage
         }
 
         var cabecera = new VerticalStackLayout { Spacing = Espacio, Margin = new Thickness(0, 0, 0, Espacio) };
+        cabecera.Add(JornadasVisuales.Encabezado("Jornadas y recogidas",
+            seccion == Disponibilidad ? "Disponibilidad territorial y programación" : "Supervisa las jornadas por estado"));
         object[] filas;
         string vacio;
         if (seccion == Disponibilidad)

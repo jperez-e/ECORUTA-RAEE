@@ -245,7 +245,7 @@ public partial class SolicitudService
         if (actor.Rol == RolUsuario.Ciudadano && numeroPersonalizado.HasValue)
             throw new UnauthorizedAccessException("Solo Gestión puede personalizar el código.");
         if (actor.Rol == RolUsuario.Ciudadano && !nueva)
-            throw new UnauthorizedAccessException("El ciudadano solo puede completar la ubicaci?n de una solicitud existente.");
+            throw new UnauthorizedAccessException("El ciudadano solo puede completar la ubicación de una solicitud existente.");
         if ((original?.Id ?? 0) != solicitud.Id ||
             borrador.Any(e => !DatosEquipo.EsValido(e)) ||
             ids.Count != borrador.Count(e => e.Id != 0) ||

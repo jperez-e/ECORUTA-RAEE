@@ -5,10 +5,21 @@
              xmlns:vm="clr-namespace:ECORUTA_RAEE.ViewModels"
              x:Class="ECORUTA_RAEE.Views.EstadisticasPage" x:DataType="vm:EstadisticasViewModel"
              Title="Estadísticas" Style="{StaticResource CanvasVisual}">
-    <ScrollView>
+    <Grid>
+        <Image Source="acceso_circuitos.png" Aspect="AspectFill" Opacity="0.035"
+               InputTransparent="True" AutomationProperties.IsInAccessibleTree="False" />
+        <ScrollView>
         <VerticalStackLayout Padding="{StaticResource ScreenInsets}" Spacing="{StaticResource SpaceGroup}">
+            <Border Style="{StaticResource CabeceraVisual}">
+                <VerticalStackLayout Spacing="4">
+                    <Label Text="Dashboard ambiental" Style="{StaticResource HeroTitle}" />
+                    <Label Text="Actividad y disponibilidad de recogida" Style="{StaticResource HeroSupporting}" />
+                </VerticalStackLayout>
+            </Border>
             <ContentView x:Name="Resumen"/>
-            <views:FiltrosTerritorialesView x:Name="FiltroTerritorio" />
+            <Border Style="{StaticResource TarjetaVisual}">
+                <views:FiltrosTerritorialesView x:Name="FiltroTerritorio" />
+            </Border>
             <ContentView x:Name="NavegacionTerritorial" />
             <views:IndicadorCargaVisual Ocupado="{Binding Cargando}" Mensaje="Cargando estadísticas…" />
             <VerticalStackLayout IsVisible="{Binding TieneError}" Spacing="{StaticResource SpaceInline}">
@@ -18,5 +29,6 @@
             </VerticalStackLayout>
             <VerticalStackLayout x:Name="Detalle" IsVisible="{Binding TienePanel}" Spacing="{StaticResource SpaceGroup}" />
         </VerticalStackLayout>
-    </ScrollView>
+        </ScrollView>
+    </Grid>
 </ContentPage>

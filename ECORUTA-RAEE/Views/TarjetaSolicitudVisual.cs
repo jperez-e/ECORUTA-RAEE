@@ -9,15 +9,19 @@ internal static class TarjetaSolicitudVisual
     internal static Border Ciudadana(ResumenSolicitudCiudadana fila, INavigation navegacion)
     {
         bool confirmar = fila.EstadoCampo == "Recogida pendiente de confirmación";
-        var acciones = new List<View>
-        {
-            Boton(confirmar ? "Revisar recogida" : "Ver detalles",
-                () => navegacion.PushModalAsync(new ConsultaCiudadanaPage(fila)), confirmar)
-        };
+        var detalle = Boton(confirmar ? "Revisar recogida" : "Ver detalles",
+            () => navegacion.PushModalAsync(new ConsultaCiudadanaPage(fila)), principal: true);
+        detalle.ImageSource = "ui_informacion.png";
+        var acciones = new List<View> { detalle };
         if (fila.PuedeGestionarUbicacion)
-            acciones.Add(Boton(fila.PuedeCompletarPunto ? "Completar ubicación" : "Confirmar territorio",
-                () => navegacion.PushModalAsync(new CompletarUbicacionPage(fila.Solicitud.Id)), true));
-        return Crear(fila.Solicitud, fila.EstadoVisual, fila.Unidades, null, fila.FechaProgramada, acciones);
+        {
+            var ubicacion = Boton(fila.PuedeCompletarPunto ? "Completar ubicación" : "Confirmar territorio",
+                () => navegacion.PushModalAsync(new CompletarUbicacionPage(fila.Solicitud.Id)));
+            ubicacion.Style = Estilo("NavigationAction");
+            ubicacion.ImageSource = "ui_punto.png";
+            acciones.Add(ubicacion);
+        }
+        return Crear(fila.Solicitud, fila.EstadoVisual, fila.Unidades, fila.Registros, fila.FechaProgramada, acciones);
     }
 
     internal static Border Gestion(SolicitudGestion fila, Func<Task> detalle, Func<VisualElement, Task> opciones)
@@ -25,8 +29,11 @@ internal static class TarjetaSolicitudVisual
         var mas = new Button { Text = "Más", Style = Estilo("CompactAction"), ImageSource = "ui_mas.png" };
         SemanticProperties.SetDescription(mas, $"Más acciones de {fila.CodigoSolicitud}");
         mas.Clicked += async (_, _) => await opciones(mas);
+        var detalles = Boton("Ver detalles", detalle, principal: true);
+        detalles.ImageSource = "ui_informacion.png";
+        mas.Style = Estilo("QuietAction");
         return Crear(fila, fila.EstadoGestion, fila.Unidades, fila.RegistrosEquipos, fila.FechaProgramada,
-            [Boton("Ver detalles", detalle), mas], fila.ContactoVisible);
+            [detalles, mas], fila.ContactoVisible);
     }
 
     private static Border Crear(SolicitudRecoleccion solicitud, string estado, long unidades, int? registros,
@@ -34,15 +41,31 @@ internal static class TarjetaSolicitudVisual
     {
         var codigo = Texto(solicitud.CodigoSolicitud, "TituloVisual");
         SemanticProperties.SetHeadingLevel(codigo, SemanticHeadingLevel.Level2);
-        var textos = Distribuir(codigo, Estado(estado));
+        var estadoView = Estado(estado);
+        estadoView.MaximumWidthRequest = 170;
+        estadoView.HorizontalOptions = LayoutOptions.End;
+        var textos = new Grid
+        {
+            ColumnDefinitions = { new(GridLength.Star), new(GridLength.Auto) },
+            ColumnSpacing = Espacio
+        };
+        textos.Add(codigo, 0, 0);
+        textos.Add(estadoView, 1, 0);
         var tarjeta = new VerticalStackLayout { Spacing = Espacio, Children = { textos } };
-        var direccion = string.Join(" · ", new[] { solicitud.DireccionReferencia, contacto }.Where(s => !string.IsNullOrWhiteSpace(s)));
-        tarjeta.Add(new FilaInformacionVisual { Titulo = solicitud.LugarRecogida, Descripcion = direccion, Icono = "punto" });
-        tarjeta.Add(Distribuir(
-            MensajeVisual.Crear(ParadaCampo.UnidadesVisibles(unidades),
-                registros is int cantidad ? PresentacionTexto.Cantidad(cantidad, "registro de equipo", "registros de equipos") : "",
-                "equipo", TonoVisual.Neutro, compacto: true),
-            MensajeVisual.Crear($"{solicitud.PesoTotalEstimado:0.##} kg", "Peso estimado", "peso", TonoVisual.Neutro, compacto: true)));
+        tarjeta.Add(new FilaInformacionVisual
+        {
+            Titulo = "Sector y territorio", Descripcion = solicitud.LugarRecogida, Icono = "punto"
+        });
+        if (!string.IsNullOrWhiteSpace(solicitud.DireccionReferencia))
+            tarjeta.Add(new FilaInformacionVisual { Titulo = "Dirección de referencia", Descripcion = solicitud.DireccionReferencia, Icono = "punto" });
+        if (!string.IsNullOrWhiteSpace(contacto))
+            tarjeta.Add(new FilaInformacionVisual { Titulo = contacto, Icono = "telefono" });
+        var registrosTexto = registros is int cantidad
+            ? PresentacionTexto.Cantidad(cantidad, "registro de equipo", "registros de equipos")
+            : "";
+        var unidadesMetrica = Metrica("Unidades físicas", "equipo", unidades.ToString("N0"), "azul", registrosTexto);
+        var pesoMetrica = Metrica("Peso estimado", "peso", $"{solicitud.PesoTotalEstimado:0.##} kg", "violeta");
+        tarjeta.Add(Distribuir(unidadesMetrica, pesoMetrica));
         if (fecha is { } programada)
         {
             string etiqueta = estado == "Pendiente de reprogramación" ? "Último intento" : "Fecha programada";

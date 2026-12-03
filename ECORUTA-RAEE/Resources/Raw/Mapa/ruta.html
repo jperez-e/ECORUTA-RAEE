@@ -8,14 +8,17 @@
   <style>
     /*LEAFLET_CSS*/
     html,body,#mapa{height:100%;margin:0}
-    body{font-family:system-ui,sans-serif;background:#e7f0e9;color:#123d2b}
-    .parada{display:grid;place-items:center;border:2px solid white;border-radius:50%;background:#176b3a;
-      color:white;font-weight:bold;box-shadow:0 1px 5px #123d2b88}
+    body{font-family:system-ui,sans-serif;background:#f0f7f3;color:#123d2b}
+    .parada{display:grid;place-items:center;box-sizing:border-box;border:2px solid white;border-radius:50%;
+      background:#16834b;color:white;font:700 13px/1 system-ui,sans-serif;
+      box-shadow:0 2px 8px #092e2480,0 0 0 3px #16834b30}
+    .parada span{display:grid;place-items:center;width:100%;height:100%}
     #estado{position:absolute;z-index:900;top:10px;left:57px;right:10px;background:white;
-      padding:6px 8px;border-radius:8px;font-size:12px;pointer-events:none}
+      border:1px solid #d6e5dc;padding:8px 10px;border-radius:12px;font-size:13px;line-height:1.35;
+      box-shadow:0 4px 16px #092e2422;pointer-events:none}
     #estado:empty{display:none}
     .detalle{overflow-wrap:anywhere}
-    .leaflet-control-attribution{background:white!important}
+    .leaflet-control-attribution{background:white!important;color:#123d2b;border-radius:7px 0 0 0}
   </style>
 </head>
 <body>

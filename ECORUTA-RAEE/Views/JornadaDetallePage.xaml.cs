@@ -144,7 +144,8 @@ public partial class JornadaDetallePage : ContentPage, IQueryAttributable
         const string titulo = "Historial operativo";
         var pagina = new ContentPage { Title = titulo, Style = Estilo("CanvasVisual") };
         var lista = new VerticalStackLayout { Padding = MargenPantalla, Spacing = EspacioGrupo,
-            Children = { new EncabezadoSecundario(titulo, () => pagina.Navigation.PopModalAsync()) } };
+            Children = { new EncabezadoSecundario(titulo, () => pagina.Navigation.PopModalAsync()),
+                JornadasVisuales.Encabezado("Actividad de la jornada", jornada.ZonaVisible) } };
         lista.Add(Tarjeta(Texto("Inicio", "VisualLabelStrong"), Texto($"{progreso.InicioLocal:g} · {jornada.Responsable?.Recolector}")));
         var codigos = jornada.Solicitudes.ToDictionary(s => s.Id, s => s.CodigoSolicitud);
         foreach (var resultado in jornada.Resultados.Values.OrderBy(r => r.FechaUtc).ThenBy(r => r.SolicitudId))
@@ -154,7 +155,7 @@ public partial class JornadaDetallePage : ContentPage, IQueryAttributable
         }
         if (progreso.FinLocal is DateTime fin)
             lista.Add(Tarjeta(Texto("Finalización", "VisualLabelStrong"), Texto($"{fin:g} · {jornada.Responsable?.Recolector}")));
-        pagina.Content = new ScrollView { Content = lista };
+        pagina.Content = JornadasVisuales.Fondo(new ScrollView { Content = lista });
         return AbrirAsync(pagina);
     }
 
@@ -171,7 +172,8 @@ public partial class JornadaDetallePage : ContentPage, IQueryAttributable
         var selector = Boton("Elegir recolector", () => AbrirAsync(new SelectorRecolectorPage(_viewModel.Recolectores,
             r => _viewModel.Recolector = r, seleccion: _viewModel.Recolector)));
         selector.SetBinding(IsEnabledProperty, new Binding(nameof(_viewModel.HayRecolectores), source: _viewModel));
-        return Tarjeta(Texto("Fecha de recogida", "FieldLabel"), new MarcoCampo { Content = fecha },
+        return Tarjeta(new EncabezadoSeccionVisual { Titulo = "Programación" },
+            Texto("Fecha de recogida", "FieldLabel"), new MarcoCampo { Content = fecha },
             new EncabezadoSeccionVisual { Titulo = "Recolector responsable" }, elegido, aviso, selector,
             Boton("Gestionar recolectores", () => AbrirAsync(new RecolectoresPage(modal: true))));
     }
@@ -193,7 +195,8 @@ public partial class JornadaDetallePage : ContentPage, IQueryAttributable
         const string titulo = "Historial de responsables";
         var pagina = new ContentPage { Title = titulo, Style = Estilo("CanvasVisual") };
         var lista = new VerticalStackLayout { Padding = MargenPantalla, Spacing = EspacioGrupo,
-            Children = { new EncabezadoSecundario(titulo, () => pagina.Navigation.PopModalAsync()) } };
+            Children = { new EncabezadoSecundario(titulo, () => pagina.Navigation.PopModalAsync()),
+                JornadasVisuales.Encabezado("Cambios de responsable", jornada.ZonaVisible) } };
         if (historial.Count == 0)
             lista.Add(Texto("Todavía no hay asignaciones registradas."));
         foreach (var cambio in historial)
@@ -203,7 +206,7 @@ public partial class JornadaDetallePage : ContentPage, IQueryAttributable
                     "VisualLabelStrong"),
                 Texto($"{fecha:g} · Gestor: {cambio.Gestor}"), Texto(cambio.Motivo ?? "Asignación inicial")));
         }
-        pagina.Content = new ScrollView { Content = lista };
+        pagina.Content = JornadasVisuales.Fondo(new ScrollView { Content = lista });
         await AbrirAsync(pagina);
     }
 

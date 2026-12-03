@@ -7,19 +7,45 @@
              x:Name="PaginaMapa"
              x:DataType="models:MapaJornada"
              Title="Mapa de la jornada">
-    <Grid Padding="{StaticResource ScreenInsets}" RowDefinitions="Auto,3*,2*,Auto" RowSpacing="7">
-        <VerticalStackLayout Spacing="3">
-            <views:EncabezadoSecundario Titulo="{Binding Titulo}" Volver="Volver_Clicked" />
-            <Label Text="{Binding Estado}" Style="{StaticResource VisualLabelStrong}" />
-            <Label x:Name="ResumenParadas" Style="{StaticResource FieldLabel}" />
-            <Label Text="{Binding Metodo}" Style="{StaticResource VisualCaption}" />
-            <Label x:Name="Aviso" IsVisible="False" TextColor="{AppThemeBinding Light={StaticResource WarningText}, Dark={StaticResource NightAmber}}" />
-            <Label x:Name="EstadoMapa" Text="Cargando jornada…" Style="{StaticResource TextoVisual}" />
-            <views:IndicadorCargaVisual x:Name="CargandoMapa" Mensaje="Preparando el mapa…" />
+    <Grid Padding="{StaticResource ScreenInsets}" RowDefinitions="Auto,4*,1.2*,Auto" RowSpacing="7">
+        <VerticalStackLayout Spacing="5">
+            <Border Style="{StaticResource CabeceraVisual}" Padding="10,8">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                    <Button Text="‹" Clicked="Volver_Clicked" MinimumWidthRequest="48" MinimumHeightRequest="48"
+                            BackgroundColor="Transparent" TextColor="White" FontSize="30"
+                            SemanticProperties.Description="Volver al detalle de la jornada" />
+                    <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                        <Label Text="{Binding Titulo}" Style="{StaticResource HeroTitle}" FontSize="20" />
+                        <Label Text="{Binding Estado}" Style="{StaticResource HeroSupporting}" />
+                    </VerticalStackLayout>
+                </Grid>
+            </Border>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <Label x:Name="ResumenParadas" Style="{StaticResource VisualLabelStrong}" VerticalOptions="Center" />
+                <Label Grid.Column="1" Text="{Binding Metodo}" Style="{StaticResource VisualCaption}"
+                       VerticalOptions="Center" HorizontalTextAlignment="End" />
+            </Grid>
+            <Label x:Name="Aviso" IsVisible="False" LineBreakMode="WordWrap"
+                   TextColor="{AppThemeBinding Light={StaticResource WarningText}, Dark={StaticResource NightAmber}}" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <Label x:Name="EstadoMapa" Text="Cargando jornada…" Style="{StaticResource VisualCaption}" VerticalOptions="Center" />
+                <views:IndicadorCargaVisual Grid.Column="1" x:Name="CargandoMapa" Mensaje="Preparando mapa…" />
+            </Grid>
+            <Button x:Name="ReintentarMapa" Text="Reintentar carga" Clicked="ReintentarMapa_Clicked"
+                    IsVisible="False" Style="{StaticResource NavigationAction}" />
         </VerticalStackLayout>
         <WebView x:Name="Mapa" Grid.Row="1" Navigating="Mapa_Navigating" SemanticProperties.Hint="También puedes consultar las paradas en el listado debajo del mapa."
                  UserAgent="EcoRuta-RAEE/1.0 (INF-4316; MAUI Android)" />
         <CollectionView Grid.Row="2" ItemsSource="{Binding Paradas}" SelectionMode="None">
+            <CollectionView.Header>
+                <Border Style="{StaticResource PanelVisual}" Padding="10,8" Margin="0,0,0,6">
+                    <VerticalStackLayout Spacing="2">
+                        <Label Text="Paradas de la jornada" Style="{StaticResource VisualLabelStrong}" />
+                        <Label Text="Los tramos mostrados son líneas rectas aproximadas, no recorridos por carretera."
+                               Style="{StaticResource VisualCaption}" />
+                    </VerticalStackLayout>
+                </Border>
+            </CollectionView.Header>
             <CollectionView.EmptyView>
                 <views:MensajeVisual Titulo="Sin solicitudes para mostrar" Icono="punto" />
             </CollectionView.EmptyView>
@@ -33,13 +59,13 @@
                             <Button Text="Centrar en el mapa" Clicked="Parada_Clicked" CommandParameter="{Binding .}"
                                     IsVisible="{Binding Ubicada}"
                                     IsEnabled="{Binding Source={x:Reference PaginaMapa}, Path=MapaListo, x:DataType=views:MapaJornadaPage}"
-                                    Style="{StaticResource AccionVisual}" />
+                                    Style="{StaticResource NavigationAction}" />
                         </VerticalStackLayout>
                     </Border>
                 </DataTemplate>
             </CollectionView.ItemTemplate>
         </CollectionView>
         <Button x:Name="Todas" Grid.Row="3" Text="Ver todas las paradas" Clicked="Todas_Clicked"
-                IsEnabled="False" Style="{StaticResource PrincipalVisual}" />
+                IsEnabled="False" Style="{StaticResource NavigationAction}" />
     </Grid>
 </ContentPage>

@@ -28,6 +28,11 @@ internal sealed class PerfilFormPage : ContentPage
         }, NavegacionCuenta.VolverAlLoginPorCambioDeClave);
 
         var campos = new VerticalStackLayout { Spacing = 8 };
+        campos.Add(new EncabezadoSeccionVisual
+        {
+            Titulo = cambiarClave ? "Protege tu cuenta" : "Información personal",
+            Descripcion = cambiarClave ? "Confirma tu clave actual y elige una nueva." : "Actualiza los datos permitidos de tu perfil."
+        });
         if (cambiarClave)
         {
             CamposCuenta.Agregar(campos, "Contraseña actual", nameof(_vm.Actual), nameof(_vm.ErrorActual), Keyboard.Default, 128, true, "ui_seguridad.png");
@@ -47,6 +52,7 @@ internal sealed class PerfilFormPage : ContentPage
         var guardar = new Button { Text = "Guardar cambios", Style = Estilo("PrincipalVisual"),
             Command = cambiarClave ? _vm.GuardarClaveCommand : _vm.GuardarPerfilCommand };
         var cancelar = Boton("Cancelar", ConfirmarSalidaAsync);
+        cancelar.Style = Estilo("QuietAction");
         campos.Add(guardar);
         campos.Add(cancelar);
 
@@ -61,14 +67,22 @@ internal sealed class PerfilFormPage : ContentPage
                 campos.IsEnabled = !_vm.Ocupado;
         };
 
-        Content = new ScrollView
+        var contenido = new ScrollView
         {
             Content = new VerticalStackLayout
             {
                 Padding = MargenPantalla, Spacing = EspacioGrupo,
-                Children = { new EncabezadoSecundario(Title, ConfirmarSalidaAsync), Tarjeta(campos), carga, aviso }
+                Children =
+                {
+                    new EncabezadoSecundario(Title, ConfirmarSalidaAsync),
+                    JornadasVisuales.Encabezado(cambiarClave ? "Seguridad de la cuenta" : "Tus datos",
+                        cambiarClave ? "El cambio conserva las protecciones actuales de sesión." : "Correo y contacto asociados a tu cuenta.",
+                        cambiarClave ? "seguridad" : "persona"),
+                    Tarjeta(campos), carga, aviso
+                }
             }
         };
+        Content = JornadasVisuales.Fondo(contenido);
     }
 
     private async Task ConfirmarSalidaAsync()

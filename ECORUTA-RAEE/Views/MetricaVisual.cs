@@ -46,13 +46,15 @@ public sealed class MetricaVisual : ContentView
     public MetricaVisual()
     {
         _valor.Style = TarjetasDemo.Estilo("MetricValue");
-        _valor.FontSize = 25;
+        _valor.FontSize = 27;
         _titulo.FontSize = 13;
         _descripcion.IsVisible = false;
         ColocarIcono(false);
         _tarjeta = TarjetasDemo.Tarjeta(_marca, _valor, _titulo, _descripcion);
-        _tarjeta.Padding = new Thickness(12, 10);
-        _tarjeta.StrokeThickness = 0;
+        _tarjeta.Padding = new Thickness(14, 12);
+        _tarjeta.StrokeThickness = 1;
+        _tarjeta.SetAppThemeColor(Border.StrokeProperty, TarjetasDemo.ColorRecurso("BorderColor"),
+            TarjetasDemo.ColorRecurso("NightBorder"));
         Content = _tarjeta;
         AplicarTono("verde");
     }

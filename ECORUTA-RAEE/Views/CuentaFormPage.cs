@@ -92,8 +92,24 @@ internal sealed class CuentaFormPage : ContentPage
         }
         else
         {
+            string detalle = modo switch
+            {
+                ModoCuenta.Inicial => "Configura el acceso administrativo de esta instalación.",
+                ModoCuenta.CrearRecolector => "Crea una cuenta para el trabajo de campo.",
+                ModoCuenta.EditarRecolector => "Actualiza los datos permitidos de la cuenta.",
+                _ => "Establece una nueva contraseña para esta cuenta."
+            };
+            string tituloVisual = modo switch
+            {
+                ModoCuenta.Inicial => "Acceso de administración",
+                ModoCuenta.CrearRecolector => "Acceso de campo",
+                ModoCuenta.EditarRecolector => "Datos de la cuenta",
+                _ => "Restablecimiento seguro"
+            };
+            string icono = modo == ModoCuenta.Inicial || modo == ModoCuenta.RestablecerRecolector ? "seguridad" : "persona";
+            pila.Add(JornadasVisuales.Encabezado(tituloVisual, detalle, icono));
             pila.Add(Tarjeta(campos));
-            Content = new ScrollView { Content = pila };
+            Content = JornadasVisuales.Fondo(new ScrollView { Content = pila });
         }
 
         void Agregar(string etiqueta, string propiedad, string errorPropiedad, Keyboard teclado, int limite, bool secreta = false)

@@ -27,8 +27,9 @@ internal sealed class JornadasCampoPage : ContentPage
         Title = historial ? "Jornadas finalizadas" : "Jornadas";
         Style = Estilo("CanvasVisual");
         _lista.ItemTemplate = new DataTemplate(() => new Fila(this));
-        _lista.Header = new EncabezadoSeccionVisual { Titulo = "Mis jornadas",
-            Descripcion = "Recogidas programadas a tu nombre.", Margin = new Thickness(0, 0, 0, 8) };
+        _lista.Header = JornadasVisuales.Encabezado(
+            historial ? "Historial de campo" : "Mis jornadas",
+            historial ? "Consulta tus jornadas finalizadas." : "Recogidas programadas y trabajo en curso.");
         _lista.Scrolled += (_, e) =>
         {
             if (e.FirstVisibleItemIndex >= 0)
@@ -40,7 +41,7 @@ internal sealed class JornadasCampoPage : ContentPage
             cabecera.Insert(0, new EncabezadoSecundario(Title, () => Navigation.PopModalAsync()));
         vista.Add(cabecera);
         vista.Add(_lista, row: 1);
-        Content = vista;
+        Content = JornadasVisuales.Fondo(vista);
     }
 
     protected override async void OnAppearing()

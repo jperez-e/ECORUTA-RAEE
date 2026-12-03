@@ -31,14 +31,31 @@ internal sealed class CasosRecogidaPage : ContentPage
         SemanticProperties.SetDescription(_estado, "Estado del caso");
         SemanticProperties.SetDescription(_carga, "Cargando casos");
         _codigo.SearchButtonPressed += async (_, _) => await AplicarFiltrosAsync();
-        Content = new ScrollView
+        _codigo.BackgroundColor = Colors.Transparent;
+        _codigo.SetAppThemeColor(SearchBar.TextColorProperty, ColorRecurso("TextPrimary"), ColorRecurso("NightInk"));
+        _codigo.SetAppThemeColor(SearchBar.PlaceholderColorProperty, ColorRecurso("TextMuted"), ColorRecurso("NightMuted"));
+        _tipo.SetAppThemeColor(Picker.TextColorProperty, ColorRecurso("TextPrimary"), ColorRecurso("NightInk"));
+        _tipo.SetAppThemeColor(Picker.TitleColorProperty, ColorRecurso("TextSecondary"), ColorRecurso("NightMuted"));
+        _estado.SetAppThemeColor(Picker.TextColorProperty, ColorRecurso("TextPrimary"), ColorRecurso("NightInk"));
+        _estado.SetAppThemeColor(Picker.TitleColorProperty, ColorRecurso("TextSecondary"), ColorRecurso("NightMuted"));
+        var filtros = Tarjeta(
+            new EncabezadoSeccionVisual { Titulo = "Buscar y filtrar", Descripcion = "Filtra los casos sin alterar su historial." },
+            new MarcoCampo { Content = _codigo },
+            DisenoVisual.Distribuir(new MarcoCampo { Content = _tipo }, new MarcoCampo { Content = _estado }),
+            Boton("Buscar casos", AplicarFiltrosAsync, true));
+        Content = JornadasVisuales.Fondo(new ScrollView
         {
             Content = new VerticalStackLayout
             {
                 Padding = MargenPantalla, Spacing = EspacioGrupo,
-                Children = { Tarjeta(_codigo, _tipo, _estado, Boton("Buscar casos", AplicarFiltrosAsync)), _carga, _casos }
+                Children =
+                {
+                    JornadasVisuales.Encabezado("Revisión de recogidas", "Incidencias, inconformidades y resoluciones administrativas.", "advertencia"),
+                    filtros,
+                    _carga, _casos
+                }
             }
-        };
+        });
     }
 
     protected override async void OnAppearing()
@@ -79,9 +96,17 @@ internal sealed class CasosRecogidaPage : ContentPage
                     _casos.Add(MensajeVisual.Crear("Sin casos para estos filtros", "", "listo", TonoVisual.Neutro));
                 foreach (var caso in resultado.Pagina.Registros)
                     _casos.Add(Tarjeta(
-                        new FilaInformacionVisual { Titulo = $"{caso.Codigo} · {caso.TipoCaso}", Icono = "advertencia",
-                            Descripcion = $"{PresentacionTexto.NombreTerritorial(caso.Zona)} · {caso.FechaProgramada:d}" },
-                        Texto(caso.Resolucion is null ? "Pendiente de revisión" : "Resuelto"),
+                        new EncabezadoSeccionVisual { Titulo = caso.Codigo, Descripcion = caso.TipoCaso },
+                        new FilaInformacionVisual { Titulo = PresentacionTexto.NombreTerritorial(caso.Zona), Icono = "punto",
+                            Descripcion = $"Jornada {caso.JornadaId} · {caso.FechaProgramada:d}" },
+                        MensajeVisual.Crear(caso.Resolucion switch
+                            {
+                                "Reprogramar" => "Autorizado para otro intento",
+                                "Cerrar" => "Cerrado sin recogida confirmada",
+                                _ => "Pendiente de revisión"
+                            }, caso.Recolector ?? "Sin responsable registrado", caso.Resolucion is null ? "reloj" : "listo",
+                            caso.Resolucion is null ? TonoVisual.Ambar : caso.Resolucion == "Reprogramar" ? TonoVisual.Azul : TonoVisual.Neutro,
+                            compacto: true),
                         Boton("Ver caso", () => MostrarCasoAsync(caso))));
                 if (resultado.Pagina.TotalPaginas > 1)
                 {
@@ -133,17 +158,23 @@ internal sealed class CasosRecogidaPage : ContentPage
                     ? "Nueva programación autorizada" : "Cerrado sin recogida confirmada",
                 Descripcion = $"{FechaLocal(resolucion)} · {caso.Gestor}" }, Texto(caso.Justificacion ?? "")));
         var pagina = new ContentPage { Title = "Detalle del caso", Style = Estilo("CanvasVisual"),
-            Content = new ScrollView { Content = detalle } };
+            Content = JornadasVisuales.Fondo(new ScrollView { Content = detalle }) };
         detalle.Insert(0, new EncabezadoSecundario("Detalle del caso", () => Navigation.PopModalAsync()));
         detalle.Add(Boton("Ver seguimiento de la solicitud",
             () => Navigation.PushModalAsync(new ConsultaCiudadanaPage(caso.SolicitudId))));
         if (caso.Resolucion is null)
         {
             if (caso.PuedeReprogramar)
-                detalle.Add(Boton("Autorizar reprogramación", () => ResolverAsync(pagina, caso, reprogramar: true), true));
+            {
+                var autorizar = Boton("Autorizar reprogramación", () => ResolverAsync(pagina, caso, reprogramar: true), true);
+                autorizar.Style = Estilo("NavigationAction");
+                detalle.Add(autorizar);
+            }
             else if (caso.TipoCaso != "Recogida sin propietario")
                 detalle.Add(Texto("Puedes autorizar otro intento cuando finalice la jornada."));
-            detalle.Add(Boton("Cerrar sin recogida confirmada", () => ResolverAsync(pagina, caso, reprogramar: false)));
+            var cerrar = Boton("Cerrar sin recogida confirmada", () => ResolverAsync(pagina, caso, reprogramar: false));
+            cerrar.Style = Estilo("WarningAction");
+            detalle.Add(cerrar);
         }
         _resolviendo = true;
         try { await Navigation.PushModalAsync(pagina); }

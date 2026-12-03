@@ -35,6 +35,7 @@ public partial class SelectorUbicacionPage : ContentPage
         _contexto = contexto;
         _puedeCambiarTerritorio = puedeCambiarTerritorio;
         _alConfirmar = alConfirmar;
+        MostrarCoordenadas(_inicial);
         EstadoBusquedaLabel.Text = MensajeInicialBusqueda;
         TerritorioActual.Text = contexto is not null ? $"Territorio seleccionado · {PresentacionTexto.NombreTerritorial(contexto.Nombre)}"
             : !string.IsNullOrWhiteSpace(zonaHistorica) ? $"Zona histórica · {zonaHistorica}"
@@ -43,10 +44,30 @@ public partial class SelectorUbicacionPage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
-        if (_iniciada)
-            return;
+#if ANDROID
+        bool temaClaro = Application.Current?.RequestedTheme != AppTheme.Dark;
+        if (Microsoft.Maui.ApplicationModel.Platform.CurrentActivity is MainActivity actividad)
+            actividad.AplicarContrasteBarras(iconosEstadoOscuros: temaClaro, iconosNavegacionOscuros: temaClaro);
+#endif
+        await CargarMapaAsync();
+    }
 
+    protected override void OnDisappearing()
+    {
+        base.OnDisappearing();
+#if ANDROID
+        if (Microsoft.Maui.ApplicationModel.Platform.CurrentActivity is MainActivity actividad)
+            actividad.RestaurarBarrasShell();
+#endif
+    }
+
+    private async Task CargarMapaAsync()
+    {
+        if (_iniciada || _cerrando)
+            return;
         _iniciada = true;
+        ReintentarMapa.IsVisible = false;
+        SinMapa.IsVisible = false;
         bool internet = Connectivity.Current.NetworkAccess == NetworkAccess.Internet;
         ActualizarBotones();
         if (!internet)
@@ -143,8 +164,20 @@ public partial class SelectorUbicacionPage : ContentPage
     private void MostrarMapaNoDisponible()
     {
         SinMapa.IsVisible = true;
+        ReintentarMapa.IsVisible = !_cerrando;
         Estado.Text = "No se pudo cargar el mapa. Puedes usar el GPS o volver al formulario.";
         ActualizarBotones();
+    }
+
+    private async void ReintentarMapa_Clicked(object? sender, EventArgs e)
+    {
+        if (_cerrando || _ocupada)
+            return;
+        ReintentarMapa.IsEnabled = false;
+        _iniciada = false;
+        _lista = false;
+        try { await CargarMapaAsync(); }
+        finally { ReintentarMapa.IsEnabled = true; }
     }
 
     private async Task CargarEncuadreAsync(ContextoTerritorialMapa contexto)
@@ -193,8 +226,16 @@ public partial class SelectorUbicacionPage : ContentPage
     private void PrepararPunto(PuntoRecogida punto)
     {
         _puntoPreparado = punto;
+        MostrarCoordenadas(punto);
         _sugerencia = null;
         PanelZona.IsVisible = false;
+    }
+
+    private void MostrarCoordenadas(PuntoRecogida? punto)
+    {
+        Coordenadas.IsVisible = punto is not null;
+        Coordenadas.Text = punto is null ? "" : FormattableString.Invariant(
+            $"Punto seleccionado · {punto.Latitud:F6}, {punto.Longitud:F6}");
     }
 
     private async void ConsultarZona_Clicked(object? sender, EventArgs e) => await RevisarPuntoAsync(consultar: true);
@@ -301,6 +342,7 @@ public partial class SelectorUbicacionPage : ContentPage
     private void AvisarPuntoCambiado(PuntoRecogida? punto)
     {
         _puntoPreparado = punto;
+        MostrarCoordenadas(punto);
         _sugerencia = null;
         PanelZona.IsVisible = false;
         Estado.Text = "El marcador cambió. Confirma el nuevo punto cuando esté listo.";

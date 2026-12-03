@@ -74,7 +74,9 @@ public partial class SolicitudesPage : ContentPage, IQueryAttributable
             return Navigation.PushModalAsync(new PanelAccionesVisual
             {
                 Title = $"Acciones · {fila.CodigoSolicitud}",
-                Descripcion = fila.EstadoGestion,
+                Descripcion = fila.ProtegidaPorHistorial
+                    ? $"{fila.EstadoGestion}. La edición y eliminación están bloqueadas por su historial de jornada; puedes consultar los equipos asociados."
+                    : fila.EstadoGestion,
                 Acciones = acciones,
                 RestaurarFoco = () => Dispatcher.Dispatch(() =>
                 {

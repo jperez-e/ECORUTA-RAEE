@@ -8,7 +8,12 @@
              Title="Residuos electrónicos" Style="{StaticResource CanvasVisual}">
     <Grid Padding="{StaticResource ScreenInsets}" RowDefinitions="Auto,*" RowSpacing="{StaticResource SpaceInline}">
         <VerticalStackLayout Spacing="{StaticResource SpaceInline}">
-            <views:MensajeVisual Titulo="{Binding TotalVisible}" Icono="equipo" />
+            <Border Style="{StaticResource CabeceraVisual}" Padding="14,10">
+                <VerticalStackLayout Spacing="3">
+                    <Label Text="Equipos electrónicos" Style="{StaticResource HeroTitle}" FontSize="22" />
+                    <Label Text="{Binding TotalVisible}" Style="{StaticResource HeroSupporting}" />
+                </VerticalStackLayout>
+            </Border>
             <Button Text="Agregar equipo" Command="{Binding NuevoResiduoCommand}" Style="{StaticResource PrincipalVisual}" />
             <views:MarcoCampo>
                 <SearchBar Placeholder="Buscar equipo" Text="{Binding TextoBusqueda, Mode=TwoWay}"

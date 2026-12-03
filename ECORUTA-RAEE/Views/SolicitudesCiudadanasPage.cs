@@ -62,7 +62,14 @@ internal sealed class SolicitudesCiudadanasPage : ContentPage
         {
             Spacing = 8,
             Margin = new Thickness(0, 0, 0, 8),
-            Children = { new MarcoCampo { Content = buscar }, filtros, rango, carga, error }
+            Children =
+            {
+                new Border { Style = Estilo("CabeceraVisual"), Content = new VerticalStackLayout
+                {
+                    Children = { Texto("Tus solicitudes", "HeroTitle"), Texto("Consulta el estado y coordina la recogida.", "HeroSupporting") }
+                } },
+                new MarcoCampo { Content = buscar }, filtros, rango, carga, error
+            }
         }, 0, 0);
         contenido.Add(_listado, 0, 1);
         contenido.Add(new ControlesPaginacion(), 0, 2);

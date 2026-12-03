@@ -39,7 +39,15 @@ public partial class MapaJornadaPage : ContentPage
             await RevalidarMapaCampoAsync();
             return;
         }
+        await CargarMapaAsync();
+    }
+
+    private async Task CargarMapaAsync()
+    {
+        if (_iniciada || _cerrando || _vida.IsCancellationRequested)
+            return;
         _iniciada = true;
+        ReintentarMapa.IsVisible = false;
 
         bool cambioDeJornada = false;
         bool consultada = await OperacionBaseDatos.EjecutarAsync(async () =>
@@ -72,6 +80,7 @@ public partial class MapaJornadaPage : ContentPage
         {
             EstadoMapa.Text = cambioDeJornada ? "La jornada o la parada cambió. Vuelve al detalle para actualizar."
                 : consultada ? "La jornada ya no existe." : "No se pudo consultar la jornada.";
+            ReintentarMapa.IsVisible = !consultada && !_consultaDeCampo;
             return;
         }
 
@@ -117,13 +126,27 @@ public partial class MapaJornadaPage : ContentPage
                 EstadoMapa.Text = datos.Paradas.Any(p => p.Orden.HasValue)
                     ? "Los números indican el orden guardado. Las líneas son tramos rectos."
                     : "Los marcadores identifican ubicaciones individuales.";
+            ReintentarMapa.IsVisible = false;
         }
         catch (OperationCanceledException) when (_vida.IsCancellationRequested) { }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or OperationCanceledException)
         {
             EstadoMapa.Text = "No se pudo mostrar el mapa. El listado sigue disponible.";
+            ReintentarMapa.IsVisible = !_vida.IsCancellationRequested;
         }
         finally { CargandoMapa.Ocupado = false; }
+    }
+
+    private async void ReintentarMapa_Clicked(object? sender, EventArgs e)
+    {
+        if (_cerrando || _vida.IsCancellationRequested || CargandoMapa.Ocupado)
+            return;
+        _lista = false;
+        Todas.IsEnabled = false;
+        Mapa.Source = new UrlWebViewSource { Url = Origen };
+        BindingContext = null;
+        _iniciada = false;
+        await CargarMapaAsync();
     }
 
     private static async Task<string> LeerAsync(string nombre, CancellationToken cancelar)

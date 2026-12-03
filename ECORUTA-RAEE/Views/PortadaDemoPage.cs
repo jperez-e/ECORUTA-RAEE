@@ -107,16 +107,30 @@ internal sealed class PortadaDemoPage : ContentPage
             RolUsuario.Gestor => ("Centro de operaciones", "Supervisa las solicitudes y organiza las jornadas de recogida."),
             _ => (nombre is null ? "Trabajo de campo" : $"Hola, {nombre}", "Consulta las jornadas de recogida disponibles.")
         };
-        var principal = Texto(titulo, "PageTitle");
-        SemanticProperties.SetHeadingLevel(principal, SemanticHeadingLevel.Level1);
-        var encabezado = new VerticalStackLayout { Spacing = 4, Children = { principal, Texto(detalle) } };
+        var encabezado = new VerticalStackLayout { Spacing = 4 };
         if (_perfil == RolUsuario.Ciudadano)
         {
-            var nueva = Boton("Nueva solicitud", () => NavegacionCuenta.AbrirNuevaSolicitudAsync(this), true);
+            var nueva = Boton("+ Nueva solicitud", () => NavegacionCuenta.AbrirNuevaSolicitudAsync(this), true);
+            nueva.Style = Estilo("HeroAction");
+            SemanticProperties.SetDescription(nueva, "Crear una nueva solicitud");
             nueva.Margin = new Thickness(0, Espacio, 0, 0);
             encabezado.Add(nueva);
         }
-        return encabezado;
+        return new Border
+        {
+            Style = Estilo("GreenHero"),
+            Content = new VerticalStackLayout
+            {
+                Spacing = Espacio,
+                Children =
+                {
+                    new Label { Text = "ECORUTA RAEE · GESTIÓN AMBIENTAL", Style = Estilo("HeroSupporting"), FontSize = 11 },
+                    new Label { Text = titulo, Style = Estilo("HeroTitle"), LineBreakMode = LineBreakMode.WordWrap },
+                    new Label { Text = detalle, Style = Estilo("HeroSupporting"), LineBreakMode = LineBreakMode.WordWrap },
+                    encabezado
+                }
+            }
+        };
     }
 
     private void MostrarSolicitudes()
@@ -230,7 +244,7 @@ internal sealed class PortadaDemoPage : ContentPage
             var proxima = campo.Proxima;
             _contenido.Add(new EncabezadoSeccionVisual { Titulo = "Próxima jornada" });
             if (proxima is null)
-                _contenido.Add(new MensajeVisual { Titulo = "Sin fechas pr?ximas", Icono = "calendario",
+                _contenido.Add(new MensajeVisual { Titulo = "Sin fechas próximas", Icono = "calendario",
                     Descripcion = "Puedes consultar las jornadas que aún figuran como programadas en el listado." });
             else
             {

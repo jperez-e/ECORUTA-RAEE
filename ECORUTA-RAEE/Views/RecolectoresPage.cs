@@ -22,7 +22,7 @@ internal sealed class RecolectoresPage : ContentPage
         {
             Spacing = EspacioGrupo, Children =
             {
-                new FilaInformacionVisual { Titulo = "Cuentas de trabajo de campo", Icono = "camion" },
+                JornadasVisuales.Encabezado("Equipo de recolección", "Administra las cuentas de acceso al trabajo de campo.", "camion"),
                 Boton("Nuevo recolector", () => Navigation.PushModalAsync(new CuentaFormPage(ModoCuenta.CrearRecolector)), true),
                 _carga
             }
@@ -31,7 +31,7 @@ internal sealed class RecolectoresPage : ContentPage
             acciones.Insert(0, new EncabezadoSecundario("Recolectores", () => Navigation.PopModalAsync()));
         estructura.Add(acciones);
         estructura.Add(_lista, row: 1);
-        Content = estructura;
+        Content = JornadasVisuales.Fondo(estructura);
     }
 
     protected override async void OnAppearing()
@@ -85,8 +85,11 @@ internal sealed class RecolectoresPage : ContentPage
         cambiarEstado.Style = Estilo(cuenta.Activo ? "DangerButton" : "AccionVisual");
         var editar = Boton("Editar datos", () => Navigation.PushModalAsync(new CuentaFormPage(ModoCuenta.EditarRecolector, cuenta)));
         editar.ImageSource = "ui_editar.png";
+        editar.Style = Estilo("QuietAction");
         var restablecer = Boton("Restablecer contraseña", () => Navigation.PushModalAsync(new CuentaFormPage(ModoCuenta.RestablecerRecolector, cuenta)));
         restablecer.ImageSource = "ui_seguridad.png";
+        restablecer.Style = Estilo("AccionVisual");
+        cambiarEstado.LineBreakMode = LineBreakMode.WordWrap;
         var tarjeta = Tarjeta(
             new FilaInformacionVisual { Titulo = cuenta.Nombre, Descripcion = cuenta.Correo, Icono = "persona" },
             MensajeVisual.Crear(cuenta.Activo ? "Cuenta activa" : "Cuenta desactivada", "",
