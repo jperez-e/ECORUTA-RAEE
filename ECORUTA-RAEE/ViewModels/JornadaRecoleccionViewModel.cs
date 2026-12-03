@@ -16,6 +16,7 @@ internal partial class JornadaRecoleccionViewModel : ObservableObject
     private bool _seleccionEnLote;
     private int _consultaRecolectores;
     private IReadOnlyDictionary<int, long> _unidades = new Dictionary<int, long>();
+    private TaskCompletionSource? _operacionEnCurso;
 
     [ObservableProperty] private ZonaDisponible? disponibilidadTotal;
     [ObservableProperty] private long unidadesSeleccionadas;
@@ -234,23 +235,32 @@ internal partial class JornadaRecoleccionViewModel : ObservableObject
     });
 
     [RelayCommand]
-    private Task PlanificarRuta() => EjecutarAsync(async () =>
+    private async Task PlanificarRuta()
     {
-        if (Jornada is not { Estado: JornadaRecoleccion.Programada } jornada)
-            return;
+        // Al cerrar PanelAccionesVisual, OnAppearing puede iniciar una recarga
+        // justo antes de que el panel invoque este comando. Esperamos esa carga
+        // para no descartar la acciÃ³n por Ocupado.
+        while (Ocupado && _operacionEnCurso is { } operacion)
+            await operacion.Task;
 
-        var actualizada = await JornadaService.Instancia.GenerarRutaAsync(jornada.Id);
-        if (actualizada is null)
+        await EjecutarAsync(async () =>
         {
-            await CargarAsync();
-            Mensaje = "La jornada ya no tiene solicitudes disponibles para planificar.";
-            return;
-        }
+            if (Jornada is not { Estado: JornadaRecoleccion.Programada } jornada)
+                return;
 
-        Mensaje = string.Empty;
-        await CargarAsync();
-        Confirmacion = "Orden sugerido guardado.";
-    });
+            var actualizada = await JornadaService.Instancia.GenerarRutaAsync(jornada.Id);
+            if (actualizada is null)
+            {
+                await CargarAsync();
+                Mensaje = "La jornada ya no tiene solicitudes disponibles para planificar.";
+                return;
+            }
+
+            Mensaje = string.Empty;
+            await CargarAsync();
+            Confirmacion = "Orden sugerido guardado.";
+        });
+    }
 
     [RelayCommand]
     private async Task EditarSolicitud(SolicitudRecoleccion? solicitud)
@@ -290,6 +300,8 @@ internal partial class JornadaRecoleccionViewModel : ObservableObject
         if (Ocupado)
             return;
 
+        var finalizacion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _operacionEnCurso = finalizacion;
         Ocupado = true;
         Confirmacion = string.Empty;
         try
@@ -298,7 +310,13 @@ internal partial class JornadaRecoleccionViewModel : ObservableObject
             if (ErrorCarga)
                 Mensaje = "No se pudieron actualizar los datos de la jornada. Reintenta antes de continuar.";
         }
-        finally { Ocupado = false; }
+        finally
+        {
+            Ocupado = false;
+            if (ReferenceEquals(_operacionEnCurso, finalizacion))
+                _operacionEnCurso = null;
+            finalizacion.TrySetResult();
+        }
     }
 
     private void MostrarDetalle(JornadaRecoleccion? detalle)

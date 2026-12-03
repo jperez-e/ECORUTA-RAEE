@@ -111,8 +111,13 @@ internal static class PruebasAsignacionRecolectores
         Verificar(jornada is not null && await servicio.CrearMunicipalAsync("m-0101", fecha, ids, a, 1) is null,
             "La programación asigna un responsable y no duplica las paradas.");
         int id = jornada!.Id;
-        await servicio.GenerarRutaAsync(id);
         var db = await EcoRutaDatabase.Instance.GetConnectionAsync();
+        var rutaGenerada = await servicio.GenerarRutaAsync(id);
+        var rutaReabierta = await servicio.ObtenerDetalleAsync(id);
+        int ordenesActivas = await db.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM JornadaSolicitudes WHERE JornadaId=? AND Activa=1 AND OrdenRuta IS NOT NULL", id);
+        Verificar(rutaGenerada?.Ruta is { Metodo: MetodoRuta.VecinoMasCercano, Paradas.Count: 1 } &&
+            ordenesActivas == 1 && rutaReabierta?.Ruta is { Paradas.Count: 1 },
+            "Una jornada programada con recolector y paradas reservadas genera, persiste y vuelve a cargar su orden.");
         var huella = await db.ExecuteScalarAsync<string>("SELECT HuellaRuta FROM Jornadas WHERE Id=?", id);
         int sinAsignar = await InsertarJornadaHistoricaAsync(db, fecha);
         await RechazarAsync<RecolectorConJornadasException>(() => auth.EstadoRecolectorAsync(a, false));
